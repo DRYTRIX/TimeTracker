@@ -1303,6 +1303,11 @@ def edit_step_one(invoice_id):
     currency_changed = currency_code != invoice.currency_code
     selection.currency = currency_code
     invoice.currency_code = currency_code
+    if currency_changed:
+        # The invoice's own goods are in its currency; a project's good keeps the one it has
+        from app.services.invoice_goods_service import InvoiceGoodsService
+
+        InvoiceGoodsService.sync_currency(invoice)
     for name, value in header.items():
         setattr(invoice, name, value)
     invoice.sync_client_snapshot_from_client()
@@ -3986,8 +3991,15 @@ def _draft_page_context(invoice):
     hours_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in hours_lines), Decimal("0"))
     hours_billed = sum((Decimal(str(v["item"].quantity or 0)) for v in hours_lines), Decimal("0"))
     other_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in other_lines), Decimal("0"))
-    goods = invoice.extra_goods.all()
+    from app.services.invoice_goods_service import GOOD_CATEGORIES, InvoiceGoodsService
+
+    goods_service = InvoiceGoodsService()
+    goods = invoice.extra_goods.order_by(ExtraGood.id.asc()).all()
     goods_total = sum((Decimal(str(g.total_amount or 0)) for g in goods), Decimal("0"))
+    goods_available = [
+        {"good": good, "same_currency": goods_service.same_currency(good, invoice)}
+        for good in goods_service.available_goods(invoice)
+    ]
     costs_context = _draft_costs_context(invoice, cost_rows)
     expenses = costs_context["expenses"]
     expenses_total = costs_context["expenses_total"]
@@ -4032,6 +4044,9 @@ def _draft_page_context(invoice):
         "hours_lines": hours_lines,
         "other_lines": other_lines,
         "goods": goods,
+        "goods_available": goods_available,
+        "show_goods": bool(goods or goods_available),
+        "good_categories": GOOD_CATEGORIES,
         "costs_count": costs_count,
         "hours_total": hours_total,
         "hours_billed": hours_billed,
@@ -4271,6 +4286,7 @@ def _draft_commit(invoice, action):
 # literal in _() so it is extracted for translation.
 def _draft_field_labels():
     return {
+        "name": _("Name"),
         "description": _("Description"),
         "quantity": _("Quantity"),
         "unit_price": _("Unit price"),
@@ -4630,6 +4646,131 @@ def draft_delete_line(invoice_id, item_id):
         message += " " + _("Its %(num)d time entries are back in Unbilled.", num=result["entries"])
     warnings = [_prepaid_freed_warning()] if result["prepaid_freed"] else []
     return _draft_done(invoice, message, warnings=warnings)
+
+
+def _draft_good(invoice, good_id):
+    good = ExtraGood.query.filter_by(id=good_id, invoice_id=invoice.id).first()
+    if good is None:
+        abort(404)
+    return good
+
+
+def _good_values():
+    from app.services.invoice_goods_service import GOOD_FIELDS
+
+    return {field: request.form.get(field) for field in GOOD_FIELDS if field in request.form}
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods", methods=["POST"])
+@login_required
+def draft_add_good(invoice_id):
+    """More actions → Add goods: a good of the invoice itself (no project), in the invoice's currency."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    try:
+        good = InvoiceGoodsService().add_good(invoice, _good_values(), current_user.id)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "add_good")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("Good added."), data={"good_id": good.id}, anchor="draftGoods")
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/add-selected", methods=["POST"])
+@login_required
+def draft_add_project_goods(invoice_id):
+    """Add selected: goods of the invoice's projects move onto the draft."""
+    from flask_babel import ngettext
+
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good_ids = []
+    for raw in request.form.getlist("good_ids[]") or request.form.getlist("good_ids"):
+        try:
+            good_ids.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    try:
+        result = InvoiceGoodsService().add_project_goods(invoice, good_ids)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "add_project_goods")
+    if failed is not None:
+        return failed
+    warnings = []
+    if result["skipped"]:
+        warnings.append(
+            ngettext(
+                "%(num)d good was not added: it is not a good of this invoice's projects, is already on an "
+                "invoice or is in another currency.",
+                "%(num)d goods were not added: they are not goods of this invoice's projects, are already on an "
+                "invoice or are in another currency.",
+                result["skipped"],
+            )
+        )
+    message = ngettext("%(num)d good added.", "%(num)d goods added.", result["added"])
+    return _draft_done(invoice, message, anchor="draftGoods", warnings=warnings)
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/<int:good_id>", methods=["POST"])
+@login_required
+def draft_update_good(invoice_id, good_id):
+    """Change a good on the draft: name, description, SKU, category, quantity, unit price."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good = _draft_good(invoice, good_id)
+    try:
+        InvoiceGoodsService().update_good(invoice, good, _good_values())
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "update_good")
+    if failed is not None:
+        return failed
+    line = {
+        "id": good.id,
+        "quantity": _money_text(good.quantity),
+        "unit_price": _money_text(good.unit_price),
+        "amount": _money_text(good.total_amount),
+    }
+    return _draft_done(invoice, _("Good saved."), data={"line": line}, anchor=f"good-{good.id}", reload=False)
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/<int:good_id>/remove", methods=["POST"])
+@login_required
+def draft_remove_good(invoice_id, good_id):
+    """× on a good: a project's good goes back to its project, a good of the invoice itself is deleted."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good = _draft_good(invoice, good_id)
+    try:
+        result = InvoiceGoodsService().remove_good(invoice, good)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "remove_good")
+    if failed is not None:
+        return failed
+    if result == "released":
+        message = _("Good taken off the invoice: it is back on its project.")
+    else:
+        message = _("Good removed.")
+    return _draft_done(invoice, message, anchor="draftGoods")
 
 
 def _new_entries_warnings(result):

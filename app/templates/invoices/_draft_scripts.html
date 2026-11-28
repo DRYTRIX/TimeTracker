@@ -70,6 +70,19 @@
       if (dialog) dialog.classList.remove('hidden');
     }
   });
+  // More actions → Add goods (the menu sits above the draft): show the form and go to it
+  document.querySelectorAll('[data-show-panel]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const panel = document.getElementById(button.getAttribute('data-show-panel'));
+      const menu = button.closest('details');
+      if (menu) menu.removeAttribute('open');
+      if (!panel) return;
+      panel.classList.remove('hidden');
+      panel.scrollIntoView({ block: 'center' });
+      const field = panel.querySelector('input:not([type="hidden"]), textarea, select');
+      if (field) field.focus();
+    });
+  });
   document.querySelectorAll('[data-close-dialog]').forEach(function (button) {
     button.addEventListener('click', function () {
       const dialog = document.getElementById(button.getAttribute('data-close-dialog'));
