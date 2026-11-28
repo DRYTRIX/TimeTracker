@@ -34,7 +34,7 @@ Expenses must be created and marked as billable before they can be added to invo
 
 ### 2. Adding Expenses to Invoices
 
-Preferred path is the **new-invoice step 1** (and draft Expenses block). Generate from Time/Costs remains available on drafts.
+Expenses are added on the **new-invoice step 1** and on the draft page (Expenses block).
 
 #### Method 1: New invoice step 1 (recommended)
 
@@ -47,15 +47,14 @@ Preferred path is the **new-invoice step 1** (and draft Expenses block). Generat
 
 On the draft, the **Expenses** block supports View / Add / Replace receipt, × to remove, and **+ Log an expense** (approved immediately when logged by someone who may approve). **Before you issue** lists expenses still waiting for approval.
 
-#### Method 2: Generate from Time, Costs & Goods
+#### Method 2: The draft page
 
 1. Open a draft invoice
-2. Click **Generate from Time/Costs** or **Add Time Entries** on the edit page (for logged hours), or **Add Expense**
-3. In the **Uninvoiced Billable Expenses** section, select the expenses you want to add
-4. You can also select time entries, project costs, and extra goods at the same time
-5. Click **Add Selected to Invoice**
+2. Click **Edit in step 1** to change the period or projects and tick the expenses and costs of that period
+3. Entries logged after the draft was created show at the top of the draft: **Add to matching lines**
+4. Project goods are added in the **Goods** block (or **More actions → Add goods**)
 
-**Important:** Time entries (logged work hours) always become **Invoice Items**, not Expenses. Use step 1 or Generate from Time/Costs for hours; use expenses only for travel, meals, and other expense-module records.
+**Important:** Time entries (logged work hours) always become **Invoice Items**, not Expenses. Use step 1 or the draft page for hours; use expenses only for travel, meals, and other expense-module records.
 
 ### 3. Viewing Expenses on Invoices
 
@@ -194,11 +193,11 @@ A: Time entries are listed under **Unbilled Time Entries**, not under expenses. 
 - The invoice project matches where time was logged
 - Entries are billable and the timer is stopped (not running)
 - Entries are not already on this or another invoice for the client
-- You opened **Generate from Time/Costs** or **Add Time Entries**, not only the expense picker
+- The entry's date is inside the invoice period on step 1
 
 **Q: Multiple time entries are merged into one line and descriptions are lost**
 
-A: On step 1 or Generate from Time/Costs, set **Show hours as** to **one line per entry** (or another layout). Use **Line description** with placeholders such as `{note}` so each entry's text is kept. The project's last layout is remembered for next time.
+A: On step 1, set **Show hours as** to **one line per entry** (or another layout). Use **Line description** with placeholders such as `{note}` so each entry's text is kept. The project's last layout is remembered for next time.
 
 **Q: The invoice total doesn't include my expense**
 

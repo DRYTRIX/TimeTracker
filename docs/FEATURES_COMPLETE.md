@@ -444,8 +444,8 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 
 #### 50. **Invoice Creation**
 - **Two-step create** — Step 1 (`/invoices/new`): client, Who bills whom, period, projects, Show hours as, expenses & costs → Create draft
-- Draft page with time entries under each hours line; Mark as issued; Edit all fields
-- Generate from Time as a secondary path on drafts
+- Draft page with time entries under each hours line, goods, expenses and costs; Mark as issued; More actions (full page, add goods, duplicate)
+- An issued invoice's edit page shows what can still change and links to Cancel and reissue or a credit note
 - Custom / manual hours lines and other items
 - Per-invoice currency
 - Project **Invoices** page (`/projects/<id>/invoices`)
