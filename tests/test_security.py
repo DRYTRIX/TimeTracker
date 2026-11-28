@@ -412,10 +412,13 @@ def test_cannot_create_invoice_with_negative_amount(app, authenticated_client, p
     with app.app_context():
         from datetime import date, timedelta
 
-        # Note: There's no /api/invoices endpoint - invoices are created via form submission at /invoices/create
-        # This test verifies the application doesn't crash with negative values
-        # The actual validation happens in the form/route handler
-        # Try to create invoice via the form endpoint
+        from factories import InvoiceFactory
+
+        from app import db
+        from app.models import Invoice
+
+        # The old create form is gone: a form posted to /invoices/create creates nothing and goes to step 1
+        before = Invoice.query.count()
         response = authenticated_client.post(
             "/invoices/create",
             data={
@@ -429,11 +432,20 @@ def test_cannot_create_invoice_with_negative_amount(app, authenticated_client, p
                 "tax_rate": "0",
             },
         )
+        assert response.status_code == 302
+        assert "/invoices/new" in response.headers["Location"]
+        assert Invoice.query.count() == before
 
-        # Should either reject (400, 422) or redirect with validation error (302)
-        # The important part is it doesn't allow creating an invalid invoice
-        assert response.status_code in [200, 302, 400, 422]
-
-        # If it's a 200 response (form re-rendered), there should be an error message
-        # If it's a 302 redirect, it should redirect to show the validation error
-        # In both cases, the invoice should not be created with negative amounts
+        # Lines are added on the draft page, which refuses a negative quantity
+        draft = InvoiceFactory(
+            project_id=project.id, client_id=test_client.id, client_name=test_client.name, created_by=user.id
+        )
+        draft.status = "draft"
+        db.session.commit()
+        response = authenticated_client.post(
+            f"/invoices/{draft.id}/lines",
+            data={"description": "Test", "quantity": "-10", "unit_price": "50"},
+            headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
+        )
+        assert response.status_code == 400
+        assert draft.items.count() == 0

@@ -1,7 +1,7 @@
-"""Choosing an invoice's currency in the create and edit forms.
+"""Choosing an invoice's currency in step 1.
 
-The create form offers a Currency select. It defaults to the currency of the client's latest invoice,
-else Settings.currency. A draft invoice can change its currency in the edit form; a sent or paid one
+Step 1 offers a Currency select. It defaults to the currency of the client's latest invoice,
+else Settings.currency. A draft invoice can change its currency in step 1; a sent or paid one
 cannot.
 """
 
@@ -14,11 +14,15 @@ pytestmark = [pytest.mark.integration]
 
 
 def _create_form(project, test_client, **extra):
+    """Step 1 of a new invoice for the project, this month, without hours."""
     from datetime import date, timedelta
 
     data = {
-        "project_id": project.id,
-        "client_name": test_client.name,
+        "client_id": test_client.id,
+        "period": "this_month",
+        "project_ids": [project.id],
+        "projects_touched": "1",
+        "hours_layout": "none",
         "due_date": (date.today() + timedelta(days=30)).strftime("%Y-%m-%d"),
         "tax_rate": "0",
     }
@@ -49,7 +53,7 @@ def test_create_form_offers_currency_select(app, authenticated_client, project):
 
 def test_create_uses_chosen_currency(app, authenticated_client, project, test_client):
     _usd_settings()
-    resp = authenticated_client.post("/invoices/create", data=_create_form(project, test_client, currency_code="eur"))
+    resp = authenticated_client.post("/invoices/new", data=_create_form(project, test_client, currency_code="eur"))
     assert resp.status_code in (200, 302)
     assert _newest_invoice().currency_code == "EUR"
 
@@ -58,7 +62,7 @@ def test_create_defaults_to_clients_latest_invoice_currency(app, authenticated_c
     _usd_settings()
     invoice.currency_code = "RUB"
     db.session.commit()
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client))
     newest = _newest_invoice()
     assert newest.id != invoice.id
     assert newest.currency_code == "RUB"
@@ -66,23 +70,26 @@ def test_create_defaults_to_clients_latest_invoice_currency(app, authenticated_c
 
 def test_create_without_history_uses_settings_currency(app, authenticated_client, project, test_client):
     _usd_settings()
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client, currency_code="bad!"))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client, currency_code="bad!"))
     assert _newest_invoice().currency_code == "USD"
 
 
 def test_edit_draft_changes_currency(app, authenticated_client, invoice):
     _usd_settings()
-    resp = authenticated_client.get(f"/invoices/{invoice.id}/edit")
+    resp = authenticated_client.get(f"/invoices/{invoice.id}/step-1")
     assert 'name="currency_code"' in resp.get_data(as_text=True)
-    authenticated_client.post(
-        f"/invoices/{invoice.id}/edit",
+    resp = authenticated_client.post(
+        f"/invoices/{invoice.id}/step-1",
         data={
-            "client_name": invoice.client_name,
+            "period": "this_month",
+            "project_ids": [invoice.project_id],
+            "hours_layout": "none",
             "due_date": invoice.due_date.strftime("%Y-%m-%d"),
             "tax_rate": "0",
             "currency_code": "GEL",
         },
     )
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
     db.session.refresh(invoice)
     assert invoice.currency_code == "GEL"
 
@@ -92,7 +99,9 @@ def test_edit_sent_invoice_keeps_currency(app, authenticated_client, invoice):
     invoice.currency_code = "EUR"
     db.session.commit()
     resp = authenticated_client.get(f"/invoices/{invoice.id}/edit")
-    assert 'name="currency_code"' not in resp.get_data(as_text=True)
+    html = resp.get_data(as_text=True)
+    assert 'id="stillEditable"' in html  # what can still change: due date, notes, terms
+    assert 'name="currency_code"' not in html
     authenticated_client.post(
         f"/invoices/{invoice.id}/edit",
         data={"due_date": invoice.due_date.strftime("%Y-%m-%d"), "notes": "x", "currency_code": "USD"},

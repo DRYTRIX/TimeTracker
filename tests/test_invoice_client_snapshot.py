@@ -103,20 +103,21 @@ def test_draft_save_refreshes_snapshot_from_client(app, client, rename_setup):
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
 
+    # Saving step 1 of the draft
     resp = client.post(
-        f"/invoices/{invoice.id}/edit",
+        f"/invoices/{invoice.id}/step-1",
         data={
             "client_name": "Acme [old]",  # stale form value must not win
             "client_email": "old@acme.test",
             "client_address": "1 Old Street",
+            "period": "this_month",
+            "project_ids": [rename_setup["project"].id],
+            "hours_layout": "none",
             "due_date": invoice.due_date.strftime("%Y-%m-%d"),
             "tax_rate": "0",
             "notes": "",
             "terms": "",
             "currency_code": invoice.currency_code or "EUR",
-            "description[]": [],
-            "quantity[]": [],
-            "unit_price[]": [],
         },
         follow_redirects=True,
     )

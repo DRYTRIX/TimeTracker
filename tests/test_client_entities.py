@@ -41,9 +41,13 @@ def second_entity(app, test_client):
 
 
 def _create_form(project, test_client, **extra):
+    """Step 1 of a new invoice for the project, this month, without hours."""
     data = {
-        "project_id": project.id,
-        "client_name": test_client.name,
+        "client_id": test_client.id,
+        "period": "this_month",
+        "project_ids": [project.id],
+        "projects_touched": "1",
+        "hours_layout": "none",
         "due_date": (date.today() + timedelta(days=30)).strftime("%Y-%m-%d"),
         "tax_rate": "0",
         "currency_code": "EUR",
@@ -174,7 +178,7 @@ def test_create_form_without_module(app, authenticated_client, project, entity):
 
 def test_create_invoice_with_entity(app, authenticated_client, project, test_client, entity):
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project, test_client, client_entity_id=entity.id, client_name="Example Holding S.L.", client_address="x"
         ),
@@ -188,7 +192,7 @@ def test_create_invoice_with_entity(app, authenticated_client, project, test_cli
 
 
 def test_create_invoice_with_client_details(app, authenticated_client, project, test_client, entity):
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client, client_entity_id=""))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client, client_entity_id=""))
     inv = _newest_invoice()
     assert inv.client_entity_id is None
     assert inv.buyer_snapshot is None
@@ -203,9 +207,9 @@ def test_create_rejects_entity_of_another_client(app, authenticated_client, proj
     db.session.commit()
     before = Invoice.query.count()
     resp = authenticated_client.post(
-        "/invoices/create", data=_create_form(project, test_client, client_entity_id=foreign.id)
+        "/invoices/new", data=_create_form(project, test_client, client_entity_id=foreign.id)
     )
-    assert resp.status_code == 302
+    assert resp.status_code == 400
     assert Invoice.query.count() == before
 
 
@@ -213,20 +217,23 @@ def test_create_rejects_archived_entity(app, authenticated_client, project, test
     entity.status = "archived"
     db.session.commit()
     before = Invoice.query.count()
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client, client_entity_id=entity.id))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client, client_entity_id=entity.id))
     assert Invoice.query.count() == before
 
 
 def test_create_ignores_field_when_module_off(app, authenticated_client, project, test_client, entity):
     _disable_module()
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client, client_entity_id=entity.id))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client, client_entity_id=entity.id))
     inv = _newest_invoice()
     assert inv.client_entity_id is None
 
 
 def _edit_form(inv, **extra):
+    """Step 1 of the draft as saved: header only, no hours."""
     data = {
-        "client_name": inv.client_name,
+        "period": "this_month",
+        "project_ids": [inv.project_id],
+        "hours_layout": "none",
         "due_date": inv.due_date.strftime("%Y-%m-%d"),
         "tax_rate": "0",
         "currency_code": "EUR",
@@ -241,7 +248,7 @@ def test_draft_refreshes_copy(app, admin_authenticated_client, user, project, te
     db.session.commit()
     entity.vat_number = "ESNEW"
     db.session.commit()
-    admin_authenticated_client.post(f"/invoices/{inv.id}/edit", data=_edit_form(inv, client_entity_id=entity.id))
+    admin_authenticated_client.post(f"/invoices/{inv.id}/step-1", data=_edit_form(inv, client_entity_id=entity.id))
     db.session.refresh(inv)
     assert inv.buyer_snapshot["vat_number"] == "ESNEW"
 
@@ -251,9 +258,9 @@ def test_draft_keeps_its_archived_entity(app, admin_authenticated_client, user, 
     inv.status = "draft"
     entity.status = "archived"
     db.session.commit()
-    html = admin_authenticated_client.get(f"/invoices/{inv.id}/edit").get_data(as_text=True)
+    html = admin_authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
     assert "Example Holding S.L." in html  # still offered on its own draft
-    admin_authenticated_client.post(f"/invoices/{inv.id}/edit", data=_edit_form(inv, client_entity_id=entity.id))
+    admin_authenticated_client.post(f"/invoices/{inv.id}/step-1", data=_edit_form(inv, client_entity_id=entity.id))
     db.session.refresh(inv)
     assert inv.client_entity_id == entity.id
 
@@ -367,10 +374,12 @@ def test_module_off_draft_keeps_its_entity(app, admin_authenticated_client, user
     _disable_module()
     entity.vat_number = "ESNEW"
     db.session.commit()
-    html = admin_authenticated_client.get(f"/invoices/{inv.id}/edit").get_data(as_text=True)
+    html = admin_authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
     assert 'name="client_entity_id"' not in html
+    # The draft page still names the entity it bills
+    html = admin_authenticated_client.get(f"/invoices/{inv.id}").get_data(as_text=True)
     assert "Bill to: Example Holding S.L." in html
-    admin_authenticated_client.post(f"/invoices/{inv.id}/edit", data=_edit_form(inv))
+    admin_authenticated_client.post(f"/invoices/{inv.id}/step-1", data=_edit_form(inv))
     db.session.refresh(inv)
     assert inv.client_entity_id == entity.id
     assert inv.buyer_snapshot["vat_number"] == "ESB12345678"  # no refresh while the module is off
@@ -427,7 +436,7 @@ def test_create_invoice_per_module_combination(app, authenticated_client, projec
     _modules_off(*off)
     billing_entity, account = seller
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
