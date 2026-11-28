@@ -114,14 +114,7 @@
             </div>
         </form>
 
-        {% if costs_count %}
-        <div class="border-t border-border-light dark:border-border-dark p-4 text-sm" id="draftExpensesNote">
-            {{ ngettext('%(num)d project cost is billed by a line above that is not linked to it.', '%(num)d project costs are billed by lines above that are not linked to them.', costs_count) }}
-            <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="text-primary hover:underline">{{ _('Edit them in all fields') }}</a>
-        </div>
-        {% endif %}
-
-        {% if not other_lines and not show_goods and not costs_count %}
+        {% if not other_lines and not show_goods %}
         <p class="p-4 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('No other items.') }}</p>
         {% endif %}
 

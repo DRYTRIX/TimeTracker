@@ -4018,10 +4018,13 @@ def _draft_page_context(invoice):
     expenses = costs_context["expenses"]
     expenses_total = costs_context["expenses_total"]
     costs_total = costs_context["costs_total"]
-    # Costs billed by an old line not linked to them (made before cost lines existed)
-    costs_count = ProjectCost.query.filter(
-        ProjectCost.invoice_id == invoice.id, ProjectCost.invoice_item_id.is_(None)
-    ).count()
+    # Costs billed by an old line not linked to them (made before cost lines existed), and the lines
+    # that may bill them: lines of Other items and cost lines, never hours lines
+    from app.services.invoice_costs_service import InvoiceCostsService, cost_amount
+
+    old_costs = [{"cost": cost, "amount": cost_amount(cost)} for cost in InvoiceCostsService.old_costs(invoice)]
+    costs_count = len(old_costs)
+    link_lines = [v["item"] for v in other_lines if v["kind"] == "manual"] + [row["item"] for row in cost_rows]
     edited_lines = [v["item"] for v in hours_lines if v["is_time"] and v["item"].is_edited]
 
     layout = normalize_layout(invoice.hours_layout)
@@ -4065,6 +4068,9 @@ def _draft_page_context(invoice):
         "show_goods": bool(goods or goods_available),
         "good_categories": GOOD_CATEGORIES,
         "costs_count": costs_count,
+        "old_costs": old_costs,
+        "old_costs_total": sum((row["amount"] for row in old_costs), Decimal("0")),
+        "link_lines": link_lines,
         "hours_total": hours_total,
         "hours_billed": hours_billed,
         "hours_billed_text": _hours_text(hours_billed),
@@ -4094,6 +4100,18 @@ def _draft_page_context(invoice):
     }
 
 
+def _expense_category_label(category, directory):
+    """The name an expense's category shows: the directory category it matches by code or name, ignoring
+    case, else the category as stored, title-cased."""
+    key = (category or "").strip().lower()
+    if not key:
+        return ""
+    for entry in directory:
+        if key == (entry.code or "").lower() or key == (entry.name or "").lower():
+            return entry.name
+    return (category or "").title()
+
+
 def _draft_costs_context(invoice, cost_rows):
     """What the Expenses and Project costs blocks of the draft page show."""
     from app.services.invoice_costs_service import (
@@ -4108,6 +4126,8 @@ def _draft_costs_context(invoice, cost_rows):
     service = InvoiceCostsService()
     currency = invoice.currency_code
     can_approve = _can_approve_invoice_expenses()
+    # The expense categories of the directory: an expense shows the name of the one its category matches
+    category_directory = ExpenseCategory.query.order_by(ExpenseCategory.name).all()
     expense_rows = []
     for expense in (
         invoice.expenses.options(joinedload(Expense.user)).order_by(Expense.expense_date.asc(), Expense.id.asc()).all()
@@ -4116,6 +4136,7 @@ def _draft_costs_context(invoice, cost_rows):
             {
                 "expense": expense,
                 "person": (expense.user.display_name or expense.user.username) if expense.user else "",
+                "category": _expense_category_label(expense.category, category_directory),
                 "amount": expense_amount(expense),
                 "statuses": expense_statuses(expense),
                 "other_currency": expense.currency_code != currency,
@@ -4191,6 +4212,7 @@ def _draft_costs_context(invoice, cost_rows):
         "non_billable_items": non_billable,
         "can_approve": can_approve,
         "expense_categories": Expense.get_expense_categories(),
+        "expense_category_directory": category_directory,
         "cost_categories": ExpenseCategory.get_choices(),
         "draft_projects": projects,
         "people": User.query.filter_by(is_active=True).order_by(User.username.asc()).all(),
@@ -4314,6 +4336,7 @@ def _draft_field_labels():
         "position": _("Position"),
         "stock_item_id": _("Stock item"),
         "warehouse_id": _("Warehouse"),
+        "line": _("Billed by"),
         "discount": _("Discount"),
         "title": _("Description"),
         "category": _("Category"),
@@ -5120,6 +5143,36 @@ def draft_remove_cost(invoice_id, cost_id):
     if failed is not None:
         return failed
     return _draft_done(invoice, _("Cost taken off the invoice."), anchor="costs")
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/costs/link", methods=["POST"])
+@login_required
+def draft_link_costs(invoice_id):
+    """Link costs on the draft without a line (``line_for_<cost id>``) to the line that bills them."""
+    from app.services.invoice_costs_service import InvoiceCostsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    line_by_cost = {}
+    for key, value in request.form.items():
+        if not key.startswith("line_for_") or not (value or "").strip():
+            continue
+        try:
+            line_by_cost[int(key[len("line_for_") :])] = int(value)
+        except ValueError:
+            continue
+    if not line_by_cost:
+        return _draft_failed(invoice.id, _("Pick the line that bills each cost."), 400, "invalid_value")
+    try:
+        linked = InvoiceCostsService().link_old_costs(invoice, line_by_cost)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "link_costs")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("%(num)d costs linked to their lines.", num=linked), anchor="costs")
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/costs/regroup", methods=["POST"])

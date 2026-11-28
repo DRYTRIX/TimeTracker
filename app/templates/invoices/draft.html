@@ -13,8 +13,6 @@
             title="{{ _('The invoice is ready: lines and amounts are locked, its time entries are billed') }}">
         <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
     </button>
-    <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary" id="editAllFields"
-       title="{{ _('The full edit form: every field, expenses and goods') }}">{{ _('Edit all fields') }}</a>
     <details class="relative" id="draftMoreActions">
         <summary class="btn btn-secondary cursor-pointer list-none" aria-haspopup="true">{{ _('More actions') }} <i class="fas fa-chevron-down ml-1 text-xs" aria-hidden="true"></i></summary>
         <ul class="absolute right-0 mt-2 w-72 z-30 bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-lg shadow-lg py-1" role="menu">
