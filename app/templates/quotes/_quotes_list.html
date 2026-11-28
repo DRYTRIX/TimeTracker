@@ -86,7 +86,7 @@
     {% from "components/ui.html" import empty_state %}
     {% set actions %}
         {% if current_user.is_admin or has_permission('create_quotes') %}
-        <a href="{{ url_for('quotes.create_quote') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('quotes.create_quote') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Your First Quote') }}
         </a>
         {% endif %}

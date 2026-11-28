@@ -204,7 +204,7 @@
                 <label for="shareUrl" class="form-label">{{ _('Share link') }}</label>
                 <div class="flex gap-2">
                     <input type="text" id="shareUrl" class="form-input flex-1" readonly>
-                    <button type="button" onclick="copyShareUrl()" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Copy') }}</button>
+                    <button type="button" onclick="copyShareUrl()" class="btn btn-primary">{{ _('Copy') }}</button>
                 </div>
             </div>
             <div id="shareLinksList" class="hidden border-t border-border-light dark:border-border-dark pt-4">
@@ -213,7 +213,7 @@
             </div>
             <div class="flex justify-end gap-2">
                 <button type="button" onclick="closeShareModal()" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Close') }}</button>
-                <button type="button" onclick="createShareLink()" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Create Link') }}</button>
+                <button type="button" onclick="createShareLink()" class="btn btn-primary">{{ _('Create Link') }}</button>
             </div>
         </div>
     </div>
@@ -266,7 +266,7 @@
 
             <div class="flex justify-end gap-4">
                 <button type="button" onclick="closeSaveModal()" class="px-4 py-2 border border-border-light dark:border-border-dark rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">{{ _('Cancel') }}</button>
-                <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90">{{ _('Save') }}</button>
+                <button type="submit" class="btn btn-primary">{{ _('Save') }}</button>
             </div>
         </form>
     </div>

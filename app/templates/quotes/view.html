@@ -15,7 +15,7 @@
         {{ _('Back to Quotes') }}
     </a>
     {% if quote.status == 'draft' and (current_user.is_admin or has_permission('edit_quotes')) %}
-    <a href="{{ url_for('quotes.edit_quote', quote_id=quote.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg mt-4 md:mt-0 transition">
+    <a href="{{ url_for('quotes.edit_quote', quote_id=quote.id) }}" class="btn btn-primary mt-4 md:mt-0 transition">
         {{ _('Edit Quote') }}
     </a>
     {% endif %}
@@ -276,7 +276,7 @@
                 <span class="text-sm font-normal text-gray-500 dark:text-gray-400">({{ comments|length }})</span>
                 {% endif %}
             </h3>
-            <button type="button" onclick="document.getElementById('new-comment-form').classList.toggle('hidden')" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark">
+            <button type="button" onclick="document.getElementById('new-comment-form').classList.toggle('hidden')" class="btn btn-primary">
                 <i class="fas fa-plus mr-2"></i>{{ _('Add Comment') }}
             </button>
         </div>
@@ -297,7 +297,7 @@
                     </label>
                 </div>
                 <div class="flex gap-2">
-                    <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark">
+                    <button type="submit" class="btn btn-primary">
                         <i class="fas fa-comment mr-2"></i>{{ _('Post Comment') }}
                     </button>
                     <button type="button" onclick="document.getElementById('new-comment-form').classList.add('hidden')" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">

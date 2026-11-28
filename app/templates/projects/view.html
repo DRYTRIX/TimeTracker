@@ -8,13 +8,13 @@
 ] %}
 
 {% set primary_actions %}
-<a href="{{ url_for('projects.project_time_entries_overview', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg flex items-center gap-2 transition">
-    <i class="fas fa-list"></i>
+<a href="{{ url_for('projects.project_time_entries_overview', project_id=project.id) }}" class="btn btn-secondary">
+    <i class="fas fa-list" aria-hidden="true"></i>
     <span class="hidden sm:inline">{{ _('Entries Overview') }}</span>
 </a>
 {% if current_user.is_admin or has_permission('edit_projects') %}
-<a href="{{ url_for('projects.edit_project', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg transition flex items-center gap-2">
-    <i class="fas fa-edit"></i>
+<a href="{{ url_for('projects.edit_project', project_id=project.id) }}" class="btn btn-primary">
+    <i class="fas fa-edit" aria-hidden="true"></i>
     <span class="hidden sm:inline">{{ _('Edit Project') }}</span>
 </a>
 {% endif %}
@@ -30,44 +30,44 @@
 
 <div class="flex flex-wrap gap-2 mb-6">
     {% if current_user.is_admin or has_any_permission('edit_projects', 'archive_projects') %}
-    <a href="{{ url_for('projects.project_dashboard', project_id=project.id) }}" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-chart-line"></i>
+    <a href="{{ url_for('projects.project_dashboard', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-chart-line text-primary" aria-hidden="true"></i>
         {{ _('Dashboard') }}
     </a>
     {% endif %}
-    <a href="{{ url_for('projects.project_health', project_id=project.id) }}" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-heartbeat"></i>
+    <a href="{{ url_for('projects.project_health', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-heartbeat text-primary" aria-hidden="true"></i>
         {{ _('Health') }}
     </a>
-    <a href="{{ url_for('milestones.list_project_milestones', project_id=project.id) }}" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-flag"></i>
+    <a href="{{ url_for('milestones.list_project_milestones', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-flag text-primary" aria-hidden="true"></i>
         {{ _('Milestones') }}
     </a>
-    <a href="{{ url_for('projects.list_costs', project_id=project.id) }}" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-receipt"></i>
+    <a href="{{ url_for('projects.list_costs', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-receipt text-primary" aria-hidden="true"></i>
         {{ _('Costs') }}
     </a>
-    <a href="{{ url_for('projects.list_rates', project_id=project.id) }}" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-percentage"></i>
+    <a href="{{ url_for('projects.list_rates', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-percentage text-primary" aria-hidden="true"></i>
         {{ _('Rates') }}
     </a>
     {% if is_module_enabled('invoices') %}
-    <a href="{{ url_for('invoices.project_invoices', project_id=project.id) }}" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition">
-        <i class="fas fa-file-invoice-dollar"></i>
+    <a href="{{ url_for('invoices.project_invoices', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-file-invoice-dollar text-primary" aria-hidden="true"></i>
         {{ _('Invoices') }}
     </a>
     {% endif %}
     {% if project.budget_amount and (current_user.is_admin or has_any_permission('edit_projects', 'archive_projects')) %}
-    <a href="{{ url_for('budget_alerts.project_budget_detail', project_id=project.id) }}" class="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition shadow-lg">
-        <i class="fas fa-wallet"></i>
+    <a href="{{ url_for('budget_alerts.project_budget_detail', project_id=project.id) }}" class="btn btn-secondary btn-sm">
+        <i class="fas fa-wallet text-primary" aria-hidden="true"></i>
         {{ _('Budget Analysis') }}
     </a>
     {% endif %}
 
     <!-- More actions dropdown for secondary actions -->
     <div class="relative" id="moreActionsContainer">
-        <button type="button" onclick="document.getElementById('moreActionsMenu').classList.toggle('hidden')" class="bg-gray-200 dark:bg-gray-700 px-3 py-1.5 text-sm rounded-lg flex items-center gap-2 transition hover:bg-gray-300 dark:hover:bg-gray-600">
-            <i class="fas fa-ellipsis-h"></i>
+        <button type="button" onclick="document.getElementById('moreActionsMenu').classList.toggle('hidden')" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false">
+            <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
             {{ _('More') }}
         </button>
         <div id="moreActionsMenu" class="hidden absolute right-0 mt-2 w-48 bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-lg shadow-lg z-50">
@@ -422,7 +422,7 @@
 
             <div class="pt-4 border-t border-border-light dark:border-border-dark flex flex-wrap gap-2">
                 <a href="{{ url_for('projects.add_cost', project_id=project.id) }}"
-                   class="inline-flex items-center gap-2 bg-primary text-white px-3 py-1.5 rounded-lg text-sm transition hover:bg-primary-dark">
+                   class="btn btn-primary btn-sm">
                     <i class="fas fa-plus"></i>{{ _('Add Cost') }}
                 </a>
                 <a href="{{ url_for('projects.list_recurring_costs', project_id=project.id) }}"
@@ -456,7 +456,7 @@
                     {% endif %}
                 </h2>
                 {% if current_user.is_admin or has_permission('edit_projects') %}
-                <button type="button" onclick="document.getElementById('upload-attachment-form').classList.toggle('hidden')" class="bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary-dark text-sm">
+                <button type="button" onclick="document.getElementById('upload-attachment-form').classList.toggle('hidden')" class="btn btn-primary btn-sm">
                     <i class="fas fa-plus mr-1"></i>{{ _('Upload') }}
                 </button>
                 {% endif %}
@@ -483,7 +483,7 @@
                         </label>
                     </div>
                     <div class="flex gap-2">
-                        <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark text-sm">
+                        <button type="submit" class="btn btn-primary btn-sm">
                             <i class="fas fa-upload mr-1"></i>{{ _('Upload') }}
                         </button>
                         <button type="button" onclick="document.getElementById('upload-attachment-form').classList.add('hidden')" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 text-sm">

@@ -70,7 +70,7 @@
 
         <div class="mt-6 flex flex-col sm:flex-row sm:justify-end gap-3 border-t border-border-light dark:border-border-dark pt-4">
             <a href="{{ url_for('link_templates.list_link_templates') }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg text-center">{{ _('Cancel') }}</a>
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Save') if template else _('Create') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Save') if template else _('Create') }}</button>
         </div>
     </form>
 </div>

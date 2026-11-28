@@ -13,7 +13,7 @@
     title_text='Leads',
     subtitle_text='Manage potential clients',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("leads.create_lead") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>New Lead</a> <a href="' + url_for("leads.lead_source_analytics") + '" class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark px-4 py-2 rounded-lg hover:bg-background-light dark:hover:bg-background-dark transition-colors"><i class="fas fa-chart-pie mr-2"></i>Source Analytics</a>'
+    actions_html='<a href="' + url_for("leads.create_lead") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>New Lead</a> <a href="' + url_for("leads.lead_source_analytics") + '" class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark px-4 py-2 rounded-lg hover:bg-background-light dark:hover:bg-background-dark transition-colors"><i class="fas fa-chart-pie mr-2"></i>Source Analytics</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
@@ -37,7 +37,7 @@
             <input type="text" name="source" id="source" value="{{ source or '' }}" class="form-input" placeholder="{{ _('Website, referral...') }}">
         </div>
         <div class="flex items-end">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors w-full">{{ _('Filter') }}</button>
+            <button type="submit" class="btn btn-primary w-full">{{ _('Filter') }}</button>
         </div>
     </form>
 </div>
@@ -92,7 +92,7 @@
     </div>
     {% else %}
     {% set actions %}
-        <a href="{{ url_for('leads.create_lead') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('leads.create_lead') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create First Lead') }}
         </a>
     {% endset %}

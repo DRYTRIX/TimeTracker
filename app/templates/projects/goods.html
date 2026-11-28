@@ -8,7 +8,7 @@
     </div>
     <div class="flex gap-2 mt-4 md:mt-0">
         <a href="{{ url_for('projects.view_project', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Back to Project') }}</a>
-        <a href="{{ url_for('projects.add_good', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Add Good') }}</a>
+        <a href="{{ url_for('projects.add_good', project_id=project.id) }}" class="btn btn-primary">{{ _('Add Good') }}</a>
     </div>
 </div>
 
@@ -96,7 +96,7 @@
 <div class="bg-card-light dark:bg-card-dark p-12 rounded-xl border border-border-light dark:border-border-dark shadow-sm text-center">
     <i class="fas fa-box-open text-4xl text-text-muted-light dark:text-text-muted-dark mb-4"></i>
     <p class="text-text-muted-light dark:text-text-muted-dark mb-4">{{ _('No extra goods found for this project') }}</p>
-    <a href="{{ url_for('projects.add_good', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg inline-block">{{ _('Add Your First Good') }}</a>
+    <a href="{{ url_for('projects.add_good', project_id=project.id) }}" class="btn btn-primary inline-block">{{ _('Add Your First Good') }}</a>
 </div>
 {% endif %}
 

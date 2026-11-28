@@ -123,7 +123,7 @@ class OnboardingManager {
 
                 .onboarding-highlight {
                     position: fixed;
-                    border: 4px solid #4F46E5;
+                    border: 4px solid #1B4D89;
                     border-radius: 8px;
                     /* No !important: skip() must be able to lower these layers
                        below the skip-confirmation dialog via inline styles. */
@@ -360,7 +360,7 @@ class OnboardingManager {
                 }
 
                 .onboarding-btn-primary {
-                    background: #4F46E5;
+                    background: #1B4D89;
                     color: white;
                 }
 

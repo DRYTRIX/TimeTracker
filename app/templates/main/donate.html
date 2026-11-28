@@ -1,43 +1,43 @@
 {% extends "base.html" %}
 {% block title %}{{ _('Support TimeTracker') }}{% endblock %}
 
+{% from "components/ui.html" import page_header %}
 {% block content %}
 <div class="max-w-4xl mx-auto">
-    <!-- Breadcrumb -->
-    <nav class="mb-4 text-sm text-text-muted-light dark:text-text-muted-dark">
-        <a href="{{ url_for('main.dashboard') }}" class="hover:text-text-light dark:hover:text-text-dark">{{ _('Dashboard') }}</a>
-        <span class="mx-2">/</span>
-        <span class="text-text-light dark:text-text-dark">{{ _('Support Development') }}</span>
-    </nav>
+{% set breadcrumbs = [{'text': 'Support Development'}] %}
+{{ page_header(
+    icon_class='fas fa-heart',
+    title_text='Support Development',
+    subtitle_text='Fund independent development — optional support, not a paywall',
+    breadcrumbs=breadcrumbs
+) }}
 
-    <!-- Hero Section (key-first rollout) -->
-    <div class="bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 p-5 sm:p-8 rounded-lg shadow-lg text-white mb-6">
+    <!-- Hero: darker Chronograph wash so white copy stays readable -->
+    <div class="rounded-tt shadow-tt-card text-white mb-6 p-5 sm:p-8" style="background: linear-gradient(135deg, #163A66 0%, #1B4D89 48%, #0f766e 100%);">
         <div class="text-center">
-            <i class="fas fa-star text-4xl sm:text-6xl mb-4"></i>
-            <h1 class="text-2xl sm:text-4xl font-bold mb-4">{{ _('Support TimeTracker Development') }}</h1>
-            <p class="text-xl opacity-90 mb-6">
+            <i class="fas fa-heart text-4xl sm:text-5xl mb-4 text-secondary" aria-hidden="true"></i>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold mb-4">{{ _('Support TimeTracker Development') }}</h2>
+            <p class="text-lg text-white/90 mb-6 max-w-2xl mx-auto">
                 {{ _('Become a Supporter to fund independent development — badge, clean client PDFs, quieter prompts as a side benefit.') }}
             </p>
             <div class="flex flex-wrap gap-3 justify-center">
                 <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="trackDonationClick('donate_page_key')"
-                   class="px-6 py-3 bg-white text-amber-600 rounded-lg font-semibold hover:bg-amber-50 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
-                    <i class="fas fa-star mr-2"></i>{{ _('Become a Supporter (€25)') }}
-                    <i class="fas fa-external-link-alt ml-2 text-xs"></i>
+                   class="btn btn-lg bg-white text-primary hover:bg-background-light border-0">
+                    <i class="fas fa-star" aria-hidden="true"></i>{{ _('Become a Supporter (€25)') }}
                 </a>
                 <a href="https://buymeacoffee.com/DryTrix?utm_source=timetracker&utm_medium=donate_page_hero&utm_campaign=support" target="_blank" rel="noopener noreferrer" onclick="trackDonationClick('donate_page_hero')"
-                   class="px-6 py-3 bg-amber-700/90 hover:bg-amber-800 text-white rounded-lg font-semibold transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 border border-white/30">
-                    <i class="fas fa-mug-saucer mr-2"></i>{{ _('Or tip any amount') }}
-                    <i class="fas fa-external-link-alt ml-2 text-xs"></i>
+                   class="btn btn-lg btn-ghost text-white border border-white/40 hover:bg-white/10">
+                    <i class="fas fa-mug-saucer" aria-hidden="true"></i>{{ _('Or tip any amount') }}
                 </a>
             </div>
-            <p class="mt-4 text-sm opacity-80">
+            <p class="mt-4 text-sm text-white/80">
                 {{ _('Features stay unlocked either way — optional support, not a paywall.') }}
             </p>
         </div>
     </div>
 
     <!-- A note from the developer -->
-    <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+    <div class="card p-4 sm:p-6 mb-6">
         <h2 class="text-xl sm:text-2xl font-semibold mb-4">
             <i class="fas fa-pen-nib text-primary mr-2"></i>
             {{ _('A note from the developer') }}
@@ -56,7 +56,7 @@
     </div>
 
     <!-- Why Donations Matter -->
-    <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+    <div class="card p-4 sm:p-6 mb-6">
         <h2 class="text-xl sm:text-2xl font-semibold mb-4">
             <i class="fas fa-heart text-rose-500 mr-2"></i>
             {{ _('Where your support goes') }}
@@ -111,9 +111,9 @@
     </div>
 
     <!-- Become a Supporter: 3-step flow -->
-    <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6 border-l-4 border-l-blue-500">
+    <div class="card p-4 sm:p-6 mb-6 border-l-4 border-l-primary">
         <h2 class="text-xl sm:text-2xl font-semibold mb-4">
-            <i class="fas fa-star text-blue-500 mr-2"></i>
+            <i class="fas fa-star text-primary mr-2"></i>
             {{ _('Become a Supporter') }}
         </h2>
         <p class="mb-4 text-text-light dark:text-text-dark">
@@ -138,7 +138,7 @@
            rel="noopener noreferrer"
            data-license-checkout
            onclick="trackDonationClick('donate_page_key')"
-           class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-all shadow-md hover:shadow-lg">
+           class="btn btn-primary btn-lg">
             <i class="fas fa-star mr-2"></i>{{ _('Support TimeTracker (€25)') }}
             <i class="fas fa-external-link-alt text-sm"></i>
         </a>
@@ -146,7 +146,7 @@
 
     <!-- Your Usage Stats -->
     {% if time_entries_count > 0 or total_hours > 0 %}
-    <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+    <div class="card p-4 sm:p-6 mb-6">
         <h2 class="text-xl sm:text-2xl font-semibold mb-4">
             <i class="fas fa-chart-line text-primary mr-2"></i>
             {{ _('Your TimeTracker Journey') }}
@@ -186,7 +186,7 @@
     {% endif %}
 
     <!-- Donation Options -->
-    <div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+    <div class="card p-4 sm:p-6 mb-6">
         <h2 class="text-xl sm:text-2xl font-semibold mb-4">
             <i class="fas fa-hand-holding-heart text-amber-500 mr-2"></i>
             {{ _('How to Support') }}

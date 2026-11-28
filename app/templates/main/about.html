@@ -1,17 +1,16 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import page_header %}
 
 {% block title %}{{ _('About') }} - {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-    <div>
-        <h1 class="text-2xl font-bold">{{ _('About') }}</h1>
-        <p class="text-text-muted-light dark:text-text-muted-dark">{{ _('Professional time tracking and project management') }}</p>
-    </div>
-    <div class="text-sm text-text-muted-light dark:text-text-muted-dark mt-2 md:mt-0">
-        <i class="fas fa-circle-info"></i> / {{ _('About') }}
-    </div>
-</div>
+{% set breadcrumbs = [{'text': 'About'}] %}
+{{ page_header(
+    icon_class='fas fa-circle-info',
+    title_text='About',
+    subtitle_text='Professional time tracking and project management',
+    breadcrumbs=breadcrumbs
+) }}
 
 <!-- Hero -->
 <div class="bg-gradient-to-br from-primary/10 via-secondary/10 to-primary/5 dark:from-primary/20 dark:via-secondary/20 dark:to-primary/10 border border-border-light dark:border-border-dark p-4 sm:p-8 rounded-lg shadow-lg mb-6 sm:mb-8 text-center relative overflow-hidden">
@@ -19,24 +18,16 @@
     <div class="absolute bottom-0 left-0 w-64 h-64 bg-secondary/5 rounded-full blur-3xl -ml-32 -mb-32"></div>
     <div class="relative z-10">
         <img src="{{ url_for('static', filename='images/timetracker-logo.svg') }}" alt="TimeTracker Logo" class="w-20 h-20 sm:w-32 sm:h-32 mx-auto mb-4 sm:mb-6 drop-shadow-lg">
-        <h2 class="text-2xl sm:text-3xl font-bold mb-3 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">TimeTracker</h2>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold mb-3 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">TimeTracker</h2>
         <p class="text-text-muted-light dark:text-text-muted-dark max-w-2xl mx-auto text-sm sm:text-lg">
             {{ _('A comprehensive web-based time tracking application built with Flask, featuring project management, client organization, task management, invoicing, and advanced analytics.') }}
         </p>
 
     <div class="flex flex-wrap gap-2 mt-4 justify-center">
-        <span class="px-3 py-1 rounded-full border border-primary text-primary">
-            <i class="fas fa-clock mr-1"></i>{{ _('Time Tracking') }}
-        </span>
-        <span class="px-3 py-1 rounded-full border border-green-600 text-green-600">
-            <i class="fas fa-project-diagram mr-1"></i>{{ _('Project Management') }}
-        </span>
-        <span class="px-3 py-1 rounded-full border border-sky-600 text-sky-600">
-            <i class="fas fa-file-invoice-dollar mr-1"></i>{{ _('Invoicing') }}
-        </span>
-        <span class="px-3 py-1 rounded-full border border-amber-600 text-amber-600">
-            <i class="fas fa-chart-line mr-1"></i>{{ _('Analytics') }}
-        </span>
+        <span class="badge"><i class="fas fa-clock" aria-hidden="true"></i>{{ _('Time Tracking') }}</span>
+        <span class="badge"><i class="fas fa-project-diagram" aria-hidden="true"></i>{{ _('Project Management') }}</span>
+        <span class="badge"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i>{{ _('Invoicing') }}</span>
+        <span class="badge"><i class="fas fa-chart-line" aria-hidden="true"></i>{{ _('Analytics') }}</span>
     </div>
 </div>
 
@@ -49,30 +40,30 @@
 
 <!-- Highlights -->
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-6 sm:mb-8">
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <div class="flex items-center gap-3 mb-2">
-            <i class="fas fa-stopwatch text-primary"></i>
+            <i class="fas fa-stopwatch text-primary" aria-hidden="true"></i>
             <h3 class="font-semibold">{{ _('Smart Timers') }}</h3>
         </div>
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Real-time tracking with idle detection and live updates') }}</p>
     </div>
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <div class="flex items-center gap-3 mb-2">
-            <i class="fas fa-building text-green-600"></i>
+            <i class="fas fa-building text-primary" aria-hidden="true"></i>
             <h3 class="font-semibold">{{ _('Client Management') }}</h3>
         </div>
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Organize clients with contacts, rates, and project relations') }}</p>
     </div>
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <div class="flex items-center gap-3 mb-2">
-            <i class="fas fa-tasks text-sky-600"></i>
+            <i class="fas fa-tasks text-primary" aria-hidden="true"></i>
             <h3 class="font-semibold">{{ _('Task System') }}</h3>
         </div>
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Break down projects into tasks with progress tracking') }}</p>
     </div>
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <div class="flex items-center gap-3 mb-2">
-            <i class="fas fa-file-pdf text-amber-600"></i>
+            <i class="fas fa-file-pdf text-primary" aria-hidden="true"></i>
             <h3 class="font-semibold">{{ _('PDF Invoices') }}</h3>
         </div>
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Generate professional invoices from tracked time') }}</p>
@@ -81,7 +72,7 @@
 
 <!-- Core vs Advanced -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4"><i class="fas fa-star text-amber-500 mr-2"></i>{{ _('Core Features') }}</h3>
         <ul class="space-y-2 text-text-muted-light dark:text-text-muted-dark">
             <li class="flex items-start gap-2"><i class="fas fa-check text-green-600 mt-1"></i><span>{{ _('Start/stop timers with project and task association') }}</span></li>
@@ -90,7 +81,7 @@
             <li class="flex items-start gap-2"><i class="fas fa-check text-green-600 mt-1"></i><span>{{ _('Role-based access and user profiles') }}</span></li>
         </ul>
     </div>
-    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+    <div class="card p-6">
         <h3 class="text-lg font-semibold mb-4"><i class="fas fa-rocket text-primary mr-2"></i>{{ _('Advanced Features') }}</h3>
         <ul class="space-y-2 text-text-muted-light dark:text-text-muted-dark">
             <li class="flex items-start gap-2"><i class="fas fa-check text-green-600 mt-1"></i><span>{{ _('Branded PDF invoicing with tax and payment tracking') }}</span></li>
@@ -102,7 +93,7 @@
 </div>
 
 <!-- Platform Support -->
-<div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6 sm:mb-8">
+<div class="card p-4 sm:p-6 mb-6 sm:mb-8">
     <h3 class="text-lg font-semibold mb-4"><i class="fas fa-globe mr-2"></i>{{ _('Platform Support') }}</h3>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
         <div>
@@ -136,7 +127,7 @@
 </div>
 
 <!-- Technical Specifications -->
-<div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6 sm:mb-8">
+<div class="card p-4 sm:p-6 mb-6 sm:mb-8">
     <h3 class="text-lg font-semibold mb-4"><i class="fas fa-cogs mr-2"></i>{{ _('Technical Specifications') }}</h3>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
         <div>
@@ -161,7 +152,7 @@
 </div>
 
 <!-- Open Source & Community -->
-<div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6 sm:mb-8">
+<div class="card p-4 sm:p-6 mb-6 sm:mb-8">
     <h3 class="text-lg font-semibold mb-4"><i class="fas fa-code-branch mr-2"></i>{{ _('Open Source & Community') }}</h3>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-text-muted-light dark:text-text-muted-dark">
         <div>
@@ -187,8 +178,8 @@
             <i class="fas fa-star mr-2 text-amber-500"></i>{{ _('Star us on GitHub') }}
         </a>
         {% if current_user.is_authenticated and (not settings or not getattr(settings, 'donate_ui_hidden', false)) and current_user.ui_show_donate %}
-        <a href="{{ url_for('main.donate') }}" class="px-4 py-2 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold shadow-md hover:shadow-lg transition-all">
-            <i class="fas fa-heart mr-2"></i>{{ _('Support updates') }}
+        <a href="{{ url_for('main.donate') }}" class="btn btn-primary">
+            <i class="fas fa-heart" aria-hidden="true"></i>{{ _('Support updates') }}
         </a>
         {% endif %}
     </div>
@@ -198,30 +189,30 @@
 
     {% if current_user.is_authenticated and (not settings or not getattr(settings, 'donate_ui_hidden', false)) and current_user.ui_show_donate %}
     <!-- Support Section -->
-    <div class="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 p-6 rounded-lg border border-amber-200 dark:border-amber-800 mt-6">
+    <div class="card p-6 mt-6 border-l-4 border-l-primary">
         <div class="flex items-start gap-4">
             <div class="flex-shrink-0">
-                <i class="fas fa-mug-saucer text-3xl text-amber-600 dark:text-amber-400"></i>
+                <i class="fas fa-heart text-3xl text-primary" aria-hidden="true"></i>
             </div>
             <div class="flex-1">
-                <h3 class="text-lg font-semibold mb-2 text-amber-900 dark:text-amber-100">
+                <h3 class="font-display text-lg font-semibold mb-2">
                     {{ _('Support TimeTracker Development') }}
                 </h3>
-                <p class="text-sm text-amber-800 dark:text-amber-200 mb-4">
+                <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
                     {{ _('TimeTracker is free and open-source. Become a Supporter to fund development — badge, clean client PDFs, and quieter prompts for your instance.') }}
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="trackDonationClick('about_page_key')" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium transition-colors">
-                        <i class="fas fa-star mr-2"></i>{{ _('Become a Supporter (€25)') }}
+                    <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="trackDonationClick('about_page_key')" class="btn btn-primary">
+                        <i class="fas fa-star" aria-hidden="true"></i>{{ _('Become a Supporter (€25)') }}
                     </a>
-                    <a href="{{ url_for('main.donate') }}" class="px-4 py-2 bg-white hover:bg-amber-50 text-amber-600 rounded-lg font-medium transition-colors border border-amber-600">
-                        <i class="fas fa-info-circle mr-2"></i>{{ _('Learn more') }}
+                    <a href="{{ url_for('main.donate') }}" class="btn btn-secondary">
+                        <i class="fas fa-info-circle" aria-hidden="true"></i>{{ _('Learn more') }}
                     </a>
-                    <a href="https://buymeacoffee.com/DryTrix?utm_source=timetracker&utm_medium=about_page&utm_campaign=support" target="_blank" rel="noopener" onclick="trackDonationClick('about_page')" class="px-4 py-2 bg-white hover:bg-amber-50 text-amber-600 rounded-lg font-medium transition-colors border border-amber-600">
-                        <i class="fas fa-mug-saucer mr-2"></i>{{ _('Or tip any amount') }}
+                    <a href="https://buymeacoffee.com/DryTrix?utm_source=timetracker&utm_medium=about_page&utm_campaign=support" target="_blank" rel="noopener" onclick="trackDonationClick('about_page')" class="btn btn-ghost">
+                        <i class="fas fa-mug-saucer" aria-hidden="true"></i>{{ _('Or tip any amount') }}
                     </a>
                 </div>
-                <p class="mt-3 text-xs text-amber-700 dark:text-amber-300">
+                <p class="mt-3 text-xs text-text-muted-light dark:text-text-muted-dark">
                     {{ _('Features stay unlocked either way — optional support, not a paywall.') }}
                 </p>
             </div>
@@ -231,7 +222,7 @@
 </div>
 
 <!-- Getting Help -->
-<div class="bg-card-light dark:bg-card-dark p-4 sm:p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+<div class="card p-4 sm:p-6">
     <h3 class="text-lg font-semibold mb-4"><i class="fas fa-question-circle mr-2"></i>{{ _('Getting Help & Resources') }}</h3>
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
         <div class="text-center p-4 rounded-lg border border-border-light dark:border-border-dark">
@@ -240,7 +231,7 @@
             </div>
             <h4 class="font-semibold mb-1">{{ _('Documentation') }}</h4>
             <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-3">{{ _('Step-by-step guides for all features.') }}</p>
-            <a href="{{ url_for('main.help') }}" class="px-3 py-2 text-sm rounded-lg bg-primary text-white hover:opacity-90">
+            <a href="{{ url_for('main.help') }}" class="btn btn-primary btn-sm">
                 <i class="fas fa-book mr-1"></i>{{ _('View Help') }}
             </a>
         </div>

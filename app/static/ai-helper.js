@@ -95,7 +95,7 @@
         escapeHtml(JSON.stringify(action.payload || {}, null, 2)) + "</pre></div>";
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "shrink-0 px-3 py-1.5 rounded-lg bg-primary text-white text-sm";
+      btn.className = "btn btn-primary btn-sm shrink-0";
       btn.textContent = "Confirm";
       btn.addEventListener("click", async function () {
         btn.disabled = true;

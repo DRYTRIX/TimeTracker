@@ -132,7 +132,7 @@
                 <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-3">
                     Manage fine-grained role-based permissions for this user. You can assign multiple roles and customize permissions.
                 </p>
-                <a href="{{ url_for('permissions.manage_user_roles', user_id=user.id) }}" class="inline-block bg-primary text-white px-4 py-2 rounded-lg text-sm hover:bg-opacity-90">
+                <a href="{{ url_for('permissions.manage_user_roles', user_id=user.id) }}" class="inline-block btn btn-primary text-sm hover:bg-opacity-90">
                     Manage Roles & Permissions
                 </a>
                 <div class="mt-3 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -147,7 +147,7 @@
         </div>
         <div class="mt-8 border-t border-border-light dark:border-border-dark pt-6 flex flex-col sm:flex-row justify-end gap-3">
             <a href="{{ url_for('admin.list_users') }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg text-center">Cancel</a>
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg">Save</button>
+            <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
 </div>

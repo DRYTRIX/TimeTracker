@@ -71,11 +71,11 @@
 
 /* Today highlight – primary tint instead of yellow */
 .gantt .today-highlight {
-  fill: #4F46E5;
+  fill: #1B4D89;
   opacity: 0.08;
 }
 .dark .gantt .today-highlight {
-  fill: #4F46E5;
+  fill: #1B4D89;
   opacity: 0.12;
 }
 
@@ -98,23 +98,23 @@
   user-select: none;
 }
 .gantt .bar-progress {
-  fill: #4F46E5;
+  fill: #1B4D89;
   opacity: 0.45;
 }
 .dark .gantt .bar {
   fill: var(--color-border-dark);
 }
 .dark .gantt .bar-progress {
-  fill: #4F46E5;
+  fill: #1B4D89;
   opacity: 0.5;
 }
 
 /* Project (primary) and task (secondary) when no custom color */
 .gantt .bar-wrapper.gantt-project .bar {
-  fill: #4F46E5 !important;
+  fill: #1B4D89 !important;
 }
 .gantt .bar-wrapper.gantt-project .bar-progress {
-  fill: #4F46E5 !important;
+  fill: #1B4D89 !important;
   opacity: 0.4;
 }
 .gantt .bar-wrapper.gantt-task .bar {
@@ -230,13 +230,13 @@
 }
 
 .gantt-container .popup-wrapper .title {
-  border-bottom: 2px solid #4F46E5;
+  border-bottom: 2px solid #1B4D89;
   padding: 10px 12px;
   font-weight: 600;
   font-size: 13px;
 }
 .dark .gantt-container .popup-wrapper .title {
-  border-bottom-color: #4F46E5;
+  border-bottom-color: #1B4D89;
 }
 
 .gantt-container .popup-wrapper .subtitle {

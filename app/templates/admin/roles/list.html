@@ -15,7 +15,7 @@
     actions_html=''
         + '<div class="flex gap-2">'
         +   '<a href="' + url_for("permissions.list_permissions") + '" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">' + _('View Permissions') + '</a>'
-        +   ('<a href="' + url_for("permissions.create_role") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>' + _('Create Role') + '</a>' if (current_user.is_admin or has_permission('manage_roles')) else '')
+        +   ('<a href="' + url_for("permissions.create_role") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Create Role') + '</a>' if (current_user.is_admin or has_permission('manage_roles')) else '')
         + '</div>'
 ) }}
 
@@ -198,7 +198,7 @@
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_roles') %}
-        <a href="{{ url_for('permissions.create_role') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('permissions.create_role') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Role') }}
         </a>
     {% endif %}

@@ -12,7 +12,7 @@
     title_text='Mileage Entry #' + mileage.id|string,
     subtitle_text=mileage.purpose,
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("mileage.edit_mileage", mileage_id=mileage.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-edit mr-2"></i>Edit</a>' if current_user.is_admin or mileage.user_id == current_user.id else ''
+    actions_html='<a href="' + url_for("mileage.edit_mileage", mileage_id=mileage.id) + '" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>Edit</a>' if current_user.is_admin or mileage.user_id == current_user.id else ''
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -270,7 +270,7 @@
 
             <form method="POST" action="{{ url_for('mileage.mark_reimbursed', mileage_id=mileage.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                <button type="submit" class="w-full btn btn-secondary">
                     <i class="fas fa-check mr-2"></i>Mark as Reimbursed
                 </button>
             </form>

@@ -14,7 +14,7 @@
     title_text=template.name,
     subtitle_text='View time entry template details',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("time_entry_templates.edit_template", template_id=template.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>'
+    actions_html='<a href="' + url_for("time_entry_templates.edit_template", template_id=template.id) + '" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm max-w-3xl mx-auto">
@@ -132,7 +132,7 @@
 
         <!-- Actions -->
         <div class="border-t border-border-light dark:border-border-dark pt-6 flex flex-wrap gap-3">
-            <button onclick="useTemplate({{ template.id }})" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button onclick="useTemplate({{ template.id }})" class="btn btn-primary">
                 <i class="fas fa-play mr-2"></i>Use Template
             </button>
             <a href="{{ url_for('time_entry_templates.edit_template', template_id=template.id) }}"

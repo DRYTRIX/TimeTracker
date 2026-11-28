@@ -38,7 +38,7 @@ ALLOWED_BORDER_RADII = ("none", "default", "full")
 # Tailwind 500-shade palette so the swatches feel consistent with the
 # rest of the UI (and with the per-theme accent colours below).
 ACCENT_PRESETS = (
-    "#4F46E5",  # brand indigo
+    "#1B4D89",  # Chronograph steel blue (default brand)
     "#3b82f6",  # blue-500 (info)
     "#0ea5e9",  # sky-500
     "#06b6d4",  # cyan-500
@@ -46,7 +46,7 @@ ACCENT_PRESETS = (
     "#16a34a",  # green-600
     "#eab308",  # yellow-500
     "#f59e0b",  # amber-500
-    "#ea580c",  # orange-600
+    "#C2410C",  # copper live accent
     "#e11d48",  # rose-600
     "#7c3aed",  # violet-600
 )
@@ -55,12 +55,12 @@ ACCENT_PRESETS = (
 BUILT_IN_THEMES: Dict[str, Dict[str, Any]] = {
     "default": {
         "label": "Default",
-        "description": "The classic TimeTracker look — inherits all current colours.",
-        "preview_colors": ["#4F46E5", "#1f2937", "#f9fafb"],
-        "accent": "#4F46E5",
+        "description": "Chronograph — steel blue primary with slate neutrals.",
+        "preview_colors": ["#1B4D89", "#0f172a", "#f8fafc"],
+        "accent": "#1B4D89",
         "vars": {
             # No overrides – the default theme intentionally relies on the
-            # existing Tailwind classes so existing users see no change.
+            # existing Tailwind / CSS variable tokens.
         },
     },
     "ocean": {
@@ -318,7 +318,7 @@ class ThemeService:
         if accent_override and self.validate_accent_color(accent_override):
             accent = accent_override
         if not self.validate_accent_color(accent or ""):
-            accent = "#4F46E5"
+            accent = "#1B4D89"
 
         accent_hover = _lighten(accent, 0.1)
         accent_muted = _rgba(accent, 0.2)

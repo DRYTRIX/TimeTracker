@@ -7,7 +7,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="app-timezone" content="{{ timezone }}">
     <meta name="description" content="Professional time tracking and project management">
-    <meta name="theme-color" content="#4F46E5">
+    <meta name="theme-color" content="#1B4D89">
 
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website">
@@ -84,7 +84,7 @@
         <div id="adminVersionUpdateRoot" class="hidden fixed bottom-20 right-4 z-[60] max-w-sm w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-xl" role="region" aria-label="{{ _('Software update') }}">
             <div class="p-4 sm:p-5">
                 <div class="flex items-start gap-3">
-                    <span class="text-2xl shrink-0" aria-hidden="true">&#128640;</span>
+                    <span class="text-xl shrink-0 text-primary" aria-hidden="true"><i class="fas fa-rocket"></i></span>
                     <div class="min-w-0 flex-1">
                         <h2 id="adminVersionUpdateTitle" class="text-sm font-semibold text-text-light dark:text-text-dark"></h2>
                         <p id="adminVersionUpdatePublished" class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark"></p>
@@ -94,7 +94,7 @@
                     <button type="button" id="adminVersionUpdateClose" class="shrink-0 p-1 rounded-md text-text-muted-light hover:bg-background-light dark:text-text-muted-dark dark:hover:bg-background-dark" aria-label="{{ _('Close') }}">&times;</button>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <a id="adminVersionUpdateViewRelease" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-dark">{{ _('View Release') }}</a>
+                    <a id="adminVersionUpdateViewRelease" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">{{ _('View Release') }}</a>
                     <button type="button" id="adminVersionUpdateDismiss" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-border-light dark:border-border-dark text-sm">{{ _('Dismiss') }}</button>
                     <button type="button" id="adminVersionUpdateDismissVersion" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-border-light dark:border-border-dark text-sm">{{ _("Don't show again for this version") }}</button>
                 </div>

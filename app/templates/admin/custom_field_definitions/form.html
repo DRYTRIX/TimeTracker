@@ -75,7 +75,7 @@
 
         <div class="mt-6 flex flex-col sm:flex-row justify-end gap-3 border-t border-border-light dark:border-border-dark pt-4">
             <a href="{{ url_for('custom_field_definitions.list_custom_field_definitions') }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Cancel') }}</a>
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Save') if definition else _('Create') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Save') if definition else _('Create') }}</button>
         </div>
     </form>
 </div>

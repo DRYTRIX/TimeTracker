@@ -84,6 +84,14 @@ const ASSETS = [
       `inter/files/inter-latin-${weight}-normal.${ext}`,
     ])
   ),
+
+  // IBM Plex Sans — display/heading face (Chronograph brand). Same latin weights as Inter.
+  ...[400, 500, 600, 700].flatMap((weight) =>
+    ['woff2', 'woff'].map((ext) => [
+      `@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.${ext}`,
+      `ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.${ext}`,
+    ])
+  ),
 ];
 
 /*
@@ -116,12 +124,24 @@ async function exists(path) {
  */
 const BUILD_GENERATED = ['toastui/toastui-editor.js'];
 
+/** Font files already in vendor/ that must survive a wipe when npm install cannot
+ *  place @fontsource packages (e.g. root-owned node_modules). Prefer copying from
+ *  node_modules when available; fall back to these preserved bytes. */
+const VENDOR_FALLBACK_FONTS = [
+  ...[400, 500, 600, 700].flatMap((weight) =>
+    ['woff2', 'woff'].flatMap((ext) => [
+      `inter/files/inter-latin-${weight}-normal.${ext}`,
+      `ibm-plex-sans/files/ibm-plex-sans-latin-${weight}-normal.${ext}`,
+    ])
+  ),
+];
+
 async function main() {
   // Only clear the directories this script owns. A blanket rm -rf on app/static/vendor
   // would also delete anything vendored by hand — app/static/vendor/grapesjs/ is
   // checked into git and is not managed here.
   const preserved = new Map();
-  for (const rel of BUILD_GENERATED) {
+  for (const rel of [...BUILD_GENERATED, ...VENDOR_FALLBACK_FONTS]) {
     const p = join(VENDOR, rel);
     if (await exists(p)) preserved.set(rel, await readFile(p));
   }
@@ -155,13 +175,30 @@ async function main() {
     copied += 1;
   }
 
+  // Fonts may already have been restored from VENDOR_FALLBACK_FONTS before the copy
+  // loop. Drop matching missing entries when the destination file exists.
+  let fontFallbacks = 0;
+  for (const from of [...missing]) {
+    const asset = ASSETS.find(([f]) => f === from);
+    if (!asset) continue;
+    const [, to] = asset;
+    if (!(to.startsWith('inter/') || to.startsWith('ibm-plex-sans/'))) continue;
+    if (await exists(join(VENDOR, to))) {
+      missing.splice(missing.indexOf(from), 1);
+      fontFallbacks += 1;
+    }
+  }
+
   if (missing.length) {
     console.error('[copy-vendor] Missing sources (did `npm install` run?):');
     for (const m of missing) console.error(`  - ${m}`);
     process.exit(1);
   }
 
-  console.log(`[copy-vendor] Vendored ${copied} asset(s) into app/static/vendor/`);
+  console.log(
+    `[copy-vendor] Vendored ${copied} asset(s) into app/static/vendor/` +
+      (fontFallbacks ? ` (${fontFallbacks} font(s) kept from vendor fallback)` : '')
+  );
 }
 
 main().catch((err) => {

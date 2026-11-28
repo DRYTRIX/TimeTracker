@@ -38,7 +38,7 @@
         <a href="{{ url_for('recurring_tasks.list_recurring_tasks') }}" class="text-sm text-primary hover:underline py-1.5">{{ _('Clear filters') }}</a>
         {% endif %}
     </form>
-    <a href="{{ url_for('recurring_tasks.create_recurring_task') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors shrink-0">
+    <a href="{{ url_for('recurring_tasks.create_recurring_task') }}" class="btn btn-primary shrink-0">
         <i class="fas fa-plus mr-1"></i>{{ _('Create Recurring Task') }}
     </a>
 </div>

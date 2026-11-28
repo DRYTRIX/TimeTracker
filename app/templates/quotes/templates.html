@@ -4,7 +4,7 @@
 {% block content %}
 {% set actions %}
 {% if current_user.is_admin or has_permission('create_quotes') %}
-<a href="{{ url_for('quotes.create_template') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+<a href="{{ url_for('quotes.create_template') }}" class="btn btn-primary">
     <i class="fas fa-plus mr-2"></i>{{ _('Create Template') }}
 </a>
 {% endif %}

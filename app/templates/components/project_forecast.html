@@ -55,7 +55,7 @@
     <!-- Error state -->
     <div data-forecast-error class="hidden p-4 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-sm flex items-center justify-between gap-3">
         <span><i class="fas fa-triangle-exclamation mr-2"></i><span data-forecast-error-text>{{ _('Could not load forecast.') }}</span></span>
-        <button type="button" data-forecast-retry-btn class="px-2 py-1 text-xs rounded bg-red-600 text-white hover:bg-red-700 transition">{{ _('Retry') }}</button>
+        <button type="button" data-forecast-retry-btn class="btn btn-danger btn-sm">{{ _('Retry') }}</button>
     </div>
 
     <!-- Content (hidden until data is loaded) -->
@@ -417,14 +417,14 @@
                     {
                         label: '{{ _("Hours") }}',
                         data: values,
-                        borderColor: '#4F46E5',
+                        borderColor: '#1B4D89',
                         backgroundColor: 'rgba(59, 130, 246, 0.12)',
                         borderWidth: 2,
                         fill: true,
                         tension: 0.3,
                         pointRadius: 2,
                         pointHoverRadius: 4,
-                        pointBackgroundColor: '#4F46E5',
+                        pointBackgroundColor: '#1B4D89',
                     },
                     {
                         label: '{{ _("Avg/day") }}',

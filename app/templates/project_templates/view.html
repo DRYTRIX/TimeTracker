@@ -17,7 +17,7 @@
             <i class="fas fa-edit mr-2"></i>{{ _('Edit') }}
         </a>
         {% endif %}
-        <a href="{{ url_for('project_templates.create_project_from_template', template_id=template.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90">
+        <a href="{{ url_for('project_templates.create_project_from_template', template_id=template.id) }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Project') }}
         </a>
     </div>

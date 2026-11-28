@@ -247,19 +247,19 @@
                 <div class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                     <div class="flex gap-1">
                         <a href="{{ url_for('projects.view_project', project_id=project.id) }}"
-                           class="p-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+                           class="btn btn-primary btn-sm p-2"
                            title="{{ _('View Project') }}">
                             <i class="fas fa-eye text-xs"></i>
                         </a>
                         {% if current_user.is_admin or has_permission('edit_projects') %}
                         <a href="{{ url_for('projects.edit_project', project_id=project.id) }}"
-                           class="p-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+                           class="btn btn-secondary btn-sm p-2"
                            title="{{ _('Edit Project') }}">
                             <i class="fas fa-edit text-xs"></i>
                         </a>
                         {% endif %}
                         <button type="button"
-                                class="favorite-btn p-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors"
+                                class="favorite-btn btn btn-secondary btn-sm p-2"
                                 data-project-id="{{ project.id }}"
                                 data-is-favorited="{{ 'true' if (favorite_project_ids and project.id in favorite_project_ids) else 'false' }}"
                                 onclick="toggleFavorite({{ project.id }}, this)"
@@ -383,7 +383,7 @@
     {% from "components/ui.html" import empty_state %}
     {% set actions %}
         {% if current_user.is_admin or has_permission('create_projects') %}
-        <a href="{{ url_for('projects.create_project') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('projects.create_project') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create your first project') }}
         </a>
         {% endif %}
@@ -404,12 +404,10 @@
 
 {% block scripts_extra %}
 <style>
-.filter-collapsed { display: none !important; }
-.filter-toggle-transition { transition: all 0.3s ease-in-out; }
 .view-container { display: block; }
 .view-container.hidden { display: none; }
 .view-mode-btn.active {
-    background-color: rgb(59 130 246);
+    background-color: var(--brand-primary);
     color: white;
 }
 .view-mode-btn:not(.active) {

@@ -15,7 +15,7 @@
     title_text='Saved Report Views',
     subtitle_text='Manage your saved report configurations',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("custom_reports.report_builder") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Create New Report</a>'
+    actions_html='<a href="' + url_for("custom_reports.report_builder") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create New Report</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
@@ -121,7 +121,7 @@
                 <label for="shareUrl" class="form-label">{{ _('Share link') }}</label>
                 <div class="flex gap-2">
                     <input type="text" id="shareUrl" class="form-input flex-1" readonly>
-                    <button type="button" onclick="copyShareUrl()" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Copy') }}</button>
+                    <button type="button" onclick="copyShareUrl()" class="btn btn-primary">{{ _('Copy') }}</button>
                 </div>
             </div>
             <div id="shareLinksList" class="hidden border-t border-border-light dark:border-border-dark pt-4">
@@ -130,7 +130,7 @@
             </div>
             <div class="flex justify-end gap-2">
                 <button type="button" onclick="closeShareModal()" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Close') }}</button>
-                <button type="button" onclick="createShareLink()" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Create Link') }}</button>
+                <button type="button" onclick="createShareLink()" class="btn btn-primary">{{ _('Create Link') }}</button>
             </div>
         </div>
     </div>

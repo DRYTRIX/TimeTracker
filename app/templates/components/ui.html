@@ -20,7 +20,7 @@
                 <i class="{{ icon_class }} text-primary text-lg shrink-0" aria-hidden="true"></i>
                 {% endif %}
                 <div class="min-w-0">
-                    <h1 class="text-2xl font-semibold text-text-light dark:text-text-dark tracking-tight">
+                    <h1 class="font-display text-2xl font-semibold text-text-light dark:text-text-dark tracking-tight">
                         {{ _(title_text) }}
                     </h1>
                     {% if subtitle_text %}
@@ -46,14 +46,14 @@
     <ol class="inline-flex items-center space-x-1 md:space-x-3">
         <li class="inline-flex items-center">
             <a href="{% if get_current_client is defined and get_current_client() %}{{ url_for('client_portal.dashboard') }}{% else %}{{ url_for('main.dashboard') }}{% endif %}" class="inline-flex items-center text-sm font-medium text-text-muted-light dark:text-text-muted-dark hover:text-primary transition-colors">
-                <i class="fas fa-home mr-2"></i>
+                <i class="fas fa-home mr-2" aria-hidden="true"></i>
                 {{ _('Home') }}
             </a>
         </li>
         {% for item in items %}
         <li>
             <div class="flex items-center">
-                <i class="fas fa-chevron-right text-text-muted-light dark:text-text-muted-dark text-xs mx-2"></i>
+                <i class="fas fa-chevron-right text-text-muted-light dark:text-text-muted-dark text-xs mx-2" aria-hidden="true"></i>
                 {% if item.url and not loop.last %}
                 <a href="{{ item.url }}" class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark hover:text-primary transition-colors">
                     {{ _(item.text) }}
@@ -105,7 +105,7 @@
    STAT CARDS
    ============================================ #}
 {% macro stat_card(title, value, icon_class, color="primary", trend=None, subtitle=None) %}
-<div class="bg-card-light dark:bg-card-dark rounded-tt border border-border-light dark:border-border-dark p-5">
+<div class="card p-5">
     <div class="flex items-start justify-between gap-3">
         <div class="flex-1 min-w-0">
             <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _(title) }}</p>
@@ -140,6 +140,17 @@
         </div>
         {% endif %}
     </div>
+</div>
+{% endmacro %}
+
+{# ============================================
+   INFO CARDS (simple metric; also re-exported from cards.html)
+   ============================================ #}
+{% macro info_card(title, value, subtext=None) %}
+<div class="card p-5">
+    <h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark">{{ title }}</h3>
+    <p class="font-display text-2xl font-semibold text-text-light dark:text-text-dark mt-1">{{ value }}</p>
+    {% if subtext %}<p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ subtext }}</p>{% endif %}
 </div>
 {% endmacro %}
 
@@ -341,32 +352,33 @@
    BUTTONS
    ============================================ #}
 {% macro button(text, url=None, icon_class=None, variant="primary", size="md", type="button", attributes="", loading=False) %}
+{# Composes canonical .btn / .btn-* from input.css (secondary = bordered neutral, not solid gray). #}
 {% set size_classes = {
-    'sm': 'px-3 py-1.5 text-sm',
-    'md': 'px-4 py-2',
-    'lg': 'px-6 py-3 text-lg'
+    'sm': 'btn-sm',
+    'md': '',
+    'lg': 'btn-lg'
 } %}
 {% set variant_classes = {
-    'primary': 'bg-primary text-white hover:bg-primary/90',
-    'secondary': 'bg-gray-500 text-white hover:bg-gray-600',
-    'success': 'bg-green-600 text-white hover:bg-green-700',
-    'danger': 'bg-red-600 text-white hover:bg-red-700',
-    'warning': 'bg-amber-500 text-white hover:bg-amber-600',
-    'outline': 'border-2 border-primary text-primary hover:bg-primary hover:text-white',
-    'ghost': 'text-primary hover:bg-primary/10'
+    'primary': 'btn-primary',
+    'secondary': 'btn-secondary',
+    'success': 'btn-success',
+    'danger': 'btn-danger',
+    'warning': 'btn-secondary text-warning border-warning/40',
+    'outline': 'btn-secondary border-primary text-primary',
+    'ghost': 'btn-ghost'
 } %}
 {% set tag = 'a' if url else 'button' %}
 <{{ tag }}
     {% if url %}href="{{ url }}"{% endif %}
     {% if type and tag == 'button' %}type="{{ type }}"{% endif %}
-    class="inline-flex items-center justify-center {{ size_classes.get(size, size_classes['md']) }} {{ variant_classes.get(variant, variant_classes['primary']) }} rounded-lg font-medium transition-all duration-200 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+    class="btn {{ variant_classes.get(variant, variant_classes['primary']) }} {{ size_classes.get(size, '') }} disabled:opacity-50 disabled:cursor-not-allowed"
     {{ attributes|safe }}
     {% if loading %}disabled{% endif %}
 >
     {% if loading %}
-    <i class="fas fa-spinner fa-spin mr-2"></i>
+    <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
     {% elif icon_class %}
-    <i class="{{ icon_class }} mr-2"></i>
+    <i class="{{ icon_class }}" aria-hidden="true"></i>
     {% endif %}
     {{ _(text) }}
 </{{ tag }}>
@@ -425,8 +437,8 @@
         <span>{{ _(message) }}</span>
     </div>
     {% if dismissible %}
-    <button type="button" class="ml-4 hover:opacity-70 transition-opacity" onclick="this.parentElement.remove()">
-        <i class="fas fa-times"></i>
+    <button type="button" class="ml-4 hover:opacity-70 transition-opacity" onclick="this.parentElement.remove()" aria-label="{{ _('Dismiss') }}">
+        <i class="fas fa-times" aria-hidden="true"></i>
     </button>
     {% endif %}
 </div>
@@ -451,8 +463,8 @@
             <div class="bg-card-light dark:bg-card-dark px-6 pt-5 pb-4">
                 <div class="flex items-start justify-between mb-4">
                     <h3 class="text-lg font-semibold text-text-light dark:text-text-dark" id="{{ id }}-title">{{ _(title) }}</h3>
-                    <button type="button" class="text-text-muted-light dark:text-text-muted-dark hover:text-text-light dark:hover:text-text-dark" onclick="document.getElementById('{{ id }}').classList.add('hidden')">
-                        <i class="fas fa-times text-xl"></i>
+                    <button type="button" class="text-text-muted-light dark:text-text-muted-dark hover:text-text-light dark:hover:text-text-dark" onclick="document.getElementById('{{ id }}').classList.add('hidden')" aria-label="{{ _('Close') }}">
+                        <i class="fas fa-times text-xl" aria-hidden="true"></i>
                     </button>
                 </div>
                 <div class="mt-2">
@@ -500,10 +512,10 @@
                 </div>
             </div>
             <div class="flex justify-end gap-3 mt-6">
-                <button type="button" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" onclick="document.getElementById('{{ id }}').classList.add('hidden')">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('{{ id }}').classList.add('hidden')">
                     {{ _(cancel_text) }}
                 </button>
-                <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors" onclick="document.getElementById('{{ id }}-form').submit()">
+                <button type="button" class="btn btn-danger" onclick="document.getElementById('{{ id }}-form').submit()">
                     {{ _(confirm_text) }}
                 </button>
             </div>

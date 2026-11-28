@@ -28,7 +28,7 @@
             <p class="text-sm text-gray-500 mt-1">{{ _('CSV columns: date, amount, reference, counterparty (flexible headers).') }}</p>
         </div>
         <div class="flex gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90">{{ _('Import') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Import') }}</button>
             <a href="{{ url_for('bank_reconciliation.reconciliation_queue') }}" class="px-4 py-2 rounded-lg border border-border-light dark:border-border-dark">{{ _('Cancel') }}</a>
         </div>
     </form>

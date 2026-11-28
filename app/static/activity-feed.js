@@ -88,7 +88,7 @@ class ActivityFeed {
             <div class="activity-feed">
                 ${activitiesHtml}
             </div>
-            ${this.hasMore ? '<div class="text-center mt-4"><button class="load-more-btn bg-primary text-white px-4 py-2 rounded">Load More</button></div>' : ''}
+            ${this.hasMore ? '<div class="text-center mt-4"><button class="load-more-btn btn btn-primary">Load More</button></div>' : ''}
         `;
 
         // Setup load more button

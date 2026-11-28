@@ -91,7 +91,7 @@
                     <input type="hidden" name="task_id" value="{{ last_timer_context.task_id or '' }}">
                     <input type="hidden" name="notes" value="{{ last_timer_context.notes or '' }}">
                     <input type="hidden" name="tags" value="{{ last_timer_context.tags or '' }}">
-                    <button type="submit" class="text-primary hover:underline" aria-label="{{ _('Quick start') }}">{{ _('Quick start') }}{% if last_timer_context.project_name %} ({{ last_timer_context.project_name }}){% elif last_timer_context.client_name %} ({{ last_timer_context.client_name }}){% endif %}</button>
+                    <button type="submit" class="text-primary hover:underline max-w-full truncate" aria-label="{{ _('Quick start') }}" title="{% if last_timer_context.project_name %}{{ last_timer_context.project_name }}{% elif last_timer_context.client_name %}{{ last_timer_context.client_name }}{% endif %}">{{ _('Quick start') }}{% if last_timer_context.project_name %} ({{ last_timer_context.project_name|truncate(40, True, '…') }}){% elif last_timer_context.client_name %} ({{ last_timer_context.client_name|truncate(40, True, '…') }}){% endif %}</button>
                 </form>
             </div>
             {% endif %}
@@ -459,7 +459,7 @@
             </div>
             {# Keep sparkline hook for today (live updates use workday strip #todayHoursValue) #}
             <div class="hidden" aria-hidden="true">
-                <div class="sparkline-container" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="today" data-color="#4F46E5" id="sparkline-today"></div>
+                <div class="sparkline-container" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="today" data-color="#1B4D89" id="sparkline-today"></div>
                 <div id="todayOvertimeLine"></div>
             </div>
         </div>

@@ -11,10 +11,10 @@
 
 {% set actions_html %}
 <div class="flex flex-wrap gap-2">
-<a href="{{ url_for('leads.edit_lead', lead_id=lead.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-edit mr-2"></i>{{ _('Edit') }}</a>
+<a href="{{ url_for('leads.edit_lead', lead_id=lead.id) }}" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>{{ _('Edit') }}</a>
 <a href="{{ url_for('leads.create_activity', lead_id=lead.id) }}" class="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors"><i class="fas fa-plus mr-2"></i>{{ _('Add Activity') }}</a>
 {% if not lead.is_converted and not lead.is_lost %}
-<a href="{{ url_for('leads.convert_to_client', lead_id=lead.id) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"><i class="fas fa-user-check mr-2"></i>{{ _('Convert to Client') }}</a>
+<a href="{{ url_for('leads.convert_to_client', lead_id=lead.id) }}" class="btn btn-secondary"><i class="fas fa-user-check mr-2"></i>{{ _('Convert to Client') }}</a>
 <a href="{{ url_for('leads.convert_to_deal', lead_id=lead.id) }}" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"><i class="fas fa-handshake mr-2"></i>{{ _('Convert to Deal') }}</a>
 <form method="POST" action="{{ url_for('leads.mark_lost', lead_id=lead.id) }}" class="inline" onsubmit="return confirm('{{ _('Mark this lead as lost?')|e }}');">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

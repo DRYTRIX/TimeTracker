@@ -13,7 +13,7 @@
     title_text=warehouse.name,
     subtitle_text=warehouse.code,
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.edit_warehouse", warehouse_id=warehouse.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_warehouses')) else None
+    actions_html='<a href="' + url_for("inventory.edit_warehouse", warehouse_id=warehouse.id) + '" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_warehouses')) else None
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

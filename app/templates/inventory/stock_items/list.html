@@ -12,7 +12,7 @@
     title_text='Stock Items',
     subtitle_text='Manage your inventory items',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.new_stock_item") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Create Stock Item</a>' if (current_user.is_admin or has_permission('manage_stock_items')) else None
+    actions_html='<a href="' + url_for("inventory.new_stock_item") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Stock Item</a>' if (current_user.is_admin or has_permission('manage_stock_items')) else None
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
@@ -37,7 +37,7 @@
             </label>
         </div>
         <div class="flex items-end">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors w-full">{{ _('Filter') }}</button>
+            <button type="submit" class="btn btn-primary w-full">{{ _('Filter') }}</button>
         </div>
     </form>
 </div>
@@ -111,7 +111,7 @@
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_stock_items') %}
-    <a href="{{ url_for('inventory.new_stock_item') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+    <a href="{{ url_for('inventory.new_stock_item') }}" class="btn btn-primary">
         <i class="fas fa-plus mr-2"></i>{{ _('Create Stock Item') }}
     </a>
     {% endif %}

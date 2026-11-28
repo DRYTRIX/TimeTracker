@@ -96,7 +96,7 @@
         </div>
 
         <div class="mt-6 flex flex-wrap gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button type="submit" class="btn btn-primary">
                 {{ _('Save Lead') }}
             </button>
             <a href="{% if lead %}{{ url_for('leads.view_lead', lead_id=lead.id) }}{% else %}{{ url_for('leads.list_leads') }}{% endif %}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">

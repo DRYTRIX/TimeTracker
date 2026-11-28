@@ -15,7 +15,7 @@
     title_text='Contacts',
     subtitle_text='Manage contacts for ' + client.name,
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("contacts.create_contact", client_id=client.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Add Contact</a>'
+    actions_html='<a href="' + url_for("contacts.create_contact", client_id=client.id) + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Add Contact</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
@@ -72,7 +72,7 @@
     </div>
     {% else %}
     {% set actions %}
-        <a href="{{ url_for('contacts.create_contact', client_id=client.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('contacts.create_contact', client_id=client.id) }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Add First Contact') }}
         </a>
     {% endset %}

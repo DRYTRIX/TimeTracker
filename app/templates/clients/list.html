@@ -14,7 +14,7 @@
     actions_html='<a href="' + url_for("clients.create_client") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Client</a>' if (current_user.is_admin or has_permission('create_clients')) else None
 ) }}
 
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow mb-6">
+<div class="card p-4 sm:p-6 mb-6">
     <div class="flex justify-between items-center mb-4">
         <h2 class="text-lg font-semibold">{{ _('Filter Clients') }}</h2>
         <button type="button" class="px-3 py-1.5 text-sm bg-background-light dark:bg-background-dark rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" id="toggleFilters" onclick="toggleFilterVisibility()" title="{{ _('Toggle Filters') }}" aria-label="{{ _('Toggle Filters') }}">
@@ -39,7 +39,7 @@
     </div>
 </div>
 
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow overflow-visible" id="clientsContainer">
+<div class="card p-4 sm:p-6 overflow-visible" id="clientsContainer">
     {% include 'clients/_clients_list.html' %}
 </div>
 
@@ -57,8 +57,6 @@
 
 {% block scripts_extra %}
 <style>
-.filter-collapsed { display: none !important; }
-.filter-toggle-transition { transition: all 0.3s ease-in-out; }
 </style>
 <script nonce="{{ csp_nonce() }}">
 function toggleFilterVisibility() {

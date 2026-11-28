@@ -6,7 +6,7 @@
     <title>{% block title %}{{ _('Client Portal') }} - {{ app_name }}{% endblock %}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="Client Portal - View your projects, invoices, and time entries">
-    <meta name="theme-color" content="#4F46E5">
+    <meta name="theme-color" content="#1B4D89">
 
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website">
@@ -62,15 +62,15 @@
         }
 
         .client-portal-nav-item:hover {
-            background-color: color-mix(in srgb, var(--color-primary, #4F46E5) 12%, transparent);
+            background-color: color-mix(in srgb, var(--color-primary, #1B4D89) 12%, transparent);
             transform: translateY(-1px);
         }
 
         .client-portal-nav-item.active {
-            background-color: color-mix(in srgb, var(--color-primary, #4F46E5) 20%, transparent);
-            color: var(--color-primary, #4F46E5);
+            background-color: color-mix(in srgb, var(--color-primary, #1B4D89) 20%, transparent);
+            color: var(--color-primary, #1B4D89);
             font-weight: 600;
-            box-shadow: 0 2px 4px color-mix(in srgb, var(--color-primary, #4F46E5) 20%, transparent);
+            box-shadow: 0 2px 4px color-mix(in srgb, var(--color-primary, #1B4D89) 20%, transparent);
         }
 
         .client-portal-nav-item.active::before {
@@ -81,7 +81,7 @@
             transform: translateX(-50%);
             width: 60%;
             height: 2px;
-            background-color: var(--color-primary, #4F46E5);
+            background-color: var(--color-primary, #1B4D89);
             border-radius: 2px 2px 0 0;
         }
 

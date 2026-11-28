@@ -19,7 +19,7 @@ Navigation: **Settings → Custom theme**.
 
 | Name            | Accent  | Notes                                                  |
 |-----------------|---------|--------------------------------------------------------|
-| `default`       | #4F46E5 | The classic TimeTracker look — brand indigo.           |
+| `default`       | #1B4D89 | Chronograph steel blue — default brand.                |
 | `ocean`         | #0ea5e9 | Deep blue sidebar with sky accents.                    |
 | `forest`        | #16a34a | Calm greens.                                           |
 | `sunset`        | #ea580c | Warm oranges and reds.                                 |
@@ -122,13 +122,13 @@ GET /api/user/theme
     {
       "name": "default",
       "label": "Default",
-      "description": "The classic TimeTracker look — …",
-      "accent": "#4F46E5",
-      "preview_colors": ["#4F46E5", "#1f2937", "#f9fafb"]
+      "description": "Chronograph — steel blue primary …",
+      "accent": "#1B4D89",
+      "preview_colors": ["#1B4D89", "#0f172a", "#f8fafc"]
     }
     // …
   ],
-  "accent_presets": ["#4F46E5", "#3b82f6", "#0ea5e9", "…"],
+  "accent_presets": ["#1B4D89", "#3b82f6", "#0ea5e9", "…"],
   "css": "<style id=\"tt-theme-vars\">…</style>"
 }
 ```

@@ -28,6 +28,7 @@
     "to-ico": "^1.1.4"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/inter": "^5.0.16",
     "@fortawesome/fontawesome-free": "7.3.1",
     "@simonwep/pickr": "1.10.3",
