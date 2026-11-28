@@ -320,12 +320,18 @@ class Invoice(db.Model):
             if self.payment_status == "partially_paid" and self.status == "paid":
                 self.status = "sent"
 
-    def release_invoiced_costs_and_expenses(self):
-        """Make this invoice's project costs, expenses and prepaid hours billable again.
+    def release_invoiced_costs_and_expenses(self, keep_goods_copy=False):
+        """Make this invoice's project costs, expenses, project goods and prepaid hours billable again.
 
         Call before deleting the invoice. The database only clears their
         ``invoice_id``; ``invoiced`` would stay True and keep them off every
         later invoice.
+
+        A good moved onto the invoice from its project (``project_id`` set) goes back to the project:
+        its ``invoice_id`` is cleared directly, never through ``extra_goods`` (that would delete it as an
+        orphan). With ``keep_goods_copy`` (an invoice being cancelled, not deleted) the good stays on the
+        invoice without a project and the project gets a copy of it (``ExtraGood.hand_back``), so the
+        cancelled invoice and its PDF stay as they were.
 
         Prepaid hours used by the invoice are given back the same way
         ``PrepaidHoursAllocator`` does before it recalculates an invoice: the
@@ -336,11 +342,21 @@ class Invoice(db.Model):
         unique ``time_entry_id``.
         """
         from .client_prepaid_consumption import ClientPrepaidConsumption
+        from .extra_good import ExtraGood
         from .project_cost import ProjectCost
         from .time_entry import TimeEntry
 
         for cost in ProjectCost.query.filter_by(invoice_id=self.id).all():
             cost.unmark_as_invoiced()
+        project_goods = ExtraGood.query.filter(ExtraGood.invoice_id == self.id, ExtraGood.project_id.isnot(None)).all()
+        for good in project_goods:
+            if keep_goods_copy:
+                db.session.add(good.hand_back())
+            else:
+                good.invoice_id = None
+        if project_goods:
+            # Written now: deleting the invoice next must not find them among its goods
+            db.session.flush()
         for expense in self.expenses.all():
             expense.unmark_as_invoiced()
 

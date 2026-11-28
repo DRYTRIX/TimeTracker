@@ -146,10 +146,12 @@ class InvoiceCorrectionService:
         The draft gets the same header (with the hours layout, line template, period and PDF template), lines (as
         edited on the invoice, with their kind and edit flags), extra goods, expenses and
         project costs, and new links for the same time entries with the same hours. Prepaid hours
-        the invoice used move to the draft as they are.
+        the invoice used move to the draft as they are. The invoice's own goods are copied; a project's
+        good moves to the draft, while the cancelled invoice keeps its row without a project.
         """
         from app.models import ClientPrepaidConsumption, ProjectCost
         from app.services.invoice_costs_service import InvoiceCostsService
+        from app.services.invoice_goods_service import InvoiceGoodsService
         from app.services.invoice_time_service import InvoiceTimeService
 
         reason = self._require(invoice, reason)
@@ -190,8 +192,8 @@ class InvoiceCorrectionService:
             copy.price_edited = item.price_edited
             db.session.add(copy)
             new_items[item.id] = copy
-        self._copy_extra_goods(invoice, draft, user_id)
-        db.session.flush()
+        # The invoice's goods: its own copied, a project's moved (the cancelled invoice keeps its rows)
+        InvoiceGoodsService.carry_to_reissue(invoice, draft, user_id)
 
         # Move what stays billed to the draft, so cancelling the invoice does not release it. A cost
         # points at the copy of its line
@@ -346,27 +348,6 @@ class InvoiceCorrectionService:
             draft.printed_number_edited = False
             draft.number_series_id = invoice.number_series_id
         return draft
-
-    @staticmethod
-    def _copy_extra_goods(invoice: Invoice, draft: Invoice, user_id: Optional[int]) -> None:
-        from app.models import ExtraGood
-
-        for good in invoice.extra_goods.all():
-            db.session.add(
-                ExtraGood(
-                    name=good.name,
-                    description=good.description,
-                    category=good.category,
-                    quantity=good.quantity,
-                    unit_price=good.unit_price,
-                    sku=good.sku,
-                    invoice_id=draft.id,
-                    created_by=user_id or good.created_by,
-                    currency_code=good.currency_code,
-                    billable=good.billable,
-                    stock_item_id=good.stock_item_id,
-                )
-            )
 
     @staticmethod
     def _log_cancel(

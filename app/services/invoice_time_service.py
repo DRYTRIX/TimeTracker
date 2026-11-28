@@ -1637,7 +1637,7 @@ class InvoiceTimeService:
                     entry.paid = False
                     entry.invoice_number = None
 
-        invoice.release_invoiced_costs_and_expenses()
+        invoice.release_invoiced_costs_and_expenses(keep_goods_copy=True)
         db.session.flush()
         return len(links)
 
