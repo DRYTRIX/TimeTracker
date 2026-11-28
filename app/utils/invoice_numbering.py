@@ -6,6 +6,11 @@ DEFAULT_QUOTE_PATTERN = "{PREFIX}-{YYYY}{MM}{DD}-{SEQ}"
 _ALLOWED_TOKENS = {"SEQ", "YYYY", "YY", "MM", "DD", "PREFIX"}
 
 
+def default_issue_date():
+    """Issue date of a new invoice when none is given: today (UTC), the same for the model and the column."""
+    return datetime.utcnow().date()
+
+
 def sanitize_invoice_prefix(prefix_value):
     """Normalize legacy prefix input while allowing empty values."""
     if prefix_value is None:
@@ -352,3 +357,33 @@ def generate_next_quote_number(quote_model, quote_query=None, settings=None, now
         now=now,
         lock_settings=False,
     )
+
+
+def pdf_display_number(invoice, settings=None):
+    """The number an invoice PDF prints: the printed number, else the invoice number.
+
+    A PDF that carries its e-invoice XML (ZUGFeRD / Factur-X) prints both, "20 (ACME-20)", so the
+    page matches the XML, which has the invoice number.
+    """
+    number = getattr(invoice, "invoice_number", None) or ""
+    printed = getattr(invoice, "printed_number", None) or ""
+    if not printed or printed == number:
+        return number
+    if settings is not None and getattr(settings, "invoices_zugferd_pdf", False):
+        return f"{printed} ({number})"
+    return printed
+
+
+class InvoicePdfView:
+    """The invoice as a PDF template sees it: the invoice, with ``display_number`` as the PDF prints it."""
+
+    def __init__(self, invoice, settings=None):
+        self._invoice = invoice
+        self._settings = settings
+
+    @property
+    def display_number(self):
+        return pdf_display_number(self._invoice, self._settings)
+
+    def __getattr__(self, name):
+        return getattr(self._invoice, name)
