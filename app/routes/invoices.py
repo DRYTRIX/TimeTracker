@@ -3988,6 +3988,20 @@ def _draft_page_context(invoice):
         view = _draft_line_view(row, added.get(row["item"].id), rate_by_entry)
         (hours_lines if row["kind"] in HOURS_LINE_KINDS else other_lines).append(view)
 
+    # Stock item and warehouse of a line of Other items: only with the Inventory module
+    from app.utils.module_helpers import is_module_enabled
+
+    inventory_on = is_module_enabled("inventory")
+    stock_items = warehouses = []
+    if inventory_on:
+        from app.models import StockItem, Warehouse
+
+        stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).limit(500).all()
+        warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+        for view in other_lines:
+            left = service.stock_left(view["item"])
+            view["stock_left"] = _("%(num)s in stock", num=_money_text(left)) if left is not None else ""
+
     hours_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in hours_lines), Decimal("0"))
     hours_billed = sum((Decimal(str(v["item"].quantity or 0)) for v in hours_lines), Decimal("0"))
     other_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in other_lines), Decimal("0"))
@@ -4045,6 +4059,9 @@ def _draft_page_context(invoice):
         "other_lines": other_lines,
         "goods": goods,
         "goods_available": goods_available,
+        "inventory_on": inventory_on,
+        "stock_items": stock_items,
+        "warehouses": warehouses,
         "show_goods": bool(goods or goods_available),
         "good_categories": GOOD_CATEGORIES,
         "costs_count": costs_count,
@@ -4295,6 +4312,8 @@ def _draft_field_labels():
         "discount_percent": _("Line discount"),
         "discount_amount": _("Line discount amount"),
         "position": _("Position"),
+        "stock_item_id": _("Stock item"),
+        "warehouse_id": _("Warehouse"),
         "discount": _("Discount"),
         "title": _("Description"),
         "category": _("Category"),
@@ -4583,6 +4602,8 @@ DRAFT_LINE_FIELDS = (
     "discount_percent",
     "discount_amount",
     "position",
+    "stock_item_id",
+    "warehouse_id",
 )
 
 
@@ -4621,7 +4642,16 @@ def draft_update_line(invoice_id, item_id):
         line["price_note"] = _("edited") if item.price_edited else _("entries' rate")
     elif item.kind == "cost":
         line["price_note"] = _("edited") if item.price_edited else _("sum of its costs")
-    return _draft_done(invoice, _("Line saved."), data={"line": line}, anchor=f"line-{item.id}", reload=False)
+    warnings = []
+    left = InvoiceTimeService.stock_left(item)
+    if left is not None:
+        line["stock_left"] = _("%(num)s in stock", num=_money_text(left))
+        if Decimal(str(item.quantity or 0)) > left:
+            warehouse = item.warehouse.code if item.warehouse else ""
+            warnings.append(_("Only %(num)s left in %(warehouse)s", num=_money_text(left), warehouse=warehouse))
+    return _draft_done(
+        invoice, _("Line saved."), data={"line": line}, anchor=f"line-{item.id}", reload=False, warnings=warnings
+    )
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/lines/<int:item_id>/delete", methods=["POST"])

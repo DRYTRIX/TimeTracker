@@ -261,12 +261,18 @@
           set('amount', data.line.amount + ' {{ invoice.currency_code }}');
           set('quantity_note', data.line.quantity_note);
           set('price_note', data.line.price_note);
+          set('stock_left', data.line.stock_left);
           const quantity = form.querySelector('[name="quantity"]');
           const price = form.querySelector('[name="unit_price"]');
           if (quantity && document.activeElement !== quantity) quantity.value = data.line.quantity;
           if (price && document.activeElement !== price) price.value = data.line.unit_price;
         }
         showTotals(data.totals);
+        // A warning of the save (not enough in stock): shown now, the page does not reload
+        if (data.warnings && data.warnings.length) {
+          showWarnings(data.warnings);
+          data.warnings.forEach(function (text) { toast(text, 'warning'); });
+        }
       } catch (error) {
         form.dataset.dirty = '1';
         toast(error.message, 'error');
