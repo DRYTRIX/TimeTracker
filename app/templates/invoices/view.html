@@ -129,6 +129,15 @@
         }
     });
 </script>
+<script nonce="{{ csp_nonce() }}">
+    // ?correct=reissue or ?correct=credit (links from the edit page) opens that window on load
+    document.addEventListener('DOMContentLoaded', function() {
+        const which = new URLSearchParams(window.location.search).get('correct');
+        const modal = { reissue: 'cancelReissueModal', credit: 'creditNoteModal' }[which];
+        const el = modal ? document.getElementById(modal) : null;
+        if (el) el.classList.remove('hidden');
+    });
+</script>
 
 {% if reissue_of %}
 <div class="mb-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-sm text-blue-900 dark:text-blue-100" id="reissueNotice">
