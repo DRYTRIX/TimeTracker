@@ -824,11 +824,11 @@ def stop_timer():
         session.modified = True
         return redirect(url_for("main.dashboard"))
     except ValueError as e:
-        # Timer already stopped or invalid state
+        # Timer already stopped or invalid state — do not echo exception text to clients
         current_app.logger.warning("Cannot stop timer: %s", e)
         if wants_json:
-            return jsonify({"success": False, "error": str(e)}), 400
-        flash(_("Cannot stop timer: %(error)s", error=str(e)), "error")
+            return jsonify({"success": False, "error": "invalid_state"}), 400
+        flash(_("Cannot stop timer. It may already be stopped."), "error")
         return redirect(url_for("main.dashboard"))
     except Exception as e:
         from app.utils.error_reporting import log_and_capture
@@ -865,9 +865,10 @@ def pause_timer():
         if not wants_json:
             flash(_("Timer paused"), "success")
     except ValueError as e:
+        current_app.logger.warning("Cannot pause timer: %s", e)
         if wants_json:
-            return jsonify({"success": False, "error": str(e)}), 400
-        flash(_(str(e)), "error")
+            return jsonify({"success": False, "error": "invalid_state"}), 400
+        flash(_("Cannot pause timer. Check that a timer is running."), "error")
         return redirect(url_for("main.dashboard"))
     except Exception as e:
         current_app.logger.exception("Error pausing timer: %s", e)
@@ -902,9 +903,10 @@ def resume_timer():
         if not wants_json:
             flash(_("Timer resumed"), "success")
     except ValueError as e:
+        current_app.logger.warning("Cannot resume timer: %s", e)
         if wants_json:
-            return jsonify({"success": False, "error": str(e)}), 400
-        flash(_(str(e)), "error")
+            return jsonify({"success": False, "error": "invalid_state"}), 400
+        flash(_("Cannot resume timer. Check that a timer is paused."), "error")
         return redirect(url_for("main.dashboard"))
     except Exception as e:
         current_app.logger.exception("Error resuming timer: %s", e)

@@ -197,16 +197,30 @@ def post_client_invoice_unbilled(client_id):
     result = InvoiceService().create_client_unbilled_invoice(client_id, acting_user_id=user.id)
     if not result.get("success"):
         err = result.get("error", "unknown")
-        if err == "not_found":
-            return jsonify({"error": "not_found", "message": result.get("message", "Not found")}), 404
-        return (
-            jsonify(
-                {
-                    "error": err,
-                    "message": result.get("message", "Cannot create invoice."),
-                }
-            ),
-            400,
+        # Fixed messages only — never echo service/exception text to clients
+        if result.get("message") and err not in (
+            "not_found",
+            "no_unbilled_entries",
+            "no_project_entries",
+            "database_error",
+        ):
+            current_app.logger.info(
+                "create_client_unbilled_invoice failed for client %s (%s): %s",
+                client_id,
+                err,
+                result.get("message"),
+            )
+        _unbilled_messages = {
+            "not_found": "Client not found",
+            "no_unbilled_entries": "No unbilled time entries for this client.",
+            "no_project_entries": "Unbilled time without a project cannot be invoiced; assign a project first.",
+            "database_error": "Could not create invoice due to a database error.",
+        }
+        status = 404 if err == "not_found" else 400
+        return error_response(
+            _unbilled_messages.get(err, "Cannot create invoice."),
+            status_code=status,
+            error_code=err,
         )
 
     return (

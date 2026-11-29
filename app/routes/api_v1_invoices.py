@@ -372,19 +372,45 @@ def set_invoice_items(invoice_id):
         is_admin=g.api_user.is_admin,
     )
     if not result.get("success"):
-        status = 403 if result.get("error") == "forbidden" else 400
-        if result.get("error") == "not_found":
+        err = result.get("error") or "unknown"
+        status = 403 if err == "forbidden" else 400
+        if err == "not_found":
             status = 404
-        if result.get("error") in ("already_invoiced", "time_entries_not_billable"):
+        if err in ("already_invoiced", "time_entries_not_billable"):
             status = 409
+        # Fixed messages only — never echo service/exception text to clients
+        if result.get("message") and err not in (
+            "not_found",
+            "forbidden",
+            "invalid_status",
+            "duplicate_line_id",
+            "validation",
+            "database_error",
+        ):
+            current_app.logger.info(
+                "set_invoice_items failed for invoice %s (%s): %s",
+                invoice_id,
+                err,
+                result.get("message"),
+            )
+        _item_messages = {
+            "not_found": "Invoice not found",
+            "forbidden": "Permission denied",
+            "invalid_status": "Only draft invoices can have line items edited",
+            "duplicate_line_id": "A line id appears more than once",
+            "validation": "Invalid quantity or unit_price",
+            "database_error": "Could not update invoice items due to a database error",
+            "already_invoiced": "One or more time entries are already invoiced",
+            "time_entries_not_billable": "One or more time entries are not billable",
+        }
         return error_response(
-            result.get("message", "Could not update items"),
+            _item_messages.get(err, "Could not update items"),
             status_code=status,
             # A line id sent twice says so: the client can fix its request
-            error_code=result.get("error") if status == 409 or result.get("error") == "duplicate_line_id" else None,
+            error_code=err if status == 409 or err == "duplicate_line_id" else None,
         )
     detail = _invoice_service().get_invoice_detail(invoice_id, user_id=g.api_user.id, is_admin=g.api_user.is_admin)
-    return jsonify({"message": result["message"], "invoice": detail.get("invoice")})
+    return jsonify({"message": "Invoice items updated", "invoice": detail.get("invoice")})
 
 
 @api_v1_invoices_bp.route("/invoices/<int:invoice_id>/pdf", methods=["GET"])
