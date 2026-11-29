@@ -101,9 +101,7 @@ def test_onboarding_tooltip_viewport_positioning():
     """Tooltip measures without scale(0) and supports Esc dismiss (#998)"""
     import os
 
-    onboarding_file = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)), "app", "static", "onboarding.js"
-    )
+    onboarding_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), "app", "static", "onboarding.js")
     with open(onboarding_file, "r", encoding="utf-8") as f:
         content = f.read()
     assert "transform = 'none'" in content, "Measurement must use transform none for real dimensions"
