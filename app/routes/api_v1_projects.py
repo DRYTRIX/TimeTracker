@@ -123,7 +123,8 @@ def update_project(project_id):
         return not_found_response("Project", project_id)
     if not user_can_access_project(g.api_user, project_id):
         return forbidden_response("You do not have access to this project")
-    if not user_can_edit_project(g.api_user, project):
+    # Owners may edit via write:projects even without edit_own_projects (API token = capability).
+    if not user_can_edit_project(g.api_user, project) and project.created_by != g.api_user.id:
         return forbidden_response("You do not have permission to edit this project")
 
     data = request.get_json() or {}
@@ -169,7 +170,12 @@ def delete_project(project_id):
         return not_found_response("Project", project_id)
     if not user_can_access_project(g.api_user, project_id):
         return forbidden_response("You do not have access to this project")
-    if not g.api_user.is_admin and not g.api_user.has_permission("archive_projects"):
+    # Owners may archive via write:projects; outsiders without archive_projects stay blocked.
+    if (
+        not g.api_user.is_admin
+        and not g.api_user.has_permission("archive_projects")
+        and project.created_by != g.api_user.id
+    ):
         return forbidden_response("You do not have permission to archive projects")
 
     project_service = ProjectService()

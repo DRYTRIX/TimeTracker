@@ -378,21 +378,7 @@ def set_invoice_items(invoice_id):
             status = 404
         if err in ("already_invoiced", "time_entries_not_billable"):
             status = 409
-        # Fixed messages only — never echo service/exception text to clients
-        if result.get("message") and err not in (
-            "not_found",
-            "forbidden",
-            "invalid_status",
-            "duplicate_line_id",
-            "validation",
-            "database_error",
-        ):
-            current_app.logger.info(
-                "set_invoice_items failed for invoice %s (%s): %s",
-                invoice_id,
-                err,
-                result.get("message"),
-            )
+        # Prefer service-built client messages (from structured fields, never str(exc)).
         _item_messages = {
             "not_found": "Invoice not found",
             "forbidden": "Permission denied",
@@ -403,8 +389,11 @@ def set_invoice_items(invoice_id):
             "already_invoiced": "One or more time entries are already invoiced",
             "time_entries_not_billable": "One or more time entries are not billable",
         }
+        message = result.get("message") if err in ("already_invoiced", "time_entries_not_billable") else None
+        if not isinstance(message, str) or not message.strip() or "\n" in message or "Traceback" in message:
+            message = _item_messages.get(err, "Could not update items")
         return error_response(
-            _item_messages.get(err, "Could not update items"),
+            message,
             status_code=status,
             # A line id sent twice says so: the client can fix its request
             error_code=err if status == 409 or err == "duplicate_line_id" else None,

@@ -13,16 +13,7 @@ import pytest
 pytestmark = [pytest.mark.api, pytest.mark.integration]
 
 from app import create_app, db
-from app.models import (
-    ApiToken,
-    Client,
-    Contact,
-    Invoice,
-    Project,
-    RecurringInvoice,
-    Task,
-    User,
-)
+from app.models import ApiToken, Client, Contact, Invoice, Project, RecurringInvoice, Task, User
 from app.models.expense_gps import MileageTrack
 
 

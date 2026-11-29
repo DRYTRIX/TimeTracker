@@ -1177,6 +1177,29 @@ class InvoiceService:
             "time_entry_ids": [entry.id for entry, _other in conflicts],
         }
 
+    @staticmethod
+    def _invoice_time_error_payload(exc) -> Dict[str, Any]:
+        """Client-safe failure dict from InvoiceTimeError attributes (never str(exc))."""
+        from app.services.invoice_time_service import TimeEntriesNotBillableError, TimeEntryAlreadyInvoicedError
+
+        code = getattr(exc, "code", "invoice_time_error")
+        payload: Dict[str, Any] = {"success": False, "error": code}
+        if isinstance(exc, TimeEntriesNotBillableError):
+            reasons = dict(getattr(exc, "reasons", {}) or {})
+            parts = [f"{entry_id} ({reason})" for entry_id, reason in sorted(reasons.items())]
+            payload["reasons"] = reasons
+            payload["message"] = "These time entries cannot be billed on this invoice: " + ", ".join(parts)
+            return payload
+        if isinstance(exc, TimeEntryAlreadyInvoicedError):
+            entry_id = getattr(exc, "entry_id", None)
+            invoice_number = getattr(exc, "invoice_number", None) or "another invoice"
+            payload["message"] = f"Time entry {entry_id} is already on invoice {invoice_number}"
+            if entry_id is not None:
+                payload["time_entry_ids"] = [entry_id]
+            return payload
+        payload["message"] = "Could not update linked time entries"
+        return payload
+
     def _client_unbilled_invoice_state(self, client_id: int) -> Dict[str, Any]:
         """
         Shared logic for preview and create: candidate entries, unbilled subset, grouping.
@@ -1616,7 +1639,7 @@ class InvoiceService:
                 [line_entry_ids(row.get("time_entry_ids")) for row in items if (row.get("description") or "").strip()],
             )
         except InvoiceTimeError as exc:
-            return {"success": False, "message": str(exc), "error": exc.code}
+            return self._invoice_time_error_payload(exc)
 
         # The lines are replaced: their links go, and come back for the time entries the new lines list.
         # A row may carry the id of the line it replaces; a time line whose description, quantity or
@@ -1680,7 +1703,7 @@ class InvoiceService:
             time_links.link_items(invoice, new_items, hours_by_entry=previous_hours, created_by=user_id)
         except InvoiceTimeError as exc:
             db.session.rollback()
-            return {"success": False, "message": str(exc), "error": exc.code}
+            return self._invoice_time_error_payload(exc)
         for item, row_id in zip(new_items, row_ids):
             time_links.carry_line_state(previous_lines, item, row_id)
         # A row with the id of a cost line keeps its project costs; the costs of a line left out are unbilled
