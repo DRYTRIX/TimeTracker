@@ -824,8 +824,12 @@ def web_gps_add_point(track_id):
         track_id=track_id,
         latitude=data.get("latitude"),
         longitude=data.get("longitude"),
+        user_id=current_user.id,
+        is_admin=current_user.is_admin,
     )
-    status_code = 200 if result.get("success") else 400
+    if result.get("success"):
+        return jsonify(result), 200
+    status_code = result.pop("status_code", 400)
     return jsonify(result), status_code
 
 
@@ -841,8 +845,12 @@ def web_gps_stop(track_id):
         latitude=data.get("latitude"),
         longitude=data.get("longitude"),
         location=data.get("location"),
+        user_id=current_user.id,
+        is_admin=current_user.is_admin,
     )
-    status_code = 200 if result.get("success") else 400
+    if result.get("success"):
+        return jsonify(result), 200
+    status_code = result.pop("status_code", 400)
     return jsonify(result), status_code
 
 
@@ -857,8 +865,12 @@ def web_gps_create_expense(track_id):
         track_id=track_id,
         project_id=data.get("project_id"),
         rate_per_km=data.get("rate_per_km"),
+        user_id=current_user.id,
+        is_admin=current_user.is_admin,
     )
-    status_code = 200 if result.get("success") else 400
+    if result.get("success"):
+        return jsonify(result), 200
+    status_code = result.pop("status_code", 400)
     return jsonify(result), status_code
 
 

@@ -1339,7 +1339,9 @@ def export_clients():
 @login_required
 def api_clients():
     """API endpoint to get clients for dropdowns"""
-    clients = Client.get_active_clients()
+    from app.utils.scope_filter import get_active_clients_for_user
+
+    clients = get_active_clients_for_user(current_user)
     return {
         "clients": [
             {

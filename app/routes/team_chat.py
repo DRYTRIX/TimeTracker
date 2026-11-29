@@ -512,7 +512,8 @@ def upload_attachment(channel_id):
         "csv",
         "json",
     }
-    UPLOAD_FOLDER = "app/static/uploads/chat_attachments"
+    # Private tree (not under /static/) — served only via authenticated download route
+    UPLOAD_FOLDER = "uploads/chat_attachments"
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
     def allowed_file(filename):
@@ -536,6 +537,8 @@ def upload_attachment(channel_id):
         return jsonify({"error": _(error_msg)}), 400
 
     # Save file - secure_filename after validation
+    import uuid
+
     from app.utils.paths import PathEscapeError, safe_path_under
 
     original_filename = secure_filename(file.filename)
@@ -543,7 +546,7 @@ def upload_attachment(channel_id):
         return jsonify({"error": _("Invalid filename")}), 400
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = secure_filename(f"{channel_id}_{timestamp}_{original_filename}")
+    filename = secure_filename(f"{channel_id}_{timestamp}_{uuid.uuid4().hex}_{original_filename}")
     if not filename:
         return jsonify({"error": _("Invalid filename")}), 400
 
@@ -565,12 +568,12 @@ def upload_attachment(channel_id):
         current_app.logger.error(f"Failed to save file {filename}: {e}")
         return jsonify({"error": _("Server error: Could not save file")}), 500
 
-    # Return file info for message creation
+    # Return file info for message creation (storage path; clients should use download route)
     return jsonify(
         {
             "success": True,
             "attachment": {
-                "url": os.path.join(UPLOAD_FOLDER, filename),
+                "url": os.path.join(UPLOAD_FOLDER, filename).replace("\\", "/"),
                 "filename": original_filename,
                 "size": file_size,
             },

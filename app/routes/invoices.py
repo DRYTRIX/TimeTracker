@@ -2319,11 +2319,31 @@ def update_invoice_status(invoice_id):
     if result.get("number_error") is not None:
         return _number_error_response(result["number_error"], db.session.get(Invoice, invoice_id))
     if not result.get("success"):
+        err = result.get("error") or "invalid_status_transition"
+        # Stable client messages only — never echo service/exception text
+        if result.get("message"):
+            current_app.logger.info(
+                "Invoice %s status transition failed (%s): %s",
+                invoice_id,
+                err,
+                result.get("message"),
+            )
+        from app.services.invoice_service import HAS_PAYMENTS_MESSAGE
+
+        _status_messages = {
+            "cannot_revert": "Cannot revert finalized invoice",
+            "invalid_transition": "Invalid status transition",
+            "has_payments": HAS_PAYMENTS_MESSAGE,
+            "invoice_time_error": "Could not update linked time entries for this status change",
+            "already_invoiced": "Could not update linked time entries for this status change",
+            "time_entries_not_billable": "Could not update linked time entries for this status change",
+            "database_error": "Database error while updating status",
+        }
         return (
             jsonify(
                 {
-                    "error": result.get("error") or "invalid_status_transition",
-                    "message": result.get("message") or "Invalid status transition",
+                    "error": err,
+                    "message": _status_messages.get(err, "Invalid status transition"),
                 }
             ),
             400,

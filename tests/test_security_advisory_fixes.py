@@ -62,6 +62,7 @@ def test_attachment_url_blocks_traversal():
     assert sanitize_attachment_url("/etc/passwd") is None
     assert sanitize_attachment_url("file:///etc/passwd") is None
     assert sanitize_attachment_url("uploads/chat/a.pdf") == "uploads/chat/a.pdf"
+    assert sanitize_attachment_url("uploads/chat_attachments/a.pdf") == "uploads/chat_attachments/a.pdf"
     assert sanitize_attachment_url("https://cdn.example.com/a.pdf") == "https://cdn.example.com/a.pdf"
 
 
