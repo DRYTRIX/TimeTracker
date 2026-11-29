@@ -1678,10 +1678,15 @@ def create_app(config=None):
             db.create_all()
 
             # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import migrate_issues_table, migrate_task_management_tables
+            from app.utils.legacy_migrations import (
+                migrate_issues_table,
+                migrate_private_comment_chat_attachments,
+                migrate_task_management_tables,
+            )
 
             migrate_task_management_tables()
             migrate_issues_table()
+            migrate_private_comment_chat_attachments()
 
             # Create default admin user or demo user if it doesn't exist
             if app.config.get("DEMO_MODE"):
@@ -1776,10 +1781,15 @@ def init_database(app):
             db.create_all()
 
             # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import migrate_issues_table, migrate_task_management_tables
+            from app.utils.legacy_migrations import (
+                migrate_issues_table,
+                migrate_private_comment_chat_attachments,
+                migrate_task_management_tables,
+            )
 
             migrate_task_management_tables()
             migrate_issues_table()
+            migrate_private_comment_chat_attachments()
 
             # Create default admin user or demo user if it doesn't exist
             if app.config.get("DEMO_MODE"):

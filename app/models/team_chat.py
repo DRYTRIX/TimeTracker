@@ -134,6 +134,22 @@ class ChatMessage(db.Model):
         return f"<ChatMessage {self.id} in channel {self.channel_id}>"
 
     def to_dict(self):
+        # Expose authenticated download route, never the raw storage path
+        attachment_url = None
+        if self.attachment_url:
+            from flask import url_for
+
+            try:
+                attachment_url = url_for(
+                    "team_chat.download_attachment",
+                    channel_id=self.channel_id,
+                    message_id=self.id,
+                )
+            except RuntimeError:
+                attachment_url = (
+                    f"/chat/channels/{self.channel_id}/messages/{self.id}/attachments/download"
+                )
+
         return {
             "id": self.id,
             "channel_id": self.channel_id,
@@ -142,7 +158,7 @@ class ChatMessage(db.Model):
             "display_name": self.user.display_name if self.user else None,
             "message": self.message,
             "message_type": self.message_type,
-            "attachment_url": self.attachment_url,
+            "attachment_url": attachment_url,
             "attachment_filename": self.attachment_filename,
             "reply_to_id": self.reply_to_id,
             "mentions": self.mentions or [],

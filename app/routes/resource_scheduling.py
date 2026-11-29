@@ -29,10 +29,12 @@ def team_schedule():
 
     user_ids = request.args.getlist("user_id", type=int)
     users_query = User.query.filter_by(is_active=True).order_by(User.username)
-    if user_ids:
-        users_query = users_query.filter(User.id.in_(user_ids))
-    elif not (current_user.is_admin or current_user.has_permission("view_all_time_entries")):
+    can_view_all = current_user.is_admin or current_user.has_permission("view_all_time_entries")
+    if not can_view_all:
+        # Non-privileged viewers may only see their own schedule, even if user_id is passed
         users_query = users_query.filter(User.id == current_user.id)
+    elif user_ids:
+        users_query = users_query.filter(User.id.in_(user_ids))
     users = users_query.all()
 
     from app.services.task_service import task_assigned_to_any_clause

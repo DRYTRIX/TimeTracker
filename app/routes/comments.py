@@ -315,9 +315,9 @@ def upload_comment_attachment(comment_id):
         flash(_("You do not have permission to add attachments to this comment"), "error")
         return safe_redirect(request.referrer, allow_absolute_same_host=True, fallback=url_for("main.dashboard"))
 
-    # File upload configuration
+    # File upload configuration — private tree (not under /static/)
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "pdf", "doc", "docx", "txt", "xls", "xlsx", "zip", "rar"}
-    UPLOAD_FOLDER = "app/static/uploads/comment_attachments"
+    UPLOAD_FOLDER = "uploads/comment_attachments"
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
     def allowed_file(filename):
@@ -346,11 +346,13 @@ def upload_comment_attachment(comment_id):
         return safe_redirect(request.referrer, allow_absolute_same_host=True, fallback=url_for("main.dashboard"))
 
     # Save file
+    import uuid
+
     from app.utils.paths import PathEscapeError, safe_path_under
 
     original_filename = secure_filename(file.filename)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = secure_filename(f"{comment_id}_{timestamp}_{original_filename}")
+    filename = secure_filename(f"{comment_id}_{timestamp}_{uuid.uuid4().hex}_{original_filename}")
     if not filename:
         flash(_("Invalid filename"), "error")
         return safe_redirect(request.referrer, allow_absolute_same_host=True, fallback=url_for("main.dashboard"))

@@ -49,8 +49,10 @@ def sanitize_attachment_url(url: Optional[str], *, max_length: int = 2000) -> Op
     if not (
         normalized.startswith("uploads/")
         or normalized.startswith("static/uploads/")
+        or normalized.startswith("app/static/uploads/")
         or normalized.startswith("api/")
         or normalized.startswith("team-chat/")
+        or normalized.startswith("chat/")
     ):
         return None
     return normalized

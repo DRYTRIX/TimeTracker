@@ -2750,10 +2750,14 @@ def list_recurring_invoices():
     """
     from sqlalchemy.orm import joinedload
 
+    from app.utils.api_object_auth import api_user_is_admin
+
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 50, type=int)
 
     query = RecurringInvoice.query.options(joinedload(RecurringInvoice.project), joinedload(RecurringInvoice.client))
+    if not api_user_is_admin():
+        query = query.filter(RecurringInvoice.created_by == g.api_user.id)
 
     is_active = request.args.get("is_active")
     if is_active is not None:
@@ -2788,11 +2792,15 @@ def get_recurring_invoice(ri_id):
     """Get a recurring invoice template"""
     from sqlalchemy.orm import joinedload
 
+    from app.utils.api_object_auth import api_user_is_admin, not_found
+
     ri = (
         RecurringInvoice.query.options(joinedload(RecurringInvoice.project), joinedload(RecurringInvoice.client))
         .filter_by(id=ri_id)
-        .first_or_404()
+        .first()
     )
+    if not ri or (not api_user_is_admin() and ri.created_by != g.api_user.id):
+        return not_found("Recurring invoice not found")
 
     return jsonify({"recurring_invoice": ri.to_dict()})
 
@@ -2849,11 +2857,15 @@ def update_recurring_invoice(ri_id):
     """Update a recurring invoice template"""
     from sqlalchemy.orm import joinedload
 
+    from app.utils.api_object_auth import api_user_is_admin, not_found
+
     ri = (
         RecurringInvoice.query.options(joinedload(RecurringInvoice.project), joinedload(RecurringInvoice.client))
         .filter_by(id=ri_id)
-        .first_or_404()
+        .first()
     )
+    if not ri or (not api_user_is_admin() and ri.created_by != g.api_user.id):
+        return not_found("Recurring invoice not found")
 
     data = request.get_json() or {}
     for field in ("name", "client_name", "client_email", "client_address", "notes", "terms", "currency_code"):
@@ -2895,7 +2907,11 @@ def update_recurring_invoice(ri_id):
 @require_api_token("write:recurring_invoices")
 def delete_recurring_invoice(ri_id):
     """Deactivate a recurring invoice template"""
-    ri = RecurringInvoice.query.get_or_404(ri_id)
+    from app.utils.api_object_auth import api_user_is_admin, not_found
+
+    ri = RecurringInvoice.query.get(ri_id)
+    if not ri or (not api_user_is_admin() and ri.created_by != g.api_user.id):
+        return not_found("Recurring invoice not found")
     ri.is_active = False
     db.session.commit()
     return jsonify({"message": "Recurring invoice deactivated successfully"})
@@ -2905,7 +2921,11 @@ def delete_recurring_invoice(ri_id):
 @require_api_token("write:recurring_invoices")
 def generate_from_recurring_invoice(ri_id):
     """Generate an invoice from a recurring template"""
-    ri = RecurringInvoice.query.get_or_404(ri_id)
+    from app.utils.api_object_auth import api_user_is_admin, not_found
+
+    ri = RecurringInvoice.query.get(ri_id)
+    if not ri or (not api_user_is_admin() and ri.created_by != g.api_user.id):
+        return not_found("Recurring invoice not found")
     invoice = ri.generate_invoice()
     if not invoice:
         return jsonify({"message": "No invoice generated (not due yet or inactive)"}), 200
@@ -3139,11 +3159,19 @@ def download_credit_note_pdf_api(cn_id):
 @require_api_token("read:invoices")
 def download_credit_note_ubl_api(cn_id):
     """Download credit note as Peppol UBL CreditNote XML."""
+    from sqlalchemy.orm import joinedload
+
     from app.integrations.peppol import PeppolParty, build_peppol_ubl_credit_note_xml
     from app.models import Settings
+    from app.utils.api_object_auth import not_found, require_invoice_access
 
-    cn = CreditNote.query.get_or_404(cn_id)
-    invoice = Invoice.query.get_or_404(cn.invoice_id)
+    cn = CreditNote.query.options(joinedload(CreditNote.invoice)).filter_by(id=cn_id).first()
+    if not cn:
+        return not_found("Credit note not found")
+    err = require_invoice_access(cn.invoice)
+    if err:
+        return err
+    invoice = cn.invoice
     try:
         settings = Settings.get_settings()
         supplier = PeppolParty(
@@ -5860,9 +5888,16 @@ def mileage_gps_add_point_api(track_id):
     if latitude is None or longitude is None:
         return jsonify({"error": "latitude and longitude are required"}), 400
 
-    result = GPSTrackingService().add_track_point(track_id=track_id, latitude=latitude, longitude=longitude)
+    result = GPSTrackingService().add_track_point(
+        track_id=track_id,
+        latitude=latitude,
+        longitude=longitude,
+        user_id=g.api_user.id,
+        is_admin=bool(g.api_user.is_admin),
+    )
     if not result.get("success"):
-        return jsonify({"error": result.get("message", "Could not add GPS point")}), 400
+        status_code = result.get("status_code", 400)
+        return jsonify({"error": result.get("message", "Could not add GPS point")}), status_code
     return jsonify(result)
 
 
@@ -5877,9 +5912,12 @@ def mileage_gps_stop_api(track_id):
         latitude=data.get("latitude"),
         longitude=data.get("longitude"),
         location=data.get("location"),
+        user_id=g.api_user.id,
+        is_admin=bool(g.api_user.is_admin),
     )
     if not result.get("success"):
-        return jsonify({"error": result.get("message", "Could not stop GPS tracking")}), 400
+        status_code = result.get("status_code", 400)
+        return jsonify({"error": result.get("message", "Could not stop GPS tracking")}), status_code
     return jsonify(result)
 
 
@@ -5893,9 +5931,12 @@ def mileage_gps_create_expense_api(track_id):
         track_id=track_id,
         project_id=data.get("project_id"),
         rate_per_km=data.get("rate_per_km"),
+        user_id=g.api_user.id,
+        is_admin=bool(g.api_user.is_admin),
     )
     if not result.get("success"):
-        return jsonify({"error": result.get("message", "Could not create expense from GPS track")}), 400
+        status_code = result.get("status_code", 400)
+        return jsonify({"error": result.get("message", "Could not create expense from GPS track")}), status_code
     return jsonify(result)
 
 

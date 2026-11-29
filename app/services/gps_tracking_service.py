@@ -4,7 +4,7 @@ GPS Tracking Service for mileage expenses
 
 import logging
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app import db
 from app.models import Expense
@@ -32,6 +32,17 @@ def haversine_distance_m(lat1: float, lng1: float, lat2: float, lng2: float) -> 
 class GPSTrackingService:
     """Service for GPS tracking and mileage calculation"""
 
+    def _load_owned_track(
+        self, track_id: int, user_id: int, *, allow_admin: bool = False, is_admin: bool = False
+    ) -> Tuple[Optional[MileageTrack], Optional[Dict[str, Any]]]:
+        """Load a track that the caller owns (or admin). Returns (track, error_dict)."""
+        track = MileageTrack.query.get(track_id)
+        if not track:
+            return None, {"success": False, "message": "Track not found", "status_code": 404}
+        if track.user_id != user_id and not (allow_admin and is_admin):
+            return None, {"success": False, "message": "Track not found", "status_code": 404}
+        return track, None
+
     def start_tracking(
         self, user_id: int, latitude: float = None, longitude: float = None, location: str = None
     ) -> Dict[str, Any]:
@@ -46,10 +57,19 @@ class GPSTrackingService:
         return {"success": True, "track_id": track.id, "track": track.to_dict()}
 
     def add_track_point(
-        self, track_id: int, latitude: float, longitude: float, timestamp: datetime = None
+        self,
+        track_id: int,
+        latitude: float,
+        longitude: float,
+        timestamp: datetime = None,
+        *,
+        user_id: int,
+        is_admin: bool = False,
     ) -> Dict[str, Any]:
         """Add a GPS point to the track"""
-        track = MileageTrack.query.get_or_404(track_id)
+        track, err = self._load_owned_track(track_id, user_id, allow_admin=True, is_admin=is_admin)
+        if err:
+            return err
 
         if not track.track_points:
             track.track_points = []
@@ -64,10 +84,19 @@ class GPSTrackingService:
         return {"success": True, "track": track.to_dict()}
 
     def stop_tracking(
-        self, track_id: int, latitude: float = None, longitude: float = None, location: str = None
+        self,
+        track_id: int,
+        latitude: float = None,
+        longitude: float = None,
+        location: str = None,
+        *,
+        user_id: int,
+        is_admin: bool = False,
     ) -> Dict[str, Any]:
         """Stop GPS tracking and calculate distance"""
-        track = MileageTrack.query.get_or_404(track_id)
+        track, err = self._load_owned_track(track_id, user_id, allow_admin=True, is_admin=is_admin)
+        if err:
+            return err
 
         if track.ended_at:
             return {"success": False, "message": "Tracking already stopped"}
@@ -98,10 +127,18 @@ class GPSTrackingService:
         }
 
     def create_expense_from_track(
-        self, track_id: int, project_id: int = None, rate_per_km: float = None
+        self,
+        track_id: int,
+        project_id: int = None,
+        rate_per_km: float = None,
+        *,
+        user_id: int,
+        is_admin: bool = False,
     ) -> Dict[str, Any]:
         """Create expense from GPS track"""
-        track = MileageTrack.query.get_or_404(track_id)
+        track, err = self._load_owned_track(track_id, user_id, allow_admin=True, is_admin=is_admin)
+        if err:
+            return err
 
         if not track.ended_at:
             return {"success": False, "message": "Tracking must be stopped before creating expense"}
@@ -113,7 +150,7 @@ class GPSTrackingService:
         rate = rate_per_km or 0.5  # Default rate
         amount = float(track.distance_km) * rate
 
-        # Create expense
+        # Create expense attributed to the track owner (verified caller owns or is admin)
         mileage_title = f"Mileage: {track.start_location or 'Start'} → {track.end_location or 'End'}"
         expense = Expense(
             user_id=track.user_id,
