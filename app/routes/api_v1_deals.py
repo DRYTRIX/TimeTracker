@@ -15,6 +15,8 @@ from app.utils.api_responses import error_response, forbidden_response, validati
 
 api_v1_deals_bp = Blueprint("api_v1_deals", __name__, url_prefix="/api/v1")
 
+PIPELINE_STAGES = ["prospecting", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"]
+
 
 @api_v1_deals_bp.route("/deals", methods=["GET"])
 @require_api_token("read:deals")
@@ -126,9 +128,22 @@ def update_deal(deal_id):
         return forbidden_response("Access denied")
     data = request.get_json() or {}
     old_stage = deal.stage
-    for field in ("name", "description", "stage", "status", "loss_reason", "notes", "currency_code"):
+    stage_changing = "stage" in data and data["stage"] is not None
+    new_stage = None
+    if stage_changing:
+        new_stage = str(data["stage"]).strip()
+        if new_stage not in PIPELINE_STAGES:
+            return validation_error_response(
+                errors={"stage": [f"stage must be one of: {', '.join(PIPELINE_STAGES)}"]},
+                message="Invalid stage",
+            )
+
+    # Apply non-stage fields first; skip status when stage drives close/reopen
+    for field in ("name", "description", "loss_reason", "notes", "currency_code"):
         if field in data and data[field] is not None:
             setattr(deal, field, str(data[field]).strip() if isinstance(data[field], str) else data[field])
+    if "status" in data and data["status"] is not None and not stage_changing:
+        deal.status = str(data["status"]).strip() if isinstance(data["status"], str) else data["status"]
     for field in (
         "client_id",
         "contact_id",
@@ -147,23 +162,42 @@ def update_deal(deal_id):
             pass
     if "expected_close_date" in data:
         deal.expected_close_date = _parse_date(data["expected_close_date"])
-    if "actual_close_date" in data:
+    if "actual_close_date" in data and not stage_changing:
         deal.actual_close_date = _parse_date(data["actual_close_date"])
-    if "stage" in data and deal.stage != old_stage:
+
+    if stage_changing and new_stage != old_stage:
         from app.models import DealActivity
 
+        deal.stage = new_stage
+        if new_stage == "closed_won":
+            deal.close_won()
+        elif new_stage == "closed_lost":
+            deal.close_lost(reason=data.get("loss_reason"))
+        elif deal.status in ("won", "lost") and new_stage not in ("closed_won", "closed_lost"):
+            deal.status = "open"
+            deal.closed_at = None
+            deal.actual_close_date = None
+        # Snapshot after stage/status mutations; DealActivity sync can clobber parent attrs
         stage_snapshot = deal.stage
+        status_snapshot = deal.status
+        closed_at_snapshot = deal.closed_at
+        actual_close_snapshot = deal.actual_close_date
+        loss_reason_snapshot = deal.loss_reason
         db.session.add(
             DealActivity(
                 deal_id=deal.id,
                 type="stage_change",
                 created_by=g.api_user.id,
-                subject=f"Stage changed from {old_stage} to {stage_snapshot}",
-                description=f"{old_stage} → {stage_snapshot}",
+                subject=f"Stage changed from {old_stage} to {new_stage}",
+                description=f"{old_stage} → {new_stage}",
                 status="completed",
             )
         )
         deal.stage = stage_snapshot
+        deal.status = status_snapshot
+        deal.closed_at = closed_at_snapshot
+        deal.actual_close_date = actual_close_snapshot
+        deal.loss_reason = loss_reason_snapshot
     db.session.commit()
     return jsonify({"message": "Deal updated successfully", "deal": deal.to_dict()})
 
@@ -181,9 +215,6 @@ def delete_deal(deal_id):
     db.session.delete(deal)
     db.session.commit()
     return jsonify({"message": "Deal deleted successfully"})
-
-
-PIPELINE_STAGES = ["prospecting", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"]
 
 
 @api_v1_deals_bp.route("/deals/<int:deal_id>/activities", methods=["GET"])

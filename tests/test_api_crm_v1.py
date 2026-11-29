@@ -134,6 +134,57 @@ def test_deal_stage_forecast_and_activity_calendar(client, api_token, user):
     assert "by_stage" in forecast
 
 
+def test_deal_patch_closed_stage_syncs_status(client, api_token, user):
+    """PATCH /deals/{id} with closed stage must close the deal like /stage (#997)."""
+    r = client.post(
+        "/api/v1/deals",
+        headers=_auth(api_token),
+        json={"name": "Close Via Patch", "value": 500, "probability": 40, "stage": "negotiation"},
+    )
+    assert r.status_code == 201
+    deal_id = r.get_json()["deal"]["id"]
+
+    r = client.patch(
+        f"/api/v1/deals/{deal_id}",
+        headers=_auth(api_token),
+        json={"stage": "closed_won"},
+    )
+    assert r.status_code == 200
+    body = r.get_json()["deal"]
+    assert body["stage"] == "closed_won"
+    assert body["status"] == "won"
+    assert body["closed_at"] is not None
+    assert body["actual_close_date"] is not None
+
+    deal = Deal.query.get(deal_id)
+    assert deal.status == "won"
+    assert deal.is_won
+
+    r = client.patch(
+        f"/api/v1/deals/{deal_id}",
+        headers=_auth(api_token),
+        json={"stage": "proposal"},
+    )
+    assert r.status_code == 200
+    body = r.get_json()["deal"]
+    assert body["stage"] == "proposal"
+    assert body["status"] == "open"
+    assert body["closed_at"] is None
+    assert body["actual_close_date"] is None
+
+    r = client.patch(
+        f"/api/v1/deals/{deal_id}",
+        headers=_auth(api_token),
+        json={"stage": "closed_lost", "loss_reason": "Timing"},
+    )
+    assert r.status_code == 200
+    body = r.get_json()["deal"]
+    assert body["stage"] == "closed_lost"
+    assert body["status"] == "lost"
+    assert body["loss_reason"] == "Timing"
+    assert body["closed_at"] is not None
+
+
 def test_contact_communications(client, api_token, user):
     c = Client(name="CRM Client", email="crm-client@example.com")
     db.session.add(c)
