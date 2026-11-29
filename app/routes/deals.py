@@ -1,15 +1,17 @@
 """Routes for deal/sales pipeline management"""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
+from sqlalchemy import and_, or_
 
 from app import db
 from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
+from app.models.deal import local_now
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -31,7 +33,10 @@ def list_deals():
 
     query = Deal.query
 
-    if status == "open":
+    if status == "all":
+        # Show every status including won and lost
+        pass
+    elif status == "open":
         query = query.filter_by(status="open")
     elif status == "won":
         query = query.filter_by(status="won")
@@ -72,7 +77,21 @@ def pipeline_view():
     """Visual pipeline view of deals"""
     owner_id = request.args.get("owner", "")
 
-    query = Deal.query.filter_by(status="open")
+    # Open deals plus recently closed (won/lost) so Closed Won/Lost columns are useful
+    cutoff = local_now() - timedelta(days=30)
+    cutoff_date = cutoff.date()
+    query = Deal.query.filter(
+        or_(
+            Deal.status == "open",
+            and_(
+                Deal.status.in_(["won", "lost"]),
+                or_(
+                    Deal.closed_at >= cutoff,
+                    and_(Deal.closed_at.is_(None), Deal.actual_close_date >= cutoff_date),
+                ),
+            ),
+        )
+    )
 
     if owner_id:
         try:
