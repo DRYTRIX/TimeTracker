@@ -150,9 +150,7 @@ def migrate_private_comment_chat_attachments():
                 "app/static/uploads/chat_attachments/", "uploads/chat_attachments/", 1
             )
             updated_chat += 1
-        for msg in ChatMessage.query.filter(
-            ChatMessage.attachment_url.like("static/uploads/chat_attachments/%")
-        ).all():
+        for msg in ChatMessage.query.filter(ChatMessage.attachment_url.like("static/uploads/chat_attachments/%")).all():
             msg.attachment_url = msg.attachment_url.replace(
                 "static/uploads/chat_attachments/", "uploads/chat_attachments/", 1
             )

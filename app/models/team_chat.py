@@ -146,9 +146,7 @@ class ChatMessage(db.Model):
                     message_id=self.id,
                 )
             except RuntimeError:
-                attachment_url = (
-                    f"/chat/channels/{self.channel_id}/messages/{self.id}/attachments/download"
-                )
+                attachment_url = f"/chat/channels/{self.channel_id}/messages/{self.id}/attachments/download"
 
         return {
             "id": self.id,
