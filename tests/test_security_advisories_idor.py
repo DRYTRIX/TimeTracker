@@ -335,8 +335,8 @@ def test_resource_schedule_user_id_bypass(client, app):
     data = r.get_json()
     lane_user_ids = [lane["user_id"] for lane in data.get("lanes", [])]
     assert alice.id not in lane_user_ids
-    assert mallory.id in lane_user_ids or lane_user_ids == [mallory.id] or all(
-        uid == mallory.id for uid in lane_user_ids
+    assert (
+        mallory.id in lane_user_ids or lane_user_ids == [mallory.id] or all(uid == mallory.id for uid in lane_user_ids)
     )
 
 
