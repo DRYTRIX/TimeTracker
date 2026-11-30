@@ -335,3 +335,56 @@ def test_update_preferences_allows_clearing_user_timezone(app, user):
             response = update_preferences()
             assert response.status_code == 200
         assert user.timezone is None
+
+
+def test_csv_import_converts_utc_times_to_app_timezone(app, user):
+    from app.models import DataImport
+    from app.utils.data_import import import_csv_time_entries
+
+    with app.app_context():
+        Settings.get_settings().timezone = "Europe/Rome"
+        user = db.session.merge(user)
+        record = DataImport(user_id=user.id, import_type="csv")
+        db.session.add(record)
+        db.session.commit()
+
+        csv_content = "project_name,start_time,end_time\nWebsite,2024-06-03T07:00:00Z,2024-06-03T08:30:00Z\n"
+        import_csv_time_entries(user.id, csv_content, record)
+
+        entry = TimeEntry.query.filter_by(user_id=user.id).one()
+        assert entry.start_time == datetime(2024, 6, 3, 9, 0)
+        assert entry.end_time == datetime(2024, 6, 3, 10, 30)
+
+
+def test_toggl_import_converts_utc_times_to_app_timezone(app, user, monkeypatch):
+    from app.models import DataImport
+    from app.utils import data_import
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.body
+
+    entries = [{"id": 1, "project_id": 7, "start": "2024-06-03T07:00:00+00:00", "stop": "2024-06-03T08:30:00+00:00"}]
+    projects = [{"id": 7, "name": "Website"}]
+    monkeypatch.setattr(
+        data_import.requests, "get", lambda url, **kw: Response(projects if "/projects" in url else entries)
+    )
+
+    with app.app_context():
+        Settings.get_settings().timezone = "Europe/Rome"
+        user = db.session.merge(user)
+        record = DataImport(user_id=user.id, import_type="toggl")
+        db.session.add(record)
+        db.session.commit()
+
+        data_import.import_from_toggl(user.id, "token", "123", datetime(2024, 6, 1), datetime(2024, 6, 30), record)
+
+        entry = TimeEntry.query.filter_by(user_id=user.id).one()
+        assert entry.start_time == datetime(2024, 6, 3, 9, 0)
+        assert entry.end_time == datetime(2024, 6, 3, 10, 30)
