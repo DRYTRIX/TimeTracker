@@ -348,6 +348,10 @@ def revoke():
 # ---------------------------------------------------------------------------
 
 
+# Dynamic client registration: must match token_endpoint_auth_methods_supported
+# in /.well-known/oauth-authorization-server.
+DCR_TOKEN_ENDPOINT_AUTH_METHODS = ("none", "client_secret_post", "client_secret_basic")
+
 # MCP OAuth scope presets (also documented in docs/integrations/MCP.md)
 MCP_USER_SCOPES = (
     "read:users,read:projects,read:tasks,read:time_entries,write:time_entries,"
@@ -493,7 +497,7 @@ def well_known_protected_resource():
 @csrf.exempt
 @limiter.limit("30 per hour")
 def dynamic_client_register():
-    """Limited RFC 7591 dynamic client registration for public MCP clients."""
+    """Limited RFC 7591 dynamic client registration for MCP clients (public or confidential)."""
     data = request.get_json(silent=True) or {}
     redirect_uris = data.get("redirect_uris") or []
     if not isinstance(redirect_uris, list) or not redirect_uris:
@@ -509,17 +513,26 @@ def dynamic_client_register():
             400,
         )
 
+    # Public clients (Claude Code, Cursor) use "none". Some clients, such as Claude on the web,
+    # register as confidential because our metadata advertises client_secret_basic/post.
     token_endpoint_auth_method = (data.get("token_endpoint_auth_method") or "none").strip()
-    if token_endpoint_auth_method != "none":
+    if token_endpoint_auth_method not in DCR_TOKEN_ENDPOINT_AUTH_METHODS:
+        current_app.logger.info(
+            "oauth_dcr.rejected_auth_method method=%r client_name=%r",
+            token_endpoint_auth_method[:50],
+            str(data.get("client_name") or "")[:100],
+        )
         return (
             jsonify(
                 {
                     "error": "invalid_client_metadata",
-                    "error_description": "Only public clients (token_endpoint_auth_method=none) are supported",
+                    "error_description": "token_endpoint_auth_method must be one of: "
+                    + ", ".join(DCR_TOKEN_ENDPOINT_AUTH_METHODS),
                 }
             ),
             400,
         )
+    is_confidential = token_endpoint_auth_method != "none"
 
     owner_id = _dcr_owner_user_id()
     if not owner_id:
@@ -549,28 +562,28 @@ def dynamic_client_register():
         redirect_uris=redirect_uris,
         description=(data.get("client_uri") or data.get("software_id") or "Dynamically registered MCP client")[:500],
         allowed_scopes=allowed_scopes,
-        is_confidential=False,
+        is_confidential=is_confidential,
     )
     app_rec.grant_types = ["authorization_code", "refresh_token"]
     db.session.add(app_rec)
     if not safe_commit("oauth_dcr.created", {"name": client_name}):
         return jsonify({"error": "server_error", "error_description": "Could not register client"}), 500
 
-    return (
-        jsonify(
-            {
-                "client_id": app_rec.client_id,
-                "client_id_issued_at": int(app_rec.created_at.timestamp()) if app_rec.created_at else None,
-                "client_name": app_rec.name,
-                "redirect_uris": app_rec.redirect_uri_list(),
-                "grant_types": app_rec.grant_types,
-                "response_types": ["code"],
-                "token_endpoint_auth_method": "none",
-                "scope": " ".join(app_rec.scope_list()),
-            }
-        ),
-        201,
-    )
+    body = {
+        "client_id": app_rec.client_id,
+        "client_id_issued_at": int(app_rec.created_at.timestamp()) if app_rec.created_at else None,
+        "client_name": app_rec.name,
+        "redirect_uris": app_rec.redirect_uri_list(),
+        "grant_types": app_rec.grant_types,
+        "response_types": ["code"],
+        "token_endpoint_auth_method": token_endpoint_auth_method,
+        "scope": " ".join(app_rec.scope_list()),
+    }
+    if is_confidential:
+        # Shown once; only the hash is stored. 0 = the secret does not expire (RFC 7591).
+        body["client_secret"] = _plain
+        body["client_secret_expires_at"] = 0
+    return jsonify(body), 201
 
 
 # ---------------------------------------------------------------------------
