@@ -10,6 +10,7 @@ import os
 import sys
 import time
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import FastMCP
 
@@ -93,6 +94,18 @@ class TimeTrackerMCP(FastMCP):
         self._http_mode = http_mode
         self._admin_tool_names: set[str] = set()
         self._user_tool_names: set[str] = set()
+
+    def streamable_http_app(self):  # type: ignore[override]
+        """Build the Starlette app; in HTTP mode wrap it with Bearer auth.
+
+        FastMCP builds a new Starlette instance on every call (``run()`` calls it
+        again), so the middleware is added here rather than on a returned copy.
+        """
+        app = super().streamable_http_app()
+        if self._http_mode:
+            app.add_middleware(BearerAuthMiddleware)
+            logger.info("MCP HTTP Bearer auth middleware installed")
+        return app
 
     def remember_toolsets(self, *, user_names: set[str], admin_names: set[str]) -> None:
         self._user_tool_names = set(user_names)
@@ -229,46 +242,68 @@ def create_mcp(*, http_mode: bool = False) -> FastMCP:
     return mcp
 
 
-def _install_http_auth_middleware(mcp: FastMCP) -> None:
-    """Require Authorization Bearer on every HTTP request and bind it to ContextVar."""
-    try:
-        app = mcp.streamable_http_app()
-    except Exception as exc:
-        logger.warning("Could not attach MCP HTTP auth middleware: %s", exc)
-        return
+def _public_base_url() -> str:
+    """Public origin of TimeTracker for links that clients follow.
 
-    @app.middleware("http")
-    async def mcp_bearer_auth(request, call_next):  # type: ignore[no-untyped-def]
-        auth = request.headers.get("authorization") or request.headers.get("Authorization")
-        token = _extract_bearer(auth)
+    ``TIMETRACKER_BASE_URL`` is often an internal address (``http://app:8080``),
+    so prefer the origin of ``MCP_RESOURCE_URL`` (the public ``/mcp`` URL).
+    """
+    resource = (os.environ.get("MCP_RESOURCE_URL") or "").strip()
+    if resource:
+        parsed = urlsplit(resource)
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+    return (os.environ.get("TIMETRACKER_BASE_URL") or "http://localhost:8080").rstrip("/")
+
+
+class BearerAuthMiddleware:
+    """ASGI middleware: require ``Authorization: Bearer`` on every HTTP request.
+
+    The token is validated via ``/api/v1/users/me`` (cached) and bound to the
+    request's ContextVar so tools run as the caller. Pure ASGI (no
+    ``BaseHTTPMiddleware``) so streaming responses and ContextVars behave.
+    """
+
+    def __init__(self, app):  # type: ignore[no-untyped-def]
+        self.app = app
+
+    async def __call__(self, scope, receive, send):  # type: ignore[no-untyped-def]
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        from starlette.datastructures import Headers
+        from starlette.responses import JSONResponse
+
+        token = _extract_bearer(Headers(scope=scope).get("authorization"))
         if not token:
-            from starlette.responses import JSONResponse
-
-            issuer = (os.environ.get("TIMETRACKER_BASE_URL") or "http://localhost:8080").rstrip("/")
-            return JSONResponse(
+            response = JSONResponse(
                 {"error": "unauthorized", "message": "Bearer token required"},
                 status_code=401,
                 headers={
-                    "WWW-Authenticate": f'Bearer realm="TimeTracker MCP", resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
+                    "WWW-Authenticate": (
+                        f'Bearer realm="TimeTracker MCP", resource_metadata="{_public_base_url()}/.well-known/oauth-protected-resource"'
+                    )
                 },
             )
+            await response(scope, receive, send)
+            return
         try:
             _whoami_cached(token)
         except Exception:
-            from starlette.responses import JSONResponse
-
-            return JSONResponse(
+            response = JSONResponse(
                 {"error": "unauthorized", "message": "Invalid or expired token"},
                 status_code=401,
                 headers={"WWW-Authenticate": "Bearer"},
             )
+            await response(scope, receive, send)
+            return
+
         set_api_token(token)
         try:
-            return await call_next(request)
+            await self.app(scope, receive, send)
         finally:
             set_api_token(None)
-
-    logger.info("MCP HTTP Bearer auth middleware installed")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -291,8 +326,6 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
 
     mcp = create_mcp(http_mode=http_mode)
-    if http_mode:
-        _install_http_auth_middleware(mcp)
 
     transport = "stdio" if args.transport == "stdio" else "streamable-http"
     mcp.run(transport=transport)
