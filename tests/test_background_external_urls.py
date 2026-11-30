@@ -15,7 +15,13 @@ from app import db
 from app.models import User
 from app.models.working_time_violation import WorkingTimeViolation
 from app.utils.email import send_working_time_limit_exceeded_email
-from app.utils.urls import external_url_context, get_app_base_url, remember_request_base_url, safe_external_url_for
+from app.utils.urls import (
+    external_url_context,
+    get_app_base_url,
+    get_configured_app_base_url,
+    remember_request_base_url,
+    safe_external_url_for,
+)
 
 
 @pytest.fixture
@@ -61,6 +67,21 @@ class TestGetAppBaseUrl:
         app = no_server_name
         with app.app_context():
             assert get_app_base_url(app) is None
+
+
+class TestGetConfiguredAppBaseUrl:
+    def test_ignores_detected(self, no_server_name):
+        app = no_server_name
+        app.config["APP_BASE_URL_DETECTED"] = "https://attacker.example/"
+        with app.app_context():
+            assert get_configured_app_base_url(app) is None
+
+    def test_uses_configured(self, no_server_name):
+        app = no_server_name
+        app.config["APP_BASE_URL"] = "https://time.example.com"
+        app.config["APP_BASE_URL_DETECTED"] = "https://attacker.example/"
+        with app.app_context():
+            assert get_configured_app_base_url(app) == "https://time.example.com/"
 
 
 class TestRememberRequestBaseUrl:

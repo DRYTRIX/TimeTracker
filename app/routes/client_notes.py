@@ -1,12 +1,13 @@
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
 from app import db, log_event, track_event
 from app.models import Client, ClientNote, Settings
 from app.utils.db import safe_commit
-from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
+from app.utils.error_handling import client_error_response
 from app.utils.module_registry import ModuleRegistry
+from app.utils.scope_filter import user_can_access_client
 
 client_notes_bp = Blueprint("client_notes", __name__)
 
@@ -25,12 +26,32 @@ def _enforce_clients_module():
     return redirect(url_for("main.dashboard"))
 
 
+def _require_client_access_html(client_id):
+    """Flash and abort if the current user cannot access the client (HTML flows)."""
+    if not user_can_access_client(current_user, client_id):
+        flash(_("You do not have access to this client."), "error")
+        abort(403)
+
+
+def _require_client_access_json(client_id):
+    """Return a 403 JSON response if the current user cannot access the client."""
+    if not user_can_access_client(current_user, client_id):
+        return jsonify({"error": "Permission denied", "success": False}), 403
+    return None
+
+
+def _filter_notes_by_client_access(notes):
+    """Drop notes whose client the current user cannot access."""
+    return [n for n in notes if user_can_access_client(current_user, n.client_id)]
+
+
 @client_notes_bp.route("/clients/<int:client_id>/notes/create", methods=["POST"])
 @login_required
 def create_note(client_id):
     """Create a new note for a client"""
     # Verify client exists first (before try block to let 404 abort properly)
     client = Client.query.get_or_404(client_id)
+    _require_client_access_html(client_id)
 
     try:
         content = request.form.get("content", "").strip()
@@ -67,6 +88,7 @@ def create_note(client_id):
 def edit_note(client_id, note_id):
     """Edit an existing client note"""
     note = ClientNote.query.get_or_404(note_id)
+    _require_client_access_html(client_id)
 
     # Verify note belongs to this client
     if note.client_id != client_id:
@@ -113,6 +135,7 @@ def edit_note(client_id, note_id):
 def delete_note(client_id, note_id):
     """Delete a client note"""
     note = ClientNote.query.get_or_404(note_id)
+    _require_client_access_html(client_id)
 
     # Verify note belongs to this client
     if note.client_id != client_id:
@@ -151,6 +174,9 @@ def toggle_important(client_id, note_id):
     # Explicit auth check to avoid redirect behavior from login_required for JSON flows
     if not getattr(current_user, "is_authenticated", False):
         return jsonify({"error": "Authentication required"}), 401
+    denied = _require_client_access_json(client_id)
+    if denied:
+        return denied
     note = ClientNote.query.get_or_404(note_id)
 
     # Verify note belongs to this client
@@ -190,6 +216,9 @@ def list_notes(client_id):
     # Explicit auth check to avoid redirect behavior from login_required for JSON flows
     if not getattr(current_user, "is_authenticated", False):
         return jsonify({"error": "Authentication required"}), 401
+    denied = _require_client_access_json(client_id)
+    if denied:
+        return denied
     order_by_important = request.args.get("order_by_important", "false").lower() == "true"
 
     try:
@@ -212,6 +241,9 @@ def get_note(note_id):
     note = ClientNote.query.get(note_id)
     if not note:
         return jsonify({"error": "Client note not found", "success": False}), 404
+    denied = _require_client_access_json(note.client_id)
+    if denied:
+        return denied
     return jsonify({"success": True, "note": note.to_dict()})
 
 
@@ -224,7 +256,13 @@ def get_important_notes():
     client_id = request.args.get("client_id", type=int)
 
     try:
+        if client_id is not None:
+            denied = _require_client_access_json(client_id)
+            if denied:
+                return denied
         notes = ClientNote.get_important_notes(client_id)
+        if client_id is None:
+            notes = _filter_notes_by_client_access(notes)
         return jsonify({"success": True, "notes": [note.to_dict() for note in notes]})
 
     except Exception as e:
@@ -240,7 +278,10 @@ def get_recent_notes():
     limit = request.args.get("limit", 10, type=int)
 
     try:
-        notes = ClientNote.get_recent_notes(limit)
+        # Fetch a larger window then filter so scoped users do not leak other clients' notes
+        fetch_limit = max(limit * 5, limit) if limit else 50
+        notes = _filter_notes_by_client_access(ClientNote.get_recent_notes(fetch_limit))
+        notes = notes[:limit] if limit else notes
         return jsonify({"success": True, "notes": [note.to_dict() for note in notes]})
 
     except Exception as e:
@@ -260,7 +301,7 @@ def get_user_notes(user_id):
         return jsonify({"error": "Permission denied"}), 403
 
     try:
-        notes = ClientNote.get_user_notes(user_id, limit)
+        notes = _filter_notes_by_client_access(ClientNote.get_user_notes(user_id, limit))
         return jsonify({"success": True, "notes": [note.to_dict() for note in notes]})
 
     except Exception as e:
