@@ -403,3 +403,117 @@ def test_chat_message_to_dict_hides_storage_path(app):
     assert d["attachment_url"] is not None
     assert "uploads/chat_attachments" not in d["attachment_url"]
     assert "attachments/download" in d["attachment_url"]
+
+
+# ----- GHSA-5p8w: SSO mixed-auth takeover + Host-header reset -----
+
+
+def test_oidc_user_cannot_bootstrap_password_via_local_login(client, app):
+    app.config["AUTH_METHOD"] = "both"
+    sso = User(username="sso_victim", email="sso_victim@example.com", role="user")
+    sso.is_active = True
+    sso.auth_provider = "oidc"
+    sso.password_hash = None
+    db.session.add(sso)
+    db.session.commit()
+
+    r = client.post(
+        "/login",
+        data={"username": "sso_victim", "password": "AttackerSetPw1"},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    db.session.refresh(sso)
+    assert not sso.has_password
+    assert b"single sign-on" in r.data.lower() or b"sso" in r.data.lower()
+
+
+def test_local_user_can_still_bootstrap_password_via_login(client, app):
+    app.config["AUTH_METHOD"] = "both"
+    local = User(username="local_bootstrap", email="local_bootstrap@example.com", role="user")
+    local.is_active = True
+    local.auth_provider = "local"
+    local.password_hash = None
+    db.session.add(local)
+    db.session.commit()
+
+    r = client.post(
+        "/login",
+        data={"username": "local_bootstrap", "password": "NewLocalPw1"},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    db.session.refresh(local)
+    assert local.has_password
+    assert local.check_password("NewLocalPw1")
+
+
+def test_password_reset_skips_when_only_detected_base_url(client, app):
+    app.config["AUTH_METHOD"] = "local"
+    app.config["APP_BASE_URL"] = ""
+    app.config["SERVER_NAME"] = None
+    app.config["PREFERRED_URL_SCHEME"] = "http"
+    app.config["APP_BASE_URL_DETECTED"] = "https://attacker.example/"
+
+    victim = _make_user("reset_victim")
+    with patch("app.utils.email.send_email") as mock_send:
+        r = client.post(
+            "/forgot-password",
+            data={"identifier": victim.username},
+            headers={"Host": "attacker.example"},
+            follow_redirects=True,
+        )
+        assert r.status_code == 200
+        mock_send.assert_not_called()
+
+
+def test_password_reset_uses_configured_app_base_url(client, app):
+    app.config["AUTH_METHOD"] = "local"
+    app.config["APP_BASE_URL"] = "https://time.example.com"
+    app.config["APP_BASE_URL_DETECTED"] = "https://attacker.example/"
+    app.config["SERVER_NAME"] = None
+
+    victim = _make_user("reset_ok")
+    with patch("app.utils.email.send_email") as mock_send:
+        mock_send.return_value = True
+        r = client.post(
+            "/forgot-password",
+            data={"identifier": victim.username},
+            headers={"Host": "attacker.example"},
+            follow_redirects=True,
+        )
+        assert r.status_code == 200
+        assert mock_send.called
+        kwargs = mock_send.call_args.kwargs
+        text = kwargs.get("text_body") or (mock_send.call_args.args[2] if len(mock_send.call_args.args) > 2 else "")
+        assert "https://time.example.com" in text
+        assert "attacker.example" not in text
+
+
+# ----- GHSA-pg6g: client notes access control -----
+
+
+def test_legacy_client_notes_api_requires_client_access(client, app):
+    from app.models import ClientNote
+
+    admin = _make_user("notes_admin", admin=True)
+    outsider = _make_user("notes_outsider")
+    c = Client(name="Secret Notes Client", created_by=admin.id)
+    c.status = "active"
+    db.session.add(c)
+    db.session.commit()
+    note = ClientNote(content="secret payment terms", user_id=admin.id, client_id=c.id, is_important=True)
+    db.session.add(note)
+    db.session.commit()
+
+    _login(client, outsider)
+    r = client.get(f"/api/clients/{c.id}/notes")
+    assert r.status_code == 403
+
+    r = client.get(f"/api/client-notes/{note.id}")
+    assert r.status_code == 403
+
+    r = client.get("/api/client-notes/important")
+    assert r.status_code == 200
+    ids = [n["id"] for n in r.get_json().get("notes", [])]
+    assert note.id not in ids

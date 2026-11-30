@@ -65,12 +65,13 @@ def _is_health_path(path: str) -> bool:
     return any(lower == p or lower.startswith(p + "/") for p in _HEALTH_PATH_PREFIXES)
 
 
-def get_app_base_url(app=None) -> Optional[str]:
-    """Resolve the public base URL for this instance.
+def get_configured_app_base_url(app=None) -> Optional[str]:
+    """Operator-configured public base URL only (never request-learned).
 
-    Order: Settings ``app_base_url`` (if set), then ``APP_BASE_URL`` config,
-    then ``SERVER_NAME`` + ``PREFERRED_URL_SCHEME`` if an operator set them,
-    then auto-detected value from a real request, else ``None``.
+    Order: Settings ``app_base_url``, then ``APP_BASE_URL`` config, then
+    ``SERVER_NAME`` + ``PREFERRED_URL_SCHEME``. Does **not** use
+    ``APP_BASE_URL_DETECTED`` (Host / X-Forwarded-Host can poison that).
+    Use this for security-sensitive outbound links such as password-reset emails.
     """
     if app is None:
         app = current_app._get_current_object()
@@ -94,6 +95,23 @@ def get_app_base_url(app=None) -> Optional[str]:
     if server_name:
         scheme = (app.config.get("PREFERRED_URL_SCHEME") or "http").strip() or "http"
         return _normalize_base_url(f"{scheme}://{server_name}")
+
+    return None
+
+
+def get_app_base_url(app=None) -> Optional[str]:
+    """Resolve the public base URL for this instance.
+
+    Order: Settings ``app_base_url`` (if set), then ``APP_BASE_URL`` config,
+    then ``SERVER_NAME`` + ``PREFERRED_URL_SCHEME`` if an operator set them,
+    then auto-detected value from a real request, else ``None``.
+    """
+    if app is None:
+        app = current_app._get_current_object()
+
+    configured = get_configured_app_base_url(app)
+    if configured:
+        return configured
 
     detected = _normalize_base_url(app.config.get("APP_BASE_URL_DETECTED") or "")
     if detected:

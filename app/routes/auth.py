@@ -277,12 +277,12 @@ def forgot_password():
         if user and user.is_active and user.email and getattr(user, "auth_provider", "local") == "local":
             try:
                 token = _make_password_reset_token(user)
-                # Build reset URL from configured APP_BASE_URL — never from request Host
-                # (prevents Host-header poisoning of password-reset emails).
-                from app.utils.urls import external_url_context, get_app_base_url, safe_external_url_for
+                # Build reset URL from operator-configured base URL only — never from
+                # request Host / APP_BASE_URL_DETECTED (prevents Host-header poisoning).
+                from app.utils.urls import external_url_context, get_configured_app_base_url, safe_external_url_for
 
                 app_obj = current_app._get_current_object()
-                if not get_app_base_url(app_obj):
+                if not get_configured_app_base_url(app_obj):
                     current_app.logger.error(
                         "Password reset email skipped: APP_BASE_URL / app_base_url is not configured"
                     )
@@ -625,7 +625,22 @@ def login():
                         flash(_("Invalid username or password"), "error")
                         return render_template("auth/login.html", **_login_template_vars())
                 else:
-                    # User doesn't have password set - require password to be provided
+                    # User doesn't have password set. SSO-provisioned accounts must not
+                    # bootstrap a local password via /login (account takeover in mixed auth).
+                    provider = (getattr(user, "auth_provider", None) or "local").lower()
+                    if provider not in ("local", "ldap"):
+                        log_event(
+                            "auth.login_failed",
+                            user_id=user.id,
+                            reason="sso_local_login_blocked",
+                            auth_method=auth_method,
+                        )
+                        flash(
+                            _("This account uses single sign-on. Please sign in with SSO."),
+                            "error",
+                        )
+                        return render_template("auth/login.html", **_login_template_vars())
+
                     if not password:
                         # No password provided - prompt user to set one
                         log_event(
