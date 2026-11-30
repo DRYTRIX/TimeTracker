@@ -826,8 +826,3 @@
     border-bottom-left-radius: 0.4rem;
     border-bottom-right-radius: 0.4rem;
 }
-
-.event-card,
-.week-event-block {
-    position: relative;
-}
