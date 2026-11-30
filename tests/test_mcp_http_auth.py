@@ -46,6 +46,19 @@ def test_missing_token_is_401_with_metadata_link(http_app):
     )
 
 
+def test_metadata_link_uses_public_mcp_resource_url(http_app, monkeypatch):
+    """The sidecar usually reaches the API on an internal URL; the link must be public."""
+    _, app = http_app
+    monkeypatch.setenv("TIMETRACKER_BASE_URL", "http://app:8080")
+    monkeypatch.setenv("MCP_RESOURCE_URL", "https://tt.example/mcp")
+    with TestClient(app) as client:
+        r = client.post("/mcp", json=INIT, headers=HEADERS)
+    assert r.status_code == 401
+    assert (
+        'resource_metadata="https://tt.example/.well-known/oauth-protected-resource"' in r.headers["www-authenticate"]
+    )
+
+
 def test_invalid_token_is_401(http_app):
     server, app = http_app
     with patch.object(server, "_whoami_cached", side_effect=RuntimeError("401 from API")):

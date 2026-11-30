@@ -10,6 +10,7 @@ import os
 import sys
 import time
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 from mcp.server.fastmcp import FastMCP
 
@@ -241,6 +242,20 @@ def create_mcp(*, http_mode: bool = False) -> FastMCP:
     return mcp
 
 
+def _public_base_url() -> str:
+    """Public origin of TimeTracker for links that clients follow.
+
+    ``TIMETRACKER_BASE_URL`` is often an internal address (``http://app:8080``),
+    so prefer the origin of ``MCP_RESOURCE_URL`` (the public ``/mcp`` URL).
+    """
+    resource = (os.environ.get("MCP_RESOURCE_URL") or "").strip()
+    if resource:
+        parsed = urlsplit(resource)
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+    return (os.environ.get("TIMETRACKER_BASE_URL") or "http://localhost:8080").rstrip("/")
+
+
 class BearerAuthMiddleware:
     """ASGI middleware: require ``Authorization: Bearer`` on every HTTP request.
 
@@ -262,13 +277,12 @@ class BearerAuthMiddleware:
 
         token = _extract_bearer(Headers(scope=scope).get("authorization"))
         if not token:
-            issuer = (os.environ.get("TIMETRACKER_BASE_URL") or "http://localhost:8080").rstrip("/")
             response = JSONResponse(
                 {"error": "unauthorized", "message": "Bearer token required"},
                 status_code=401,
                 headers={
                     "WWW-Authenticate": (
-                        f'Bearer realm="TimeTracker MCP", resource_metadata="{issuer}/.well-known/oauth-protected-resource"'
+                        f'Bearer realm="TimeTracker MCP", resource_metadata="{_public_base_url()}/.well-known/oauth-protected-resource"'
                     )
                 },
             )
