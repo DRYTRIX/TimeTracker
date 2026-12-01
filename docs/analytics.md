@@ -15,8 +15,9 @@ TimeTracker provides privacy-aware monitoring locally, plus an **opt-in install 
 When an admin enables “Share anonymous usage statistics”:
 
 - `first_seen` once per install, then a daily `heartbeat`
-- Payload: `install_id`, `app_version`, `deployment_type`, `platform`, `architecture`, `release_channel`, `locale`, `schema_version`
+- Payload (`schema_version` 2): `install_id`, `app_version`, `deployment_type`, `platform`, `architecture`, `release_channel`, `locale`, plus `user_count_bucket`, `auth_mode`, `db_backend`, `deploy_target`, `runtime`
 - Official release images embed `CENSUS_URL`; source builds without it never phone home
+- Census receiver must accept schema 2 before this client ships in a release image
 
 See [telemetry-architecture.md](telemetry-architecture.md). The census service is hosted by the project; installs only opt in — they do not run a census server.
 

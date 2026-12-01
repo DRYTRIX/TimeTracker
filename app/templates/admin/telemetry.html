@@ -42,7 +42,7 @@
             <span class="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-sm font-medium">{{ _('Enabled') }}</span>
         </div>
         <p class="text-sm text-green-800 dark:text-green-200 mb-4">
-            <strong>{{ _('Thank you.') }}</strong> {{ _('This install sends a daily anonymous heartbeat (version and platform only).') }}
+            <strong>{{ _('Thank you.') }}</strong> {{ _('This install sends a daily anonymous heartbeat (version, platform, and coarse stack/scale buckets only).') }}
         </p>
         <form method="POST" action="{{ url_for('admin.toggle_telemetry') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
@@ -78,7 +78,9 @@
                 <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">{{ _('Anonymous install ping') }}</h3>
                 <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
                     <li>{{ _('Random install ID (UUID), app version, platform, architecture') }}</li>
-                    <li>{{ _('Deployment type (docker/native), release channel, locale') }}</li>
+                    <li>{{ _('Deployment type (docker/native), deploy target (docker/compose/k8s/native), release channel, locale') }}</li>
+                    <li>{{ _('User-count bucket (active account seats on this instance — never an exact count)') }}</li>
+                    <li>{{ _('Auth mode enum, database backend, Python major.minor runtime') }}</li>
                     <li>{{ _('Once at first share, then about once a day') }}</li>
                 </ul>
             </div>
@@ -86,7 +88,8 @@
                 <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">{{ _('Never collected') }}</h3>
                 <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
                     <li>{{ _('Email, usernames, hostnames, or URLs') }}</li>
-                    <li>{{ _('Project names, time entry notes, client or business data') }}</li>
+                    <li>{{ _('OIDC issuer URLs, LDAP hosts, or directory DNs') }}</li>
+                    <li>{{ _('Exact user counts, project names, time entry notes, client or business data') }}</li>
                 </ul>
             </div>
         </div>
