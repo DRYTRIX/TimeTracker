@@ -946,14 +946,14 @@
                             </div>
                             <div>
                                 <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ _('Help improve TimeTracker') }}</h3>
-                                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Anonymous install statistics (version and platform) help us prioritize fixes. Nothing is sent unless you enable this. Your projects and time data never leave this server.') }}</p>
+                                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Anonymous install statistics (version, platform, and coarse stack/scale buckets) help us prioritize fixes. Nothing is sent unless you enable this. Your projects and time data never leave this server.') }}</p>
                             </div>
                         </div>
                         <label class="flex items-start cursor-pointer rounded-lg border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-3">
                             <input type="checkbox" name="allow_analytics" id="allow_analytics" {% if settings.allow_analytics %}checked{% endif %} class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                             <span class="ml-3 text-sm">
                                 <span class="font-medium text-gray-900 dark:text-gray-100">{{ _('Share anonymous usage statistics') }}</span>
-                                <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Daily install ping only: version, platform, architecture. No personal or business data. Change anytime.') }}</span>
+                                <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Daily install ping: version, platform, architecture, user-count bucket, auth/db/deploy enums. No personal or business data. Change anytime.') }}</span>
                             </span>
                         </label>
                         <p class="mt-3 text-xs text-text-muted-light dark:text-text-muted-dark">

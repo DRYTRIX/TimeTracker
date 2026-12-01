@@ -3,7 +3,7 @@ Consent-aware install census client (Home Assistant–style).
 
 - Opt-in only: nothing is sent unless the admin enabled anonymous usage statistics.
 - Fixed JSON schema posted to the first-party census receiver (no Grafana/OTLP).
-- Detailed product event streaming is a no-op in v1 (local consent helpers retained).
+- Detailed product event streaming is a no-op (local consent helpers retained).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import platform
+import sys
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 from urllib import error as urlerror
@@ -20,7 +21,7 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-CENSUS_SCHEMA_VERSION = 1
+CENSUS_SCHEMA_VERSION = 2
 CENSUS_PAYLOAD_KEYS = frozenset(
     {
         "install_id",
@@ -32,11 +33,26 @@ CENSUS_PAYLOAD_KEYS = frozenset(
         "release_channel",
         "locale",
         "schema_version",
+        "user_count_bucket",
+        "auth_mode",
+        "db_backend",
+        "deploy_target",
+        "runtime",
     }
 )
 
 # Backward-compatible name used by older tests/docs
 BASE_SCHEMA_KEYS = CENSUS_PAYLOAD_KEYS
+
+_AUTH_MODE_MAP = {
+    "local": "local",
+    "oidc": "oidc",
+    "ldap": "ldap",
+    "saml": "saml",
+    "none": "none",
+    "all": "all",
+    "both": "local+oidc",
+}
 
 
 def is_detailed_analytics_enabled() -> bool:
@@ -71,6 +87,88 @@ def _normalize_locale() -> str:
     return (base or "unknown")[:16]
 
 
+def _bucket_user_count(n: int) -> str:
+    if n <= 0:
+        return "0"
+    if n == 1:
+        return "1"
+    if n <= 5:
+        return "2-5"
+    if n <= 20:
+        return "6-20"
+    if n <= 50:
+        return "21-50"
+    if n <= 100:
+        return "51-100"
+    return "101+"
+
+
+def _user_count_bucket() -> str:
+    """Active account seats on this instance, as a coarse bucket (never an exact count)."""
+    try:
+        from app.models import User
+
+        n = User.query.filter_by(is_active=True).count()
+        return _bucket_user_count(int(n))
+    except Exception:
+        return "unknown"
+
+
+def _auth_mode() -> str:
+    """Map AUTH_METHOD to census enum; never include issuer URL or LDAP host."""
+    try:
+        from flask import current_app
+
+        from app.utils.auth_method import normalize_auth_method
+
+        raw = current_app.config.get("AUTH_METHOD", "local")
+        method = normalize_auth_method(raw)
+        return _AUTH_MODE_MAP.get(method, "unknown")
+    except Exception:
+        return "unknown"
+
+
+def _db_backend() -> str:
+    """SQLAlchemy dialect name mapped to a coarse backend enum."""
+    try:
+        from app import db
+
+        name = (db.session.get_bind().dialect.name or "").strip().lower()
+        if name in ("sqlite",):
+            return "sqlite"
+        if name in ("postgresql", "postgres"):
+            return "postgres"
+        if name in ("mysql", "mariadb"):
+            return "mysql"
+        if name:
+            return "other"
+        return "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _deploy_target() -> str:
+    """Finer deploy signal than deployment_type (docker|native)."""
+    try:
+        if os.environ.get("KUBERNETES_SERVICE_HOST"):
+            return "k8s"
+        in_docker = os.path.exists("/.dockerenv")
+        if in_docker and (os.environ.get("COMPOSE_PROJECT_NAME") or os.environ.get("COMPOSE_FILE")):
+            return "compose"
+        if in_docker:
+            return "docker"
+        return "native"
+    except Exception:
+        return "unknown"
+
+
+def _runtime() -> str:
+    try:
+        return f"{sys.version_info.major}.{sys.version_info.minor}"
+    except Exception:
+        return "unknown"
+
+
 def _build_census_payload(event_kind: str) -> Dict[str, Any]:
     from app.config.analytics_defaults import get_analytics_config
     from app.utils.installation import get_installation_config
@@ -95,6 +193,11 @@ def _build_census_payload(event_kind: str) -> Dict[str, Any]:
         "release_channel": (os.getenv("RELEASE_CHANNEL") or "default")[:32],
         "locale": locale,
         "schema_version": CENSUS_SCHEMA_VERSION,
+        "user_count_bucket": _user_count_bucket(),
+        "auth_mode": _auth_mode(),
+        "db_backend": _db_backend(),
+        "deploy_target": _deploy_target(),
+        "runtime": _runtime(),
     }
     return {k: payload[k] for k in sorted(CENSUS_PAYLOAD_KEYS)}
 
@@ -212,12 +315,12 @@ def send_base_heartbeat() -> bool:
 
 
 def identify_user(user_id: Any, properties: Optional[Dict[str, Any]] = None) -> None:
-    """No-op: detailed product analytics streaming removed (census-only v1)."""
+    """No-op: detailed product analytics streaming removed (census-only)."""
     return
 
 
 def send_analytics_event(user_id: Any, event_name: str, properties: Optional[Dict[str, Any]] = None) -> None:
-    """No-op: detailed product analytics streaming removed (census-only v1)."""
+    """No-op: detailed product analytics streaming removed (census-only)."""
     return
 
 

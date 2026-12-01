@@ -80,10 +80,12 @@ When enabled, sends error reports to Sentry.
 
 **Data collected (no PII):**
 - Install ID (random UUID), app version, platform, architecture
-- Deployment type (`docker` / `native`), release channel, locale
-- `first_seen` once, then a daily `heartbeat`
+- Deployment type (`docker` / `native`), deploy target (`docker` / `compose` / `k8s` / `native`), release channel, locale
+- User-count **bucket** of active account seats (`0`, `1`, `2-5`, `6-20`, `21-50`, `51-100`, `101+`, or `unknown`) — never an exact integer
+- Auth mode enum, database backend enum, Python major.minor runtime
+- `first_seen` once, then a daily `heartbeat` (`schema_version` 2)
 
-**Not collected:** Email, usernames, hostnames, URLs, feature usage paths, project/time content, stored IP  
+**Not collected:** Email, usernames, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, feature usage paths, project/time content, stored IP  
 **Note:** The census receiver may derive a country code from edge headers; raw IP is not stored on the install record.
 
 **Storage:** Project-operated census service  
@@ -299,7 +301,7 @@ docker-compose up -d
 ```
 
 ### Is my business data collected?
-No. The install census collects only anonymous install dimensions (version/platform). Local metrics stay on your server.
+No. The install census collects only anonymous install dimensions (version/platform and coarse enum/bucket stack signals). Local metrics stay on your server.
 
 Not collected:
 - Project names or descriptions
