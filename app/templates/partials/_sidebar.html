@@ -1,11 +1,11 @@
 {# Primary sidebar navigation. Visibility of each section is driven by
    is_module_enabled() (app/utils/module_helpers.py). #}
         <aside id="sidebar" class="sidebar-scrollbar-hover w-64 bg-card-light dark:bg-card-dark text-text-light dark:text-text-dark p-4 flex-col hidden md:flex transition-all duration-200 ease-in-out fixed top-0 left-0 h-screen overflow-y-auto z-10" aria-label="{{ _('Main navigation') }}">
-            <div class="sidebar-header flex items-center mb-8 gap-1">
+            <div class="sidebar-header flex items-center mb-5 gap-1">
                 <img src="{{ url_for('static', filename='images/timetracker-logo-light.svg') }}" alt="Logo" class="h-10 w-10 mr-2 shrink-0 dark:hidden">
                 <img src="{{ url_for('static', filename='images/timetracker-logo-dark.svg') }}" alt="Logo" class="h-10 w-10 mr-2 shrink-0 hidden dark:block">
-                <h1 class="text-2xl font-bold text-primary sidebar-header-title min-w-0"><a href="{{ url_for('main.dashboard') }}" class="no-underline">TimeTracker</a></h1>
-                <button id="sidebarCollapseBtn" type="button" class="ml-auto shrink-0 p-1.5 rounded hover:bg-background-light dark:hover:bg-background-dark" aria-label="{{ _('Toggle sidebar') }}" title="{{ _('Toggle sidebar') }}">
+                <h1 class="text-xl font-bold font-display text-primary sidebar-header-title min-w-0 truncate"><a href="{{ url_for('main.dashboard') }}" class="no-underline text-inherit">{{ app_name }}</a></h1>
+                <button id="sidebarCollapseBtn" type="button" class="tt-chrome-btn ml-auto shrink-0 w-9 h-9" aria-label="{{ _('Toggle sidebar') }}" title="{{ _('Toggle sidebar') }}">
                     <i id="sidebarCollapseIcon" class="fas fa-angles-left"></i>
                 </button>
             </div>
@@ -692,38 +692,38 @@
                     {% endif %}
                 </ul>
             </nav>
-            <div class="mt-auto pt-4 border-t border-border-light dark:border-border-dark">
-                <ul>
+            <div class="mt-auto pt-3 border-t border-border-light dark:border-border-dark">
+                <ul class="space-y-0.5">
                     <li>
-                        <a href="{{ url_for('main.about') }}" class="sidebar-nav-item flex items-center p-2 rounded-lg text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark">
+                        <a href="{{ url_for('main.about') }}" class="sidebar-nav-item flex items-center p-1.5 rounded-lg text-sm text-text-muted-light dark:text-text-muted-dark hover:bg-background-light dark:hover:bg-background-dark hover:text-text-light dark:hover:text-text-dark">
                             <i class="fas fa-circle-info w-6 text-center"></i>
                             <span class="ml-3 sidebar-label">{{ _('About') }}</span>
                         </a>
                     </li>
-                    <li class="mt-2">
-                        <a href="{{ url_for('main.help') }}" class="sidebar-nav-item flex items-center p-2 rounded-lg text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark">
+                    <li>
+                        <a href="{{ url_for('main.help') }}" class="sidebar-nav-item flex items-center p-1.5 rounded-lg text-sm text-text-muted-light dark:text-text-muted-dark hover:bg-background-light dark:hover:bg-background-dark hover:text-text-light dark:hover:text-text-dark">
                             <i class="fas fa-life-ring w-6 text-center"></i>
                             <span class="ml-3 sidebar-label">{{ _('Help') }}</span>
                         </a>
                     </li>
                     {% if is_license_activated %}
-                    <li class="mt-2">
-                        <div class="sidebar-nav-item flex items-center p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20" title="{{ _('Supporter') }}">
+                    <li>
+                        <div class="sidebar-nav-item flex items-center p-1.5 rounded-lg text-sm" title="{{ _('Supporter') }}">
                             <i class="fas fa-star w-6 text-center text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                            <span class="ml-3 sidebar-label text-sm font-medium text-emerald-700 dark:text-emerald-300">{{ _('Supporter') }}</span>
+                            <span class="ml-3 sidebar-label font-medium text-emerald-700 dark:text-emerald-300">{{ _('Supporter') }}</span>
                         </div>
                     </li>
                     {% endif %}
                     {# Support CTA: user menu only (single monetization channel). #}
                 </ul>
                 <!-- App Version -->
-                <div class="mt-4 pt-3 border-t border-border-light dark:border-border-dark">
-                    <div class="sidebar-version-row flex items-center justify-center gap-2 px-2 py-1 text-xs text-text-muted-light dark:text-text-muted-dark">
+                <div class="mt-2 pt-2 border-t border-border-light dark:border-border-dark">
+                    <div class="sidebar-version-row flex items-center justify-start gap-2 px-1.5 py-1 text-xs text-text-muted-light dark:text-text-muted-dark">
                         <span class="inline-flex items-center truncate" title="v{{ app_version }}">
                             <i class="fas fa-code-branch w-4 text-center shrink-0" aria-hidden="true"></i>
                             <span class="ml-2 sidebar-version-text truncate">v{{ app_version }}</span>
                         </span>
-                        <a href="https://github.com/drytrix/TimeTracker" target="_blank" rel="noopener" class="shrink-0 p-1 rounded hover:text-amber-500 hover:bg-background-light dark:hover:bg-background-dark transition-colors" title="{{ _('Star us on GitHub') }}" aria-label="{{ _('Star us on GitHub') }}">
+                        <a href="https://github.com/drytrix/TimeTracker" target="_blank" rel="noopener" class="tt-chrome-btn shrink-0 w-7 h-7 hover:text-amber-500" title="{{ _('Star us on GitHub') }}" aria-label="{{ _('Star us on GitHub') }}">
                             <i class="fas fa-star" aria-hidden="true"></i>
                         </a>
                     </div>

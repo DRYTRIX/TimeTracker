@@ -68,7 +68,16 @@
                     {% block content %}{% endblock %}
                 </main>
                 {% if current_user.is_authenticated %}
-                <p class="text-center text-xs text-text-muted-light dark:text-text-muted-dark px-4 pb-2 w-full shrink-0">{{ _('Built by an independent developer') }}</p>
+                <footer class="tt-app-footer" role="contentinfo">
+                    <p class="m-0">{{ _('Built by an independent developer') }}</p>
+                    <nav class="tt-app-footer-links" aria-label="{{ _('Footer') }}">
+                        <a href="{{ url_for('main.about') }}">{{ _('About') }}</a>
+                        <span class="tt-app-footer-sep" aria-hidden="true">·</span>
+                        <a href="{{ url_for('main.help') }}">{{ _('Help') }}</a>
+                        <span class="tt-app-footer-sep" aria-hidden="true">·</span>
+                        <span title="v{{ app_version }}">v{{ app_version }}</span>
+                    </nav>
+                </footer>
                 {% endif %}
             </div>
         </div>
