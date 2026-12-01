@@ -113,7 +113,19 @@ def create_project():
 @require_api_token("write:projects")
 def update_project(project_id):
     """Update a project."""
+    from app.models import Project
     from app.services import ProjectService
+    from app.utils.permissions import user_can_edit_project
+    from app.utils.scope_filter import user_can_access_project
+
+    project = Project.query.get(project_id)
+    if not project:
+        return not_found_response("Project", project_id)
+    if not user_can_access_project(g.api_user, project_id):
+        return forbidden_response("You do not have access to this project")
+    # Owners may edit via write:projects even without edit_own_projects (API token = capability).
+    if not user_can_edit_project(g.api_user, project) and project.created_by != g.api_user.id:
+        return forbidden_response("You do not have permission to edit this project")
 
     data = request.get_json() or {}
     project_service = ProjectService()
@@ -149,7 +161,22 @@ def update_project(project_id):
 @require_api_token("write:projects")
 def delete_project(project_id):
     """Delete/archive a project."""
+    from app.models import Project
     from app.services import ProjectService
+    from app.utils.scope_filter import user_can_access_project
+
+    project = Project.query.get(project_id)
+    if not project:
+        return not_found_response("Project", project_id)
+    if not user_can_access_project(g.api_user, project_id):
+        return forbidden_response("You do not have access to this project")
+    # Owners may archive via write:projects; outsiders without archive_projects stay blocked.
+    if (
+        not g.api_user.is_admin
+        and not g.api_user.has_permission("archive_projects")
+        and project.created_by != g.api_user.id
+    ):
+        return forbidden_response("You do not have permission to archive projects")
 
     project_service = ProjectService()
     result = project_service.archive_project(project_id=project_id, user_id=g.api_user.id, reason="Archived via API")

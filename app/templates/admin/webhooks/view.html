@@ -15,7 +15,7 @@
     breadcrumbs=breadcrumbs,
     actions_html='<div class="flex gap-2">'
         + '<button onclick="testWebhook(' + webhook.id|string + ')" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"><i class="fas fa-paper-plane mr-2"></i>' + _('Test') + '</button>'
-        + '<a href="' + url_for("webhooks.edit_webhook", webhook_id=webhook.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90"><i class="fas fa-edit mr-2"></i>' + _('Edit') + '</a>'
+        + '<a href="' + url_for("webhooks.edit_webhook", webhook_id=webhook.id) + '" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>' + _('Edit') + '</a>'
         + '</div>'
 ) }}
 

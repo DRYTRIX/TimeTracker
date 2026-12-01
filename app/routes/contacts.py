@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
@@ -10,9 +10,21 @@ from app import db
 from app.models import Client, Contact, ContactCommunication
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.permissions import user_can_edit_client
+from app.utils.scope_filter import user_can_access_client
 from app.utils.timezone import parse_local_datetime_from_string
 
 contacts_bp = Blueprint("contacts", __name__)
+
+
+def _require_client_access(client_id, *, edit: bool = False):
+    """Abort 403 if the current user cannot access (or edit) the client."""
+    if not user_can_access_client(current_user, client_id):
+        abort(403)
+    if edit:
+        client = Client.query.get(client_id)
+        if not client or not user_can_edit_client(current_user, client):
+            abort(403)
 
 
 @contacts_bp.route("/clients/<int:client_id>/contacts")
@@ -21,6 +33,7 @@ contacts_bp = Blueprint("contacts", __name__)
 def list_contacts(client_id):
     """List all contacts for a client"""
     client = Client.query.get_or_404(client_id)
+    _require_client_access(client_id)
     contacts = Contact.get_active_contacts(client_id)
     return render_template("contacts/list.html", client=client, contacts=contacts)
 
@@ -31,6 +44,7 @@ def list_contacts(client_id):
 def create_contact(client_id):
     """Create a new contact for a client"""
     client = Client.query.get_or_404(client_id)
+    _require_client_access(client_id, edit=True)
 
     if request.method == "POST":
         try:
@@ -75,6 +89,7 @@ def create_contact(client_id):
 def view_contact(contact_id):
     """View a contact"""
     contact = Contact.query.get_or_404(contact_id)
+    _require_client_access(contact.client_id)
     communications = ContactCommunication.get_recent_communications(contact_id, limit=20)
     return render_template("contacts/view.html", contact=contact, communications=communications)
 
@@ -85,6 +100,7 @@ def view_contact(contact_id):
 def edit_contact(contact_id):
     """Edit a contact"""
     contact = Contact.query.get_or_404(contact_id)
+    _require_client_access(contact.client_id, edit=True)
 
     if request.method == "POST":
         try:
@@ -124,6 +140,7 @@ def edit_contact(contact_id):
 def delete_contact(contact_id):
     """Delete a contact (soft delete by setting is_active=False)"""
     contact = Contact.query.get_or_404(contact_id)
+    _require_client_access(contact.client_id, edit=True)
 
     try:
         contact.is_active = False
@@ -144,6 +161,7 @@ def delete_contact(contact_id):
 def set_primary_contact(contact_id):
     """Set a contact as primary"""
     contact = Contact.query.get_or_404(contact_id)
+    _require_client_access(contact.client_id, edit=True)
 
     try:
         contact.set_as_primary()
@@ -162,6 +180,7 @@ def set_primary_contact(contact_id):
 def create_communication(contact_id):
     """Create a communication record for a contact"""
     contact = Contact.query.get_or_404(contact_id)
+    _require_client_access(contact.client_id, edit=True)
 
     if request.method == "POST":
         try:

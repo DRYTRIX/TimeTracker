@@ -347,6 +347,28 @@ def create_app(config=None):
 
     # Initialize extensions
     db.init_app(app)
+
+    # Clients of invoices issued from a DRAFT-… draft are notified once the issue is committed. Registered
+    # after db.init_app: teardown runs in reverse, so the session is still there.
+    from app.utils.billing_entities import send_issue_notifications
+
+    @app.teardown_request
+    def _notify_issued_invoices(exc=None):
+        # Never break the teardown chain: the session must still be removed after this
+        try:
+            if exc is None:
+                send_issue_notifications()
+        except Exception:
+            app.logger.exception("Notifications for issued invoices failed")
+
+    @app.teardown_appcontext
+    def _notify_issued_invoices_outside_requests(exc=None):
+        try:
+            if exc is None:
+                send_issue_notifications()
+        except Exception:
+            app.logger.exception("Notifications for issued invoices failed")
+
     migrate.init_app(app, db)
     login_manager.init_app(app)
     # Socket.IO: never "*". Allowlist + same-host (callable re-checked per request).
@@ -949,16 +971,15 @@ def create_app(config=None):
     except Exception as e:
         app.logger.warning(f"Could not init performance logging: {e}")
 
-    # Load analytics configuration (embedded at build time)
-    from app.config.analytics_defaults import get_analytics_config, has_analytics_configured
+    # Load census / analytics configuration (embedded at build time)
+    from app.config.analytics_defaults import get_analytics_config, has_census_configured
 
     analytics_config = get_analytics_config()
 
-    # Log analytics status (for transparency)
-    if has_analytics_configured():
-        app.logger.info("TimeTracker with analytics configured (telemetry opt-in via admin dashboard)")
+    if has_census_configured():
+        app.logger.info("Install census URL configured (opt-in anonymous usage statistics via admin)")
     else:
-        app.logger.info("TimeTracker build without analytics configuration")
+        app.logger.info("Install census URL not configured in this build")
 
     # Initialize Sentry for error monitoring
     # Priority: Env var > Built-in default > Disabled
@@ -1656,10 +1677,15 @@ def create_app(config=None):
             db.create_all()
 
             # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import migrate_issues_table, migrate_task_management_tables
+            from app.utils.legacy_migrations import (
+                migrate_issues_table,
+                migrate_private_comment_chat_attachments,
+                migrate_task_management_tables,
+            )
 
             migrate_task_management_tables()
             migrate_issues_table()
+            migrate_private_comment_chat_attachments()
 
             # Create default admin user or demo user if it doesn't exist
             if app.config.get("DEMO_MODE"):
@@ -1707,16 +1733,30 @@ def create_app(config=None):
                 if not User.query.filter_by(username=admin_username).first():
                     from app.models import Role
 
-                    admin_user = User(username=admin_username, role="admin")
-                    admin_user.is_active = True
+                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
+                    if not bootstrap_password:
+                        print(
+                            f"Skipped creating default admin user '{admin_username}': "
+                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
+                        )
+                    else:
+                        # Always set a password so AUTH_METHOD=saml/oidc/none cannot
+                        # yield an empty-credential remote admin takeover.
+                        admin_user = User(username=admin_username, role="admin")
+                        admin_user.is_active = True
+                        admin_user.set_password(bootstrap_password)
+                        admin_user.password_change_required = True
 
-                    admin_role = Role.query.filter_by(name="admin").first()
-                    if admin_role:
-                        admin_user.roles.append(admin_role)
+                        admin_role = Role.query.filter_by(name="admin").first()
+                        if admin_role:
+                            admin_user.roles.append(admin_role)
 
-                    db.session.add(admin_user)
-                    db.session.commit()
-                    print(f"Created default admin user: {admin_username}")
+                        db.session.add(admin_user)
+                        db.session.commit()
+                        print(
+                            f"Created default admin user: {admin_username} "
+                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
+                        )
 
             print("Database initialized successfully")
         except Exception as e:
@@ -1740,10 +1780,15 @@ def init_database(app):
             db.create_all()
 
             # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import migrate_issues_table, migrate_task_management_tables
+            from app.utils.legacy_migrations import (
+                migrate_issues_table,
+                migrate_private_comment_chat_attachments,
+                migrate_task_management_tables,
+            )
 
             migrate_task_management_tables()
             migrate_issues_table()
+            migrate_private_comment_chat_attachments()
 
             # Create default admin user or demo user if it doesn't exist
             if app.config.get("DEMO_MODE"):
@@ -1791,16 +1836,28 @@ def init_database(app):
                 if not User.query.filter_by(username=admin_username).first():
                     from app.models import Role
 
-                    admin_user = User(username=admin_username, role="admin")
-                    admin_user.is_active = True
+                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
+                    if not bootstrap_password:
+                        print(
+                            f"Skipped creating default admin user '{admin_username}': "
+                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
+                        )
+                    else:
+                        admin_user = User(username=admin_username, role="admin")
+                        admin_user.is_active = True
+                        admin_user.set_password(bootstrap_password)
+                        admin_user.password_change_required = True
 
-                    admin_role = Role.query.filter_by(name="admin").first()
-                    if admin_role:
-                        admin_user.roles.append(admin_role)
+                        admin_role = Role.query.filter_by(name="admin").first()
+                        if admin_role:
+                            admin_user.roles.append(admin_role)
 
-                    db.session.add(admin_user)
-                    db.session.commit()
-                    print(f"Created default admin user: {admin_username}")
+                        db.session.add(admin_user)
+                        db.session.commit()
+                        print(
+                            f"Created default admin user: {admin_username} "
+                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
+                        )
 
             print("Database initialized successfully")
         except Exception as e:

@@ -95,6 +95,22 @@ def test_enhanced_tour_steps():
             assert "Welcome to TimeTracker" in content, "Welcome message should exist"
 
 
+@pytest.mark.unit
+@pytest.mark.onboarding
+def test_onboarding_tooltip_viewport_positioning():
+    """Tooltip measures without scale(0) and supports Esc dismiss (#998)"""
+    import os
+
+    onboarding_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), "app", "static", "onboarding.js")
+    with open(onboarding_file, "r", encoding="utf-8") as f:
+        content = f.read()
+    assert "transform = 'none'" in content, "Measurement must use transform none for real dimensions"
+    assert "transform = 'scale(0)'" not in content, "Zeroed transform breaks getBoundingClientRect during measure"
+    assert "maxHeight" in content or "max-height" in content, "Tooltip needs max-height for short viewports"
+    assert "keyHandler" in content, "Esc key handler should dismiss the tour"
+    assert "Escape" in content, "Esc should trigger skip confirmation"
+
+
 @pytest.mark.smoke
 @pytest.mark.onboarding
 def test_onboarding_files_exist():

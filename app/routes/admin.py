@@ -1163,15 +1163,23 @@ def create_user():
         default_password = request.form.get("default_password", "").strip()
         force_password_change = request.form.get("force_password_change") == "on"
 
+        from app.utils.role_assignment import filter_assignable_roles, user_can_assign_role
+
         if not username:
             flash(_("Username is required"), "error")
-            all_roles = Role.query.order_by(Role.name).all()
+            all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
+            return render_template("admin/user_form.html", user=None, all_roles=all_roles)
+
+        allowed, role_err = user_can_assign_role(current_user, role_name)
+        if not allowed:
+            flash(_(role_err), "error")
+            all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
             return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
         # Check if user already exists
         if User.query.filter_by(username=username).first():
             flash(_("User already exists"), "error")
-            all_roles = Role.query.order_by(Role.name).all()
+            all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
             return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
         # Get the Role object from the database
@@ -1181,7 +1189,7 @@ def create_user():
             role_obj = Role.query.filter_by(name="user").first()
             if not role_obj:
                 flash(_("Default 'user' role not found. Please run 'flask seed_permissions_cmd' first."), "error")
-                all_roles = Role.query.order_by(Role.name).all()
+                all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
                 return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
         # Create user with legacy role field for backward compatibility
@@ -1205,14 +1213,18 @@ def create_user():
         db.session.add(user)
         if not safe_commit("admin_create_user", {"username": username}):
             flash(_("Could not create user due to a database error. Please check server logs."), "error")
-            all_roles = Role.query.order_by(Role.name).all()
+            from app.utils.role_assignment import filter_assignable_roles
+
+            all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
             return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
         flash(_('User "%(username)s" created successfully', username=username), "success")
         return redirect(url_for("admin.list_users"))
 
     # GET request - show form with available roles
-    all_roles = Role.query.order_by(Role.name).all()
+    from app.utils.role_assignment import filter_assignable_roles
+
+    all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
     return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
 
@@ -1225,7 +1237,9 @@ def edit_user(user_id):
 
     user = User.query.get_or_404(user_id)
     clients = Client.query.filter_by(status="active").order_by(Client.name).all()
-    all_roles = Role.query.order_by(Role.name).all()
+    from app.utils.role_assignment import filter_assignable_roles, user_can_assign_role, user_can_reset_password_for
+
+    all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
     assigned_client_ids = [c.id for c in user.assigned_clients.all()]
 
     if request.method == "POST":
@@ -1238,6 +1252,17 @@ def edit_user(user_id):
 
         if not username:
             flash(_("Username is required"), "error")
+            return render_template(
+                "admin/user_form.html",
+                user=user,
+                clients=clients,
+                all_roles=all_roles,
+                assigned_client_ids=assigned_client_ids,
+            )
+
+        allowed, role_err = user_can_assign_role(current_user, role_name)
+        if not allowed:
+            flash(_(role_err), "error")
             return render_template(
                 "admin/user_form.html",
                 user=user,
@@ -1290,6 +1315,17 @@ def edit_user(user_id):
         force_password_change = request.form.get("force_password_change") == "on"
 
         if new_password:
+            pw_ok, pw_err = user_can_reset_password_for(current_user, user)
+            if not pw_ok:
+                flash(_(pw_err), "error")
+                return render_template(
+                    "admin/user_form.html",
+                    user=user,
+                    clients=clients,
+                    all_roles=all_roles,
+                    assigned_client_ids=assigned_client_ids,
+                )
+
             # Validate password
             if len(new_password) < 8:
                 flash(_("Password must be at least 8 characters long."), "error")
@@ -1464,15 +1500,10 @@ def telemetry_dashboard():
         "config": installation_config.get_all_config(),
     }
 
-    # Get OTEL OTLP status
-    grafana_endpoint = analytics_config.get("otel_exporter_otlp_endpoint") or os.getenv(
-        "OTEL_EXPORTER_OTLP_ENDPOINT", ""
-    )
-    grafana_token = analytics_config.get("otel_exporter_otlp_token") or os.getenv("OTEL_EXPORTER_OTLP_TOKEN", "")
-    grafana_data = {
-        "enabled": bool(grafana_endpoint) and bool(grafana_token),
-        "endpoint": grafana_endpoint,
-        "token_set": bool(grafana_token),
+    census_url = (analytics_config.get("census_url") or "").strip()
+    census_data = {
+        "configured": bool(census_url),
+        "endpoint": census_url or None,
     }
 
     # Get Sentry status
@@ -1487,7 +1518,12 @@ def telemetry_dashboard():
     app_module.log_event("admin.telemetry_dashboard_viewed", user_id=current_user.id)
     app_module.track_event(current_user.id, "admin.telemetry_dashboard_viewed", {})
 
-    return render_template("admin/telemetry.html", telemetry=telemetry_data, grafana=grafana_data, sentry=sentry_data)
+    return render_template(
+        "admin/telemetry.html",
+        telemetry=telemetry_data,
+        census=census_data,
+        sentry=sentry_data,
+    )
 
 
 @admin_bp.route("/admin/telemetry/toggle", methods=["POST"])
@@ -1513,9 +1549,9 @@ def toggle_telemetry():
     app_module.track_event(current_user.id, "admin.telemetry_toggled", {"enabled": new_state})
 
     if new_state:
-        flash(_("Telemetry has been enabled. Thank you for helping us improve!"), "success")
+        flash(_("Anonymous usage statistics enabled. Thank you for helping improve TimeTracker!"), "success")
     else:
-        flash(_("Detailed analytics has been disabled. Anonymous base telemetry remains active."), "info")
+        flash(_("Anonymous usage statistics disabled. Nothing further will be sent from this install."), "info")
 
     return redirect(url_for("admin.telemetry_dashboard"))
 
@@ -2076,14 +2112,20 @@ def settings():
         settings_obj.allow_analytics = allow_analytics
         settings_obj.portal_allowed_custom_domains = request.form.get("portal_allowed_custom_domains") == "on"
 
-        # Also update the installation config (used by telemetry system)
-        # This ensures the telemetry system sees the updated preference
+        # Also update the installation config (used by the census client)
         installation_config.set_telemetry_preference(allow_analytics)
 
         # Log analytics preference change if it changed
         if old_analytics_state != allow_analytics:
             app_module.log_event("admin.analytics_toggled", user_id=current_user.id, new_state=allow_analytics)
             app_module.track_event(current_user.id, "admin.analytics_toggled", {"enabled": allow_analytics})
+            if allow_analytics:
+                try:
+                    from app.utils.telemetry import check_and_send_telemetry
+
+                    check_and_send_telemetry()
+                except Exception as e:
+                    safe_log(current_app.logger, "debug", "Census check_and_send failed: %s", e)
 
         # Ensure settings object is in the session (important for new instances)
         if settings_obj not in db.session:
@@ -3855,8 +3897,6 @@ def pdf_layout_preview():
 
     # Wrap provided HTML with a minimal page and CSS
     try:
-        from pathlib import Path as _Path
-
         # Provide helpers as callables since templates may use function-style helpers
         try:
             from babel.dates import format_date as _babel_format_date
@@ -3902,7 +3942,6 @@ def pdf_layout_preview():
             autoescape=True,
             invoice=invoice,
             settings=settings_obj,
-            Path=_Path,
             format_date=_format_date,
             format_money=_format_money,
             get_logo_base64=_get_logo_base64,
@@ -4465,8 +4504,6 @@ def quote_pdf_layout_preview():
 
     # Wrap provided HTML with a minimal page and CSS
     try:
-        from pathlib import Path as _Path
-
         # Provide helpers as callables since templates may use function-style helpers
         try:
             from babel.dates import format_date as _babel_format_date
@@ -4512,7 +4549,6 @@ def quote_pdf_layout_preview():
             autoescape=True,
             quote=quote,
             settings=settings_obj,
-            Path=_Path,
             format_date=_format_date,
             format_money=_format_money,
             get_logo_base64=_get_logo_base64,

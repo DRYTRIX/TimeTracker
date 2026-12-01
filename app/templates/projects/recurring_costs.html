@@ -11,7 +11,7 @@
     <div class="flex flex-wrap gap-2 mt-4 md:mt-0">
         <a href="{{ url_for('projects.list_costs', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('All Costs') }}</a>
         <a href="{{ url_for('projects.view_project', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Back to Project') }}</a>
-        <a href="{{ url_for('projects.add_recurring_cost', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Add Recurring Cost') }}</a>
+        <a href="{{ url_for('projects.add_recurring_cost', project_id=project.id) }}" class="btn btn-primary">{{ _('Add Recurring Cost') }}</a>
     </div>
 </div>
 

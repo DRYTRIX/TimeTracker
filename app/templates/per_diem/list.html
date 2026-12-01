@@ -11,7 +11,7 @@
     title_text='Per Diem Claims',
     subtitle_text='Manage daily allowance claims',
     breadcrumbs=breadcrumbs,
-    actions_html='<div class="flex gap-2"><a href="' + url_for("per_diem.list_rates") + '" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors"><i class="fas fa-list-alt mr-2"></i>Manage Rates</a><a href="' + url_for("per_diem.create_per_diem") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>New Claim</a></div>'
+    actions_html='<div class="flex gap-2"><a href="' + url_for("per_diem.list_rates") + '" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors"><i class="fas fa-list-alt mr-2"></i>Manage Rates</a><a href="' + url_for("per_diem.create_per_diem") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>New Claim</a></div>'
 ) }}
 
 <!-- Summary Stats -->
@@ -115,7 +115,7 @@
         </div>
 
         <div class="flex items-end gap-2 col-span-full md:col-span-2 lg:col-span-4">
-            <button type="submit" class="flex-1 bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button type="submit" class="flex-1 btn btn-primary">
                 <i class="fas fa-filter mr-2"></i>Filter
             </button>
             <a href="{{ url_for('per_diem.list_per_diem') }}" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
@@ -157,7 +157,7 @@
                 <button type="button" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" onclick="closeBulkDeleteDialog()">
                     Cancel
                 </button>
-                <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors" onclick="submitBulkDelete()">
+                <button type="button" class="btn btn-danger" onclick="submitBulkDelete()">
                     Delete
                 </button>
             </div>
@@ -274,7 +274,7 @@
         {% if not per_diem_claims %}
         {% from "components/ui.html" import empty_state %}
         {% set actions %}
-            <a href="{{ url_for('per_diem.create_per_diem') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <a href="{{ url_for('per_diem.create_per_diem') }}" class="btn btn-primary">
                 <i class="fas fa-plus mr-2"></i>Create Your First Claim
             </a>
             <a href="{{ url_for('main.help') }}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">

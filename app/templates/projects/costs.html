@@ -11,7 +11,7 @@
     <div class="flex flex-wrap gap-2 mt-4 md:mt-0">
         <a href="{{ url_for('projects.view_project', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Back to Project') }}</a>
         <a href="{{ url_for('projects.list_recurring_costs', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Recurring Costs') }}</a>
-        <a href="{{ url_for('projects.add_cost', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Add Cost') }}</a>
+        <a href="{{ url_for('projects.add_cost', project_id=project.id) }}" class="btn btn-primary">{{ _('Add Cost') }}</a>
     </div>
 </div>
 
@@ -35,7 +35,7 @@
             </select>
         </div>
         <div class="flex gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Filter') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Filter') }}</button>
             <a href="{{ url_for('projects.list_costs', project_id=project.id) }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg">{{ _('Clear') }}</a>
         </div>
     </form>
@@ -123,7 +123,7 @@
 <div class="bg-card-light dark:bg-card-dark p-12 rounded-xl border border-border-light dark:border-border-dark shadow-sm text-center">
     <i class="fas fa-receipt text-4xl text-text-muted-light dark:text-text-muted-dark mb-4"></i>
     <p class="text-text-muted-light dark:text-text-muted-dark mb-4">{{ _('No costs found for this project') }}</p>
-    <a href="{{ url_for('projects.add_cost', project_id=project.id) }}" class="bg-primary text-white px-4 py-2 rounded-lg inline-block">{{ _('Add Your First Cost') }}</a>
+    <a href="{{ url_for('projects.add_cost', project_id=project.id) }}" class="btn btn-primary inline-block">{{ _('Add Your First Cost') }}</a>
 </div>
 {% endif %}
 

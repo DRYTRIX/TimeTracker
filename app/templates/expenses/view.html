@@ -177,7 +177,7 @@
 
             <form method="POST" action="{{ url_for('expenses.mark_reimbursed', expense_id=expense.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                <button type="submit" class="btn btn-secondary">
                     <i class="fas fa-check mr-2"></i>Mark as Reimbursed
                 </button>
             </form>
@@ -324,7 +324,7 @@
             <h3 class="text-lg font-semibold mb-4">Actions</h3>
             <div class="space-y-2">
                 <a href="{{ url_for('expenses.edit_expense', expense_id=expense.id) }}"
-                   class="block w-full text-center bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                   class="block w-full text-center btn btn-secondary">
                     <i class="fas fa-edit mr-2"></i>Edit Expense
                 </a>
 

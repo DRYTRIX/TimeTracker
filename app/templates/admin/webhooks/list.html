@@ -12,7 +12,7 @@
     title_text=_('Webhooks'),
     subtitle_text=_('Manage webhook integrations'),
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("webhooks.create_webhook") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>' + _('Create Webhook') + '</a>'
+    actions_html='<a href="' + url_for("webhooks.create_webhook") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Create Webhook') + '</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
@@ -86,7 +86,7 @@
     </div>
     {% else %}
     {% set actions %}
-        <a href="{{ url_for('webhooks.create_webhook') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('webhooks.create_webhook') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Your First Webhook') }}
         </a>
     {% endset %}

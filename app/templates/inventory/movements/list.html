@@ -12,7 +12,7 @@
     title_text='Stock Movements',
     subtitle_text='View inventory movement history',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.new_movement") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Record Movement</a>' if (current_user.is_admin or has_permission('manage_stock_movements')) else None
+    actions_html='<a href="' + url_for("inventory.new_movement") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Record Movement</a>' if (current_user.is_admin or has_permission('manage_stock_movements')) else None
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
@@ -42,7 +42,7 @@
             </select>
         </div>
         <div class="flex items-end">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors w-full">{{ _('Filter') }}</button>
+            <button type="submit" class="btn btn-primary w-full">{{ _('Filter') }}</button>
         </div>
     </form>
 </div>

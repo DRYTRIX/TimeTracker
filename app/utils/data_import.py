@@ -14,6 +14,7 @@ from flask import current_app
 from app import db
 from app.models import Client, Contact, Expense, ExpenseCategory, Project, Task, TimeEntry, User
 from app.utils.db import safe_commit
+from app.utils.timezone import utc_to_local
 
 logger = logging.getLogger(__name__)
 
@@ -288,8 +289,9 @@ def import_from_toggl(user_id, api_token, workspace_id, start_date, end_date, im
             # Apply per-user rounding when storing an explicit Toggl duration override.
             # Boundary mode adjusts timestamps instead of duration-only rounding.
             rounded_duration = None
-            start_naive = start_time.replace(tzinfo=None)
-            end_naive = end_time.replace(tzinfo=None) if end_time else None
+            # Toggl times are UTC; entries are stored in the app timezone
+            start_naive = utc_to_local(start_time).replace(tzinfo=None)
+            end_naive = utc_to_local(end_time).replace(tzinfo=None) if end_time else None
             if duration_seconds > 0:
                 from app.utils.time_rounding import (
                     apply_user_rounding,
@@ -598,7 +600,9 @@ def _parse_datetime(datetime_str):
     # Try ISO format with timezone
     try:
         dt = datetime.fromisoformat(datetime_str.replace("Z", "+00:00"))
-        return dt.replace(tzinfo=None)  # Convert to naive datetime
+        if dt.tzinfo is not None:
+            dt = utc_to_local(dt)  # stored times are naive, in the app timezone
+        return dt.replace(tzinfo=None)
     except (ValueError, AttributeError) as e:
         logger.debug("Could not parse datetime string '%s' as ISO format: %s", datetime_str, e)
 

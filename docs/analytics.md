@@ -1,58 +1,47 @@
 # Analytics and Monitoring
 
-TimeTracker provides privacy-aware analytics and monitoring with Grafana Cloud OTLP as the telemetry sink.
+TimeTracker provides privacy-aware monitoring locally, plus an **opt-in install census** to the first-party receiver. There is **no Grafana Cloud OTLP phone-home**.
 
 ## Overview
 
-1. **Structured JSON Logging** - Application event logs in `logs/app.jsonl`
-2. **Sentry Integration** - Error monitoring and tracing (optional)
-3. **Prometheus Metrics** - Runtime metrics at `/metrics`
-4. **Grafana OTLP Telemetry** - Installation + product analytics telemetry
+1. **Structured JSON Logging** — Application event logs in `logs/app.jsonl`
+2. **Sentry Integration** — Error monitoring (optional; DSN)
+3. **Prometheus Metrics** — Runtime metrics at `/metrics`
+4. **Install census** — Opt-in anonymous `POST /v1/ping` to the project census URL
+5. **Operator OTLP** — Optional export when *you* set `OTEL_EXPORTER_OTLP_*`
 
-## Telemetry Model
+## Install census (opt-in)
 
-### Base telemetry (anonymous, default behavior)
-- Installation-level telemetry (`base_telemetry.first_seen`, `base_telemetry.heartbeat`)
-- Includes install UUID, app version, platform, OS, architecture, locale, timezone
-- No direct PII fields
+When an admin enables “Share anonymous usage statistics”:
 
-### Detailed analytics (explicit opt-in only)
-- Product events such as `timer.started`, `project.created`, `auth.login`
-- Sent only when admins enable detailed analytics in the app
-- PII-filtered before export
-- Support UI funnel events (`support.modal_opened`, `support.donation_clicked`, etc.) are emitted the same way when opt-in is enabled; see [all_tracked_events.md](all_tracked_events.md).
+- `first_seen` once per install, then a daily `heartbeat`
+- Payload (`schema_version` 2): `install_id`, `app_version`, `deployment_type`, `platform`, `architecture`, `release_channel`, `locale`, plus `user_count_bucket`, `auth_mode`, `db_backend`, `deploy_target`, `runtime`
+- Official release images embed `CENSUS_URL`; source builds without it never phone home
+- Census receiver must accept schema 2 before this client ships in a release image
+
+See [telemetry-architecture.md](telemetry-architecture.md). The census service is hosted by the project; installs only opt in — they do not run a census server.
 
 ## Configuration
 
 ```bash
-# Grafana OTLP sink
-GRAFANA_OTLP_ENDPOINT=https://otlp-gateway-.../otlp/v1/logs
-GRAFANA_OTLP_TOKEN=your-token
-
-# Detailed analytics consent switch (app-controlled per installation)
+# Opt-in install census (also toggle in Admin → Settings / Usage statistics)
 ENABLE_TELEMETRY=true
 
 # Optional error monitoring
 SENTRY_DSN=
 SENTRY_TRACES_RATE=0.1
 
+# Optional: your own OTLP collector (not required for census)
+OTEL_EXPORTER_OTLP_ENDPOINT=
+OTEL_EXPORTER_OTLP_TOKEN=
+
 # Support / checkout links (optional; defaults in app/config.py)
 SUPPORT_PURCHASE_URL=https://timetracker.drytrix.com/support
 SUPPORT_PORTAL_BASE=https://timetracker.drytrix.com
-# Optional one line shown in the support modal when set
-SUPPORT_SOCIAL_PROOF_TEXT=
-# Optional per-tier tip URLs (default to Buy Me a Coffee when unset — not the license page)
-SUPPORT_DONATE_EUR5_URL=
-SUPPORT_DONATE_EUR10_URL=
-SUPPORT_DONATE_EUR25_URL=
-# Long-session soft prompt threshold in minutes (default 120)
-SUPPORT_LONG_SESSION_MINUTES=120
 ```
-
-Per-user **report generation counts** for the support modal are stored in `users.support_stats_reports_generated` (see migration `149_add_user_support_stats_reports_generated`).
 
 ## Troubleshooting
 
-- If no telemetry arrives, verify `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`
-- If detailed events are missing, confirm detailed analytics is enabled in admin settings
-- If only base events appear, consent is likely disabled (expected behavior)
+- No census pings: confirm opt-in is enabled, the image has a baked `CENSUS_URL`, and egress to that host is allowed
+- Check app logs for `census.send` / `census.fail` lines (exact payload is logged on send)
+- Operator OTLP not exporting: set both `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_TOKEN`

@@ -51,8 +51,27 @@ def csp_form_action_source(redirect_uri: Optional[str]) -> Optional[str]:
     if scheme in ("http", "https"):
         if not parsed.netloc:
             return None
-        return f"{scheme}://{parsed.netloc}"
+        source = f"{scheme}://{parsed.netloc}"
+        twin = _www_twin(parsed.hostname or "")
+        if scheme == "https" and twin:
+            # Callbacks often hop between "www.example.com" and "example.com"
+            # (Cursor: www.cursor.com 308 -> cursor.com). form-action applies to
+            # every hop, so allow the twin host too.
+            port = f":{parsed.port}" if parsed.port else ""
+            return f"{source} https://{twin}{port}"
+        return source
     return f"{scheme}:"
+
+
+def _www_twin(host: str) -> Optional[str]:
+    """``www.example.com`` <-> ``example.com``; None for IPs, localhost and single labels."""
+    host = (host or "").lower().rstrip(".")
+    if not host or "." not in host or host.replace(".", "").isdigit() or ":" in host:
+        return None
+    if host.startswith("www."):
+        apex = host[4:]
+        return apex if "." in apex else None
+    return f"www.{host}"
 
 
 def is_safe_relative_url(next_url: Optional[str]) -> bool:

@@ -12,7 +12,7 @@
     title_text='Email Templates',
     subtitle_text='Manage email templates for invoice emails',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("admin.create_email_template") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Create Template</a>'
+    actions_html='<a href="' + url_for("admin.create_email_template") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Template</a>'
 ) }}
 
 {% if templates %}
@@ -61,7 +61,7 @@
 {% else %}
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
     {% set actions %}
-        <a href="{{ url_for('admin.create_email_template') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('admin.create_email_template') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Email Template') }}
         </a>
     {% endset %}
@@ -81,7 +81,7 @@
                 <button id="cancelDelete" onclick="hideDeleteModal()" class="px-4 py-2 bg-gray-300 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-400 dark:hover:bg-gray-500 mr-2">{{ _('Cancel') }}</button>
                 <form id="deleteTemplateForm" method="POST" class="inline-block">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">{{ _('Delete') }}</button>
+                    <button type="submit" class="btn btn-danger">{{ _('Delete') }}</button>
                 </form>
             </div>
         </div>

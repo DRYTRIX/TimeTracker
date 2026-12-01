@@ -137,7 +137,7 @@ class PWAEnhancements {
 
         const button = document.createElement('button');
         button.id = 'pwa-install-button';
-        button.className = 'fixed bottom-4 right-4 bg-primary text-white px-4 py-2 rounded-lg shadow-lg hover:bg-primary/90 z-50';
+        button.className = 'btn btn-primary fixed bottom-4 right-4 shadow-lg z-50';
         button.innerHTML = '<i class="fas fa-download mr-2"></i>Install App';
 
         button.addEventListener('click', async () => {

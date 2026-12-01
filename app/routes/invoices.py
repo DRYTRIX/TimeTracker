@@ -240,7 +240,19 @@ def create_invoice():
         invoice_number = None
         typed_number = (request.form.get("invoice_number", "") or "").strip()
         preview_number = (request.form.get("invoice_number_preview", "") or "").strip()
-        if billing_entity:
+        # With series the number is assigned when the invoice is issued: the draft is DRAFT-<id>,
+        # unless a number was set by hand ("Set number now")
+        by_series = billing.numbers_by_series(billing_entity)
+        set_now = billing.set_now_number(request.form) if by_series else ""
+        if by_series:
+            try:
+                if set_now:
+                    billing.check_set_number(set_now)
+            except billing.NumberTaken as taken:
+                db.session.rollback()
+                return _render_create_form(number_error=taken, form_due_date=due_date_str), 409
+            invoice_number = billing.DRAFT_PREFIX + "new"
+        elif billing_entity:
             try:
                 if typed_number and typed_number != preview_number:
                     billing.check_number(billing_entity, typed_number)
@@ -292,6 +304,7 @@ def create_invoice():
             discount_percent=discount_percent,
             discount_amount=discount_amount,
         )
+        invoice.sync_client_snapshot_from_client()
         if billing_entity:
             billing.apply_to_invoice(invoice, billing_entity, payment_account)
 
@@ -304,11 +317,16 @@ def create_invoice():
                 flash(_(bill_to_error), "error")
                 return redirect(url_for("invoices.create_invoice", project_id=project_id))
             bill_to.apply_to_invoice(invoice, bill_to_entity)
+        if by_series:
+            billing.number_new_draft(invoice, set_now)
+            billing.apply_printed_from_form(invoice, request.form)
+            invoice_number = invoice.invoice_number
 
         db.session.add(invoice)
         if not safe_commit("create_invoice", {"invoice_number": invoice_number, "project_id": project_id}):
             flash(_("Could not create invoice due to a database error. Please check server logs."), "error")
             return render_template("invoices/create.html")
+        invoice_number = invoice.invoice_number  # a series draft is DRAFT-<id> once it has an id
 
         from app.telemetry.otel_setup import business_span, record_invoice_created, record_invoice_duration_seconds
 
@@ -854,6 +872,11 @@ def _step_one_values(form=None, invoice=None):
     values["issue_date"] = invoice.issue_date.isoformat() if invoice.issue_date else ""
     values["due_date"] = invoice.due_date.isoformat() if invoice.due_date else ""
     values["tax_rate"] = str(invoice.tax_rate if invoice.tax_rate is not None else "")
+    # Drafts prefill bill-to from the live client so a rename is not re-saved as the old snapshot.
+    if invoice.status == "draft" and invoice.client:
+        values["client_name"] = invoice.client.name or ""
+        values["client_email"] = invoice.client.email or ""
+        values["client_address"] = invoice.client.address or ""
     return values
 
 
@@ -875,6 +898,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     ``form``: what was posted, shown again after an error; ``number_error``: the number is taken.
     """
     from app.services.invoice_step_one_service import InvoiceStepOneService, StepOneError, resolve_period
+    from app.utils.billing_entities import draft_number_context
     from app.utils.billing_entities import form_context as billing_form_context
     from app.utils.billing_entities import invoice_ref
     from app.utils.client_entities import form_context as bill_to_form_context
@@ -977,6 +1001,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
             default_line_templates=DEFAULT_LINE_TEMPLATES,
             **billing_form_context(form_projects, settings, issue_date=number_issue, period=number_period),
             **bill_to_form_context(form_projects, invoice=invoice),
+            series_draft=draft_number_context(invoice) if invoice is not None else None,
         ),
         status,
     )
@@ -1039,8 +1064,15 @@ def new_invoice():
     preview_number = (form.get("invoice_number_preview", "") or "").strip()
     issue_date = header["issue_date"]
     number_period = service.number_period(selection)
+    by_series = billing.numbers_by_series(billing_entity)
+    set_now = billing.set_now_number(form) if by_series else ""
     try:
-        if billing_entity:
+        if by_series:
+            # The series number is assigned when the invoice is issued; until then the draft is DRAFT-<id>
+            if set_now:
+                billing.check_set_number(set_now)
+            invoice_number = billing.DRAFT_PREFIX + "new"
+        elif billing_entity:
             if typed_number and typed_number != preview_number:
                 billing.check_number(billing_entity, typed_number, issue_date, period=number_period)
                 billing.claim_number(billing_entity, typed_number, issue_date, period=number_period)
@@ -1064,6 +1096,7 @@ def new_invoice():
         currency_code=currency_code,
         **header,
     )
+    invoice.sync_client_snapshot_from_client()
     invoice.period_start = selection.period.start
     invoice.period_end = selection.period.end
     if billing_entity:
@@ -1075,6 +1108,9 @@ def new_invoice():
             flash(_(bill_to_error), "error")
             return _render_step_one(form=form, selection=selection, status=400)
         bill_to.apply_to_invoice(invoice, bill_to_entity)
+    if by_series:
+        billing.number_new_draft(invoice, set_now)
+        billing.apply_printed_from_form(invoice, form)
 
     extra = service.expenses_and_costs(selection)
     db.session.add(invoice)
@@ -1087,7 +1123,7 @@ def new_invoice():
         flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
         return _render_step_one(form=form, selection=selection, status=409)
     invoice.calculate_totals()
-    if not safe_commit("new_invoice_step_one", {"invoice_number": invoice_number, "client_id": client.id}):
+    if not safe_commit("new_invoice_step_one", {"invoice_number": invoice.invoice_number, "client_id": client.id}):
         flash(_("Could not create invoice due to a database error. Please check server logs."), "error")
         return _render_step_one(form=form, selection=selection, status=500)
 
@@ -1183,13 +1219,38 @@ def edit_step_one(invoice_id):
     # The number may change on a draft; another invoice's number is refused. {YYYY} and {MM} are
     # the month the invoice bills and {DD} its issue day, as for a new invoice
     typed_number = (form.get("invoice_number", "") or "").strip()
-    if typed_number and typed_number != invoice.invoice_number:
-        entity = invoice.billing_entity if invoice.billing_entity_id else None
-        posted_entity_id = form.get("billing_entity_id", type=int)
-        if billing.module_on() and posted_entity_id and posted_entity_id != invoice.billing_entity_id:
-            from app.models import BillingEntity
+    number_entity = invoice.billing_entity if invoice.billing_entity_id else None
+    posted_entity_id = form.get("billing_entity_id", type=int)
+    if billing.module_on() and posted_entity_id and posted_entity_id != invoice.billing_entity_id:
+        from app.models import BillingEntity
 
-            entity = BillingEntity.query.get(posted_entity_id) or entity
+        number_entity = BillingEntity.query.get(posted_entity_id) or number_entity
+    by_series = billing.numbers_by_series(number_entity)
+    gap = billing.gap_warning(invoice) if by_series else None
+    if by_series:
+        # A draft's number: set by hand now, or handed back to the series (assigned when issued)
+        set_now = billing.set_now_number(form)
+        if form.get("number_from_series"):
+            if not billing.is_draft_placeholder(invoice.invoice_number):
+                billing.set_draft_placeholder(invoice)
+            else:
+                gap = None
+        elif set_now and set_now != invoice.invoice_number:
+            owner = billing.number_owner(set_now, exclude_invoice_id=invoice.id)
+            if owner is not None:
+                return _render_step_one(
+                    invoice,
+                    selection=selection,
+                    form=form,
+                    number_error=billing.NumberTaken(set_now, owner, ""),
+                    status=409,
+                )
+            invoice.invoice_number = set_now
+            invoice.number_series_id = None
+        else:
+            gap = None
+    if not by_series and typed_number and typed_number != invoice.invoice_number:
+        entity = number_entity
         issue_date = header["issue_date"]
         number_period = service.number_period(selection)
         owner = billing.number_owner(typed_number, exclude_invoice_id=invoice.id)
@@ -1216,6 +1277,7 @@ def edit_step_one(invoice_id):
     invoice.currency_code = currency_code
     for name, value in header.items():
         setattr(invoice, name, value)
+    invoice.sync_client_snapshot_from_client()
     if billing.module_on() and "billing_entity_id" in form:
         billing_entity, payment_account, billing_error = billing.resolve_from_form(form, currency_code)
         if billing_error:
@@ -1230,6 +1292,11 @@ def edit_step_one(invoice_id):
             flash(_(bill_to_error), "error")
             return _render_step_one(invoice, selection=selection, form=form, status=400)
         bill_to.apply_to_invoice(invoice, bill_to_entity)
+    if by_series:
+        _step_one_series_after_bill_to(invoice)
+        billing.apply_printed_from_form(invoice, form)
+        if gap:
+            flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
 
     invoice.project_id = primary.id
     collected = service.hours_changed(before, selection)
@@ -1269,6 +1336,64 @@ def edit_step_one(invoice_id):
     return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
 
+def _step_one_series_after_bill_to(invoice):
+    """A reissue whose From or Bill to now takes another series gets that series' number when issued.
+
+    The printed number of the invoice it replaces stays with that client's series.
+    """
+    from app.utils import billing_entities as billing
+
+    if not invoice.number_series_id or billing.is_draft_placeholder(invoice.invoice_number):
+        return
+    series = billing.series_for_invoice(invoice)
+    if series is None or series.id == invoice.number_series_id:
+        return
+    invoice.printed_number_edited = False
+    billing.set_draft_placeholder(invoice)
+    flash(
+        _(
+            "Bill to changed: this invoice gets a number from the series of %(series)s.",
+            series=billing.series_label(series),
+        ),
+        "info",
+    )
+
+
+@invoices_bp.route("/invoices/number-preview")
+@login_required
+def number_preview():
+    """The Number row of step 1 and the create form, for a From numbered by series (JSON, nothing written).
+
+    ``entity_id``, ``client_id``, ``client_entity_id``, ``issue_date``, ``period_end``, ``invoice_id`` (a draft),
+    ``number`` (set by hand), ``printed`` (Printed as typed).
+    """
+    from app.models import BillingEntity
+    from app.utils import billing_entities as billing
+
+    args = request.args
+    entity = BillingEntity.query.get(args.get("entity_id", type=int) or 0)
+    if entity is None or not billing.module_on():
+        return jsonify({"series": False})
+    invoice = None
+    invoice_id = args.get("invoice_id", type=int)
+    if invoice_id:
+        invoice = Invoice.query.get_or_404(invoice_id)
+        if not current_user.is_admin and invoice.created_by != current_user.id:
+            return jsonify({"error": "forbidden"}), 403
+    client_id = args.get("client_id", type=int) or (invoice.client_id if invoice is not None else None)
+    payload = billing.number_preview_payload(
+        entity,
+        client_id,
+        args.get("client_entity_id", type=int),
+        issue_date=_parse_iso_day(args.get("issue_date")),
+        period=_parse_iso_day(args.get("period_end")),
+        invoice=invoice,
+        typed_number=args.get("number") or "",
+        printed=args.get("printed") or "",
+    )
+    return jsonify(payload)
+
+
 @invoices_bp.route("/invoices/step-1/summary", methods=["POST"])
 @login_required
 def step_one_summary():
@@ -1299,7 +1424,8 @@ def step_one_summary():
     try:
         selection = _step_one_selection(data, client, projects, invoice)
     except StepOneError as exc:
-        return jsonify({"error": "invalid_period", "message": str(exc)}), 400
+        current_app.logger.info("Invoice step-one period rejected: %s", exc)
+        return jsonify({"error": "invalid_period", "message": "Invalid period"}), 400
     remove_line_ids = data.get_ids("remove_line_ids")
     summary = service.summary(selection, projects, remove_line_ids)
     payload = _step_one_payload(selection, projects, summary, remove_line_ids)
@@ -1484,8 +1610,21 @@ def view_invoice(invoice_id):
         sdi_recipient_ready=sdi_recipient_ready,
         approval=approval,
         link_templates_by_field=link_templates_by_field,
+        series_label=_series_label(invoice),
         **_issue_and_correct_context(invoice),
     )
+
+
+def _series_label(invoice):
+    """The series an invoice's number came from, e.g. "Client A Holding Ltd · Acme Ltd", or ""."""
+    from app.utils.billing_entities import series_label
+
+    series = invoice.number_series if invoice.number_series_id else None
+    if series is None:
+        return ""
+    entity = series.billing_entity.short_name if series.billing_entity else ""
+    label = series_label(series)
+    return label if series.client_id is None else " · ".join(p for p in (label, entity) if p)
 
 
 def _hours_text(value):
@@ -1710,10 +1849,8 @@ def edit_invoice(invoice_id):
             )
             return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
-        # Update invoice details
-        invoice.client_name = request.form.get("client_name", "").strip()
-        invoice.client_email = request.form.get("client_email", "").strip()
-        invoice.client_address = request.form.get("client_address", "").strip()
+        # Update invoice details — draft bill-to follows the linked client (issue #991)
+        invoice.sync_client_snapshot_from_client()
         _br = request.form.get("buyer_reference", "").strip()
         invoice.buyer_reference = _br if _br else None
         _vc = (request.form.get("vat_category", "") or "").strip().upper() or None
@@ -2095,10 +2232,73 @@ def _invoice_currency_choices(invoice):
     return currency_choices(Settings.get_settings(), extra=[invoice.currency_code])
 
 
+def _repeat_dialog(error, invoice):
+    """Texts of the "printed number already used" dialog (Mark as issued, Send): Issue anyway or Change number."""
+    fmt = current_app.jinja_env.filters.get("format_date")
+    issued = error.other_date
+    issued_text = (fmt(issued) if fmt else issued.isoformat()) if issued else ""
+    if invoice is not None and invoice.printed_number_edited:
+        gets = _(
+            "This invoice gets number %(number)s, printed as %(printed)s (set by hand).",
+            number=error.number,
+            printed=error.printed,
+        )
+    else:
+        gets = _(
+            "This invoice gets number %(number)s, printed as %(printed)s.", number=error.number, printed=error.printed
+        )
+    return {
+        "title": _("No. %(number)s is already used for this client", number=error.printed),
+        "text": " ".join(
+            [
+                gets,
+                _(
+                    "%(other)s, issued %(date)s, is also printed as No. %(printed)s.",
+                    other=error.other_number,
+                    date=issued_text,
+                    printed=error.printed,
+                ),
+                _(
+                    "Customers match invoices and payments by this number. A second No. %(printed)s causes "
+                    "collisions at payment: it may be taken for a duplicate and not paid.",
+                    printed=error.printed,
+                ),
+            ]
+        ),
+        "issue": _("Issue anyway"),
+        "change": _("Change number"),
+        "change_url": _step_one_url(invoice) if invoice is not None else "",
+    }
+
+
+def _number_error_response(error, invoice):
+    """409 for a number that could not be assigned when issuing; a repeated printed number opens the dialog.
+
+    Built from the error's fields, never its text.
+    """
+    from app.utils.billing_entities import DuplicatePrintedNumber
+
+    payload = error.payload()
+    payload["success"] = False
+    if isinstance(error, DuplicatePrintedNumber):
+        payload["dialog"] = _repeat_dialog(error, invoice)
+    return jsonify(payload), 409
+
+
+def _confirmed_repeat_from_request():
+    data = request.get_json(silent=True) or {}
+    value = request.form.get("confirm_duplicate_printed_number") or data.get("confirm_duplicate_printed_number")
+    return (str(value).strip() or None) if value is not None else None
+
+
 @invoices_bp.route("/invoices/<int:invoice_id>/status", methods=["POST"])
 @login_required
 def update_invoice_status(invoice_id):
-    """Update invoice status"""
+    """Update invoice status
+
+    Issuing a draft whose printed number the client already has answers 409 ``duplicate_printed_number``
+    with the dialog's texts; repeat with ``confirm_duplicate_printed_number=<that number>`` to issue anyway.
+    """
     invoice = Invoice.query.get_or_404(invoice_id)
 
     # Check access permissions
@@ -2110,10 +2310,44 @@ def update_invoice_status(invoice_id):
         return jsonify({"error": "Invalid status"}), 400
 
     from app.services import InvoiceService
+    from app.utils import billing_entities as billing
 
-    result = InvoiceService().transition_status(invoice, new_status, actor_id=current_user.id)
+    invoice._numbering_expected = (request.form.get("expected_number") or "").strip() or None
+    result = InvoiceService().transition_status(
+        invoice, new_status, actor_id=current_user.id, confirm_duplicate_printed=_confirmed_repeat_from_request()
+    )
+    if result.get("number_error") is not None:
+        return _number_error_response(result["number_error"], db.session.get(Invoice, invoice_id))
     if not result.get("success"):
-        return jsonify({"error": result.get("message") or "Invalid status transition"}), 400
+        err = result.get("error") or "invalid_status_transition"
+        # Stable client messages only — never echo service/exception text
+        if result.get("message"):
+            current_app.logger.info(
+                "Invoice %s status transition failed (%s): %s",
+                invoice_id,
+                err,
+                result.get("message"),
+            )
+        from app.services.invoice_service import HAS_PAYMENTS_MESSAGE
+
+        _status_messages = {
+            "cannot_revert": "Cannot revert finalized invoice",
+            "invalid_transition": "Invalid status transition",
+            "has_payments": HAS_PAYMENTS_MESSAGE,
+            "invoice_time_error": "Could not update linked time entries for this status change",
+            "already_invoiced": "Could not update linked time entries for this status change",
+            "time_entries_not_billable": "Could not update linked time entries for this status change",
+            "database_error": "Database error while updating status",
+        }
+        return (
+            jsonify(
+                {
+                    "error": err,
+                    "message": _status_messages.get(err, "Invalid status transition"),
+                }
+            ),
+            400,
+        )
 
     previous_status = result.get("previous_status")
     new_status = result.get("status") or new_status
@@ -2127,6 +2361,9 @@ def update_invoice_status(invoice_id):
 
     if not safe_commit("update_invoice_status", {"invoice_id": invoice.id, "status": new_status}):
         return jsonify({"error": "Database error while updating status"}), 500
+    number_message = billing.numbering_message(invoice)
+    if number_message:
+        flash(number_message, "info")
 
     if new_status == "paid":
         from app.utils.workflow_bridge import fire_invoice_paid_workflow
@@ -2167,7 +2404,14 @@ def update_invoice_status(invoice_id):
     except Exception:
         current_app.logger.warning("Failed to log invoice.status_changed for invoice %s", invoice.id, exc_info=True)
 
-    return jsonify({"success": True, "status": new_status})
+    return jsonify(
+        {
+            "success": True,
+            "status": new_status,
+            "invoice_number": invoice.invoice_number,
+            "printed_number": invoice.printed_number,
+        }
+    )
 
 
 def _back_to_invoice_list():
@@ -2192,6 +2436,9 @@ def delete_invoice(invoice_id):
 
     invoice_number = invoice.invoice_number
     invoice_id_for_event = invoice.id
+    from app.utils.billing_entities import gap_warning
+
+    gap = gap_warning(invoice)
     invoice.release_invoiced_costs_and_expenses()
     db.session.delete(invoice)
     if not safe_commit("delete_invoice", {"invoice_id": invoice_id_for_event}):
@@ -2210,6 +2457,8 @@ def delete_invoice(invoice_id):
         current_app.logger.debug("Failed to emit invoice.deleted for %s", invoice_id_for_event, exc_info=True)
 
     flash(f"Invoice {invoice_number} deleted successfully", "success")
+    if gap:
+        flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
     return _back_to_invoice_list()
 
 
@@ -2302,6 +2551,7 @@ def bulk_update_status():
     skipped_count = 0
     not_allowed_count = 0
     has_payments_count = 0
+    not_issued = []  # "ACME-20 (draft 812): No. 13 is already used for this client"
 
     for invoice_id_str in invoice_ids:
         try:
@@ -2316,12 +2566,22 @@ def bulk_update_status():
                 skipped_count += 1
                 continue
 
+            # A savepoint per invoice: one that cannot get its number is skipped, the others go on
+            savepoint = db.session.begin_nested()
             result = invoice_service.transition_status(
                 invoice,
                 new_status,
                 actor_id=current_user.id,
                 payment_reference=invoice_reference or None,
+                rollback_on_number_error=False,
             )
+            if result.get("success"):
+                savepoint.commit()
+            else:
+                savepoint.rollback()
+            if result.get("number_error") is not None:
+                not_issued.append(_bulk_number_error_text(db.session.get(Invoice, invoice_id), result["number_error"]))
+                continue
             if not result.get("success"):
                 if result.get("error") == "has_payments":
                     has_payments_count += 1
@@ -2374,8 +2634,69 @@ def bulk_update_status():
             ),
             "warning",
         )
+    if not_issued:
+        flash(_("Not issued: %(invoices)s", invoices="; ".join(not_issued)), "warning")
 
     return _back_to_invoice_list()
+
+
+def _bulk_series_drafts(ids):
+    invoices = []
+    for raw in ids:
+        try:
+            invoice = Invoice.query.get(int(raw))
+        except (TypeError, ValueError):
+            continue
+        if invoice is None or (not current_user.is_admin and invoice.created_by != current_user.id):
+            continue
+        invoices.append(invoice)
+    return invoices
+
+
+@invoices_bp.route("/invoices/bulk-assign-series/preview")
+@login_required
+def bulk_assign_series_preview():
+    """Which numbers the selected drafts would get from their series (JSON); nothing is written."""
+    from app.utils import billing_entities as billing
+
+    ids = [i for i in (request.args.get("ids") or "").split(",") if i.strip()]
+    return jsonify(billing.assign_from_series_preview(_bulk_series_drafts(ids)))
+
+
+@invoices_bp.route("/invoices/bulk-assign-series", methods=["POST"])
+@login_required
+def bulk_assign_series():
+    """Assign from the series when issued: the selected drafts of our legal entities go back to DRAFT-<id>."""
+    from app.utils import billing_entities as billing
+
+    changed, gaps = 0, []
+    for invoice in _bulk_series_drafts(request.form.getlist("invoice_ids[]")):
+        if invoice.status != "draft" or billing.is_draft_placeholder(invoice.invoice_number):
+            continue
+        if billing.series_for_invoice(invoice) is None:
+            continue
+        gap = billing.gap_warning(invoice)
+        if gap:
+            gaps.append(gap)
+        billing.set_draft_placeholder(invoice)
+        changed += 1
+    if changed and not safe_commit("bulk_assign_series", {"count": changed}):
+        flash(_("Could not update invoices due to a database error"), "error")
+        return _back_to_invoice_list()
+    flash(_("%(count)d draft(s) will get their number from the series when issued", count=changed), "success")
+    for gap in gaps:
+        flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
+    return _back_to_invoice_list()
+
+
+def _bulk_number_error_text(invoice, error):
+    """One "not issued" entry of a bulk status change: the draft and why it kept no number."""
+    from app.utils.billing_entities import DuplicatePrintedNumber
+
+    name = _("draft %(id)s", id=invoice.id) if invoice is not None else ""
+    if isinstance(error, DuplicatePrintedNumber):
+        return _("%(invoice)s: No. %(number)s is already used for this client", invoice=name, number=error.printed)
+    return _("%(invoice)s: %(reason)s", invoice=name, reason=error.text())
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/generate-from-time", methods=["GET", "POST"])
@@ -2912,6 +3233,21 @@ def _posted_ids(values):
     return ids
 
 
+def _with_attached_files(pdf_bytes, invoice):
+    """The invoice PDF followed by the receipts and bills it is set to attach; what could not be added is named."""
+    from app.utils.invoice_receipts import attach_invoice_files
+
+    pdf_bytes, report = attach_invoice_files(pdf_bytes, invoice, "download")
+    if report is None:
+        flash(_("Receipts and bills could not be attached to the PDF."), "warning")
+        return pdf_bytes
+    if report.missing:
+        flash(_("Not attached, no file: %(names)s", names=", ".join(report.missing)), "warning")
+    if report.unreadable:
+        flash(_("Not attached, the file could not be read: %(names)s", names=", ".join(report.unreadable)), "warning")
+    return pdf_bytes
+
+
 @invoices_bp.route("/invoices/<int:invoice_id>/export/pdf")
 @login_required
 def export_invoice_pdf(invoice_id):
@@ -2997,6 +3333,7 @@ def export_invoice_pdf(invoice_id):
             pdf_bytes = pdf_generator.generate_pdf()
             trace.get_current_span().set_attribute("pdf_size_bytes", len(pdf_bytes))
         record_invoice_duration_seconds(time.monotonic() - _pdf_t0, "pdf")
+        pdf_bytes = _with_attached_files(pdf_bytes, invoice)
         from app.utils.invoice_pdf_postprocess import postprocess_invoice_pdf_bytes
 
         pdf_bytes, embed_err, pdfa_err = postprocess_invoice_pdf_bytes(pdf_bytes, invoice, settings)
@@ -3075,6 +3412,7 @@ def export_invoice_pdf(invoice_id):
             ):
                 pdf_bytes = pdf_generator.generate_pdf()
                 trace.get_current_span().set_attribute("pdf_size_bytes", len(pdf_bytes))
+            pdf_bytes = _with_attached_files(pdf_bytes, invoice)
             record_invoice_duration_seconds(time.monotonic() - _pdf_t0, "pdf")
             from app.utils.invoice_pdf_postprocess import postprocess_invoice_pdf_bytes
 
@@ -3247,6 +3585,22 @@ def send_invoice_email_route(invoice_id):
     # Get email template ID if provided
     email_template_id = request.form.get("email_template_id", type=int) or data.get("email_template_id")
 
+    # A draft numbered by its series is issued first, its number committed: the email and PDF carry it,
+    # and the client never gets DRAFT-…; a printed number the client already has asks first (409)
+    from app.services import InvoiceService
+
+    issued_here = False
+    if invoice.status == "draft":
+        invoice._numbering_expected = (request.form.get("expected_number") or "").strip() or None
+        failed = InvoiceService().issue_before_sending(
+            invoice, actor_id=current_user.id, confirm_duplicate_printed=_confirmed_repeat_from_request()
+        )
+        if failed and failed.get("number_error") is not None:
+            return _number_error_response(failed["number_error"], db.session.get(Invoice, invoice_id))
+        if failed:
+            return client_error_response("Failed to send invoice email", 500)
+        issued_here = invoice.status == "issued"
+
     try:
         from app.utils.email import send_invoice_email
 
@@ -3267,13 +3621,28 @@ def send_invoice_email_route(invoice_id):
                     "invoice_email_id": invoice_email.id if invoice_email else None,
                 }
             )
+        elif issued_here:
+            # The number stays; Send again uses the same number
+            return _issued_not_sent_response(invoice)
         else:
             return client_error_response("Failed to send invoice email", 500)
 
     except Exception as e:
         logger.error(f"Error sending invoice email: {type(e).__name__}: {str(e)}")
         logger.exception("Full error traceback:")
+        if issued_here:
+            return _issued_not_sent_response(invoice)
         return client_error_response(status=500)
+
+
+def _issued_not_sent_response(invoice):
+    """The draft was issued for sending, then sending failed: it stays issued with its number."""
+    invoice = db.session.get(Invoice, invoice.id)
+    message = _(
+        "Issued as %(number)s, not sent: the mail server didn't answer. Send again uses the same number.",
+        number=invoice.invoice_number if invoice else "",
+    )
+    return jsonify({"success": False, "error": message, "issued": True, "not_sent": True}), 502
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/send-peppol", methods=["POST"])
@@ -3455,7 +3824,7 @@ def upload_invoice_image(invoice_id):
 
     # File upload configuration - only images
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
-    UPLOAD_FOLDER = "app/static/uploads/invoice_images"
+    UPLOAD_FOLDER = "uploads/invoice_images"
     MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 
     def allowed_file(filename):
@@ -3815,6 +4184,16 @@ def _money_text(value):
     return "%.2f" % Decimal(str(value or 0))
 
 
+def _draft_number_info(invoice):
+    from app.utils.billing_entities import draft_number_context
+
+    try:
+        return draft_number_context(invoice)
+    except Exception:
+        current_app.logger.debug("Draft number hints unavailable for %s", invoice.id, exc_info=True)
+        return None
+
+
 def _step_one_url(invoice):
     """Link to step 1 of the invoice, when this version of the app has it."""
     if "invoices.edit_step_one" not in current_app.view_functions:
@@ -3987,6 +4366,7 @@ def _draft_page_context(invoice):
         "zero_rate_lines": zero_rate_lines,
         "tracked_text": _hours_text(summary["tracked_hours"]),
         "step_one_url": _step_one_url(invoice),
+        "number_info": _draft_number_info(invoice),
         "default_hours_rate": service.default_hours_rate(invoice),
         "discount_value": discount,
         "issue_confirm": issue_context["billing_texts"]["issue_confirm"],
@@ -4065,7 +4445,22 @@ def _draft_costs_context(invoice, cost_rows):
         if "non_billable" in c["statuses"]
     ]
     projects = sorted(_draft_costs_context_projects(invoice), key=lambda p: ((p.name or "").lower(), p.id))
+    names = {p.id: p.name for p in projects}
+    not_logged = service.not_logged(invoice, list(names))
+    for row in not_logged:
+        row["project"] = names.get(row["project_id"])
+    missing_receipts = (
+        [row["expense"] for row in expense_rows if not row["expense"].receipt_path] if invoice.attach_receipts else []
+    )
+    missing_bills = (
+        [c["cost"] for line in cost_lines for c in line["costs"] if not c["cost"].receipt_path]
+        if invoice.attach_bills
+        else []
+    )
     return {
+        "not_logged": not_logged,
+        "missing_receipts": missing_receipts,
+        "missing_bills": missing_bills,
         "expense_rows": expense_rows,
         "expenses": [row["expense"] for row in expense_rows],
         "expenses_total": sum((row["amount"] for row in expense_rows), Decimal("0")),
@@ -4245,10 +4640,14 @@ def _draft_error_answer(exc):
 def _costs_error_answer(exc):
     """The error code and fixed message for an expense, a cost or a receipt the draft refused, or None."""
     from app.services.invoice_costs_service import (
+        AlreadyRecurringError,
+        CostAlreadyLoggedError,
         CostNotOnInvoiceError,
         DateOutsidePeriodError,
         ExpenseNotOnInvoiceError,
         InvalidCostsLayoutError,
+        InvoiceHasNoPeriodError,
+        ProjectNotOnInvoiceError,
     )
     from app.utils.invoice_receipts import ReceiptUploadError
 
@@ -4258,6 +4657,16 @@ def _costs_error_answer(exc):
         return exc.code, _("This cost is not on this invoice.")
     if isinstance(exc, InvalidCostsLayoutError):
         return exc.code, _("Choose how to show the costs.")
+    if isinstance(exc, CostAlreadyLoggedError):
+        return exc.code, _("This cost is already logged for this period.")
+    if isinstance(exc, AlreadyRecurringError):
+        return exc.code, _(
+            "This cost already repeats: the project has a recurring cost with this category and description."
+        )
+    if isinstance(exc, ProjectNotOnInvoiceError):
+        return exc.code, _("This cost belongs to a project the invoice does not bill.")
+    if isinstance(exc, InvoiceHasNoPeriodError):
+        return exc.code, _("The invoice has no period: set one in step 1 first.")
     if isinstance(exc, DateOutsidePeriodError):
         if exc.side == "before":
             return exc.code, _("The date is before the invoice's period.")
@@ -4818,6 +5227,8 @@ def draft_log_cost(invoice_id):
     if category is not None and not category.is_active:
         category = None
     repeat = (form.get("repeat") or "once").strip()
+    if repeat not in ("once", "monthly", "monthly_ask"):
+        repeat = "once"
     try:
         cost = InvoiceCostsService().log_cost(
             invoice,
@@ -4828,7 +5239,8 @@ def draft_log_cost(invoice_id):
             amount=form.get("amount"),
             cost_date=_parse_entry_day(form.get("cost_date")),
             notes=(form.get("notes") or "").strip() or None,
-            repeat_monthly=repeat == "monthly",
+            repeat_monthly=repeat in ("monthly", "monthly_ask"),
+            ask_amount=repeat == "monthly_ask",
         )
         # The file is stored once the cost is valid
         bill = _uploaded("receipt_file")
@@ -4841,6 +5253,8 @@ def draft_log_cost(invoice_id):
         return failed
     if repeat == "monthly":
         message = _("Cost logged and added to the invoice; it repeats every month with the same amount.")
+    elif repeat == "monthly_ask":
+        message = _("Cost logged and added to the invoice; every month's draft will ask for its amount.")
     else:
         message = _("Cost logged and added to the invoice.")
     return _draft_done(invoice, message, anchor="costs")
@@ -4874,3 +5288,149 @@ def invoice_cost_bill(invoice_id, cost_id):
     if failed is not None:
         return failed
     return _draft_done(invoice, _("Bill saved."), anchor="costs")
+
+
+def _not_logged_row(invoice):
+    """The Not logged yet row a form names: its description, category and project, checked again."""
+    from app.services.invoice_costs_service import ProjectNotOnInvoiceError
+
+    form = request.form
+    description = (form.get("description") or "").strip()
+    projects = {p.id for p in _draft_costs_context_projects(invoice)}
+    project_id = form.get("project_id", type=int)
+    if project_id not in projects:
+        raise ProjectNotOnInvoiceError()
+    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    return {
+        "description": description,
+        "project_id": project_id,
+        "category": category,
+        "category_id": category.id if category is not None else None,
+        "legacy_category": None if category is not None else (form.get("category") or "").strip(),
+        "recurring_cost_id": form.get("recurring_cost_id", type=int),
+    }
+
+
+def _still_not_logged(invoice, row):
+    """Whether the period still misses the cost a Not logged yet form names (a second "+" finds it logged)."""
+    from app.services.invoice_costs_service import InvoiceCostsService
+
+    service = InvoiceCostsService()
+    return any(
+        service.same_kind(
+            missing,
+            recurring_cost_id=row["recurring_cost_id"],
+            category_id=row["category_id"],
+            legacy_category=row["legacy_category"],
+            description=row["description"],
+        )
+        for missing in service.not_logged(invoice, [row["project_id"]])
+    )
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/costs/not-logged", methods=["POST"])
+@login_required
+def draft_log_missing_cost(invoice_id):
+    """+ on a Not logged yet row: the cost is logged on the period's last day and billed on the draft.
+
+    Only while the period still misses it: a second "+" for the same row is refused.
+    """
+    from app.services.invoice_costs_service import CostAlreadyLoggedError, InvoiceCostsService, InvoiceHasNoPeriodError
+    from app.services.invoice_time_service import InvoiceTimeError
+    from app.utils.invoice_receipts import ReceiptUploadError, save_receipt
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    try:
+        if invoice.period_end is None:
+            raise InvoiceHasNoPeriodError()
+        row = _not_logged_row(invoice)
+        if not _still_not_logged(invoice, row):
+            raise CostAlreadyLoggedError()
+        cost = InvoiceCostsService().log_cost(
+            invoice,
+            user_id=current_user.id,
+            project_id=row["project_id"],
+            description=row["description"],
+            expense_category=row["category"],
+            legacy_category=row["legacy_category"],
+            amount=request.form.get("amount"),
+            cost_date=invoice.period_end,
+            recurring_cost_id=row["recurring_cost_id"],
+        )
+        bill = _uploaded("receipt_file")
+        if bill is not None:
+            cost.receipt_path = save_receipt(bill, prefix="cost_")
+    except (InvoiceTimeError, ReceiptUploadError) as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "log_missing_cost")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("Cost logged and added to the invoice."), anchor="costs")
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/costs/not-logged/recurring", methods=["POST"])
+@login_required
+def draft_make_cost_recurring(invoice_id):
+    """Make it recurring: a Not logged yet row becomes a monthly recurring cost, from the next period on.
+
+    Refused when the project already has an active recurring cost with that category and description.
+    """
+    from dateutil.relativedelta import relativedelta
+
+    from app.services.invoice_costs_service import AlreadyRecurringError, InvoiceCostsService, InvoiceHasNoPeriodError
+    from app.services.invoice_time_service import InvalidLineValueError, InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    try:
+        if invoice.period_end is None:
+            raise InvoiceHasNoPeriodError()
+        row = _not_logged_row(invoice)
+        if not row["description"]:
+            raise InvalidLineValueError("description", "required")
+        # Once only: a second recurring cost would bill the same cost twice every month
+        if row["recurring_cost_id"] or InvoiceCostsService.active_recurring_like(
+            row["project_id"], row["category_id"], row["legacy_category"], row["description"]
+        ):
+            raise AlreadyRecurringError()
+        amount = InvoiceCostsService().parse_positive_amount(
+            request.form.get("amount") or request.form.get("last_amount")
+        )
+        category = row["category"]
+        InvoiceCostsService.make_recurring(
+            project_id=row["project_id"],
+            user_id=current_user.id,
+            description=row["description"],
+            category=category.legacy_key if category is not None else row["legacy_category"],
+            category_id=category.id if category is not None else None,
+            amount=amount,
+            next_run_date=invoice.period_end + relativedelta(months=1),
+            currency_code=invoice.currency_code,
+        )
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "make_cost_recurring")
+    if failed is not None:
+        return failed
+    message = _("It now repeats every month from the next period; log this period's cost with +.")
+    return _draft_done(invoice, message, anchor="costs")
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/attachments", methods=["POST"])
+@login_required
+def draft_pdf_attachments(invoice_id):
+    """Attach receipts / bills to the invoice PDF: on or off."""
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    field = request.form.get("field")
+    if field not in ("attach_receipts", "attach_bills"):
+        return _draft_failed(invoice.id, _("Unknown setting"), 400)
+    setattr(invoice, field, request.form.get("value") in ("1", "on", "true"))
+    failed = _draft_commit(invoice, "pdf_attachments")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("Saved."), anchor="expenses" if field == "attach_receipts" else "costs")

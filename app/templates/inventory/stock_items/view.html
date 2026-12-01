@@ -13,7 +13,7 @@
     title_text=item.name,
     subtitle_text=item.sku,
     breadcrumbs=breadcrumbs,
-    actions_html=('<a href="' + url_for("inventory.edit_stock_item", item_id=item.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_stock_items')) else '') +
+    actions_html=('<a href="' + url_for("inventory.edit_stock_item", item_id=item.id) + '" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_stock_items')) else '') +
                   ('<a href="' + url_for("inventory.stock_item_history", item_id=item.id) + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-history mr-2"></i>History</a>' if (current_user.is_admin or has_permission('view_stock_history')) else '') +
                   ('<a href="' + url_for("inventory.stock_levels_by_item", item_id=item.id) + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"><i class="fas fa-list-ul mr-2"></i>Stock Levels</a>' if (current_user.is_admin or has_permission('view_stock_levels')) else '')
 ) }}

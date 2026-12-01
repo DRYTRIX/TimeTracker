@@ -1,18 +1,17 @@
-{# Thin re-exports / legacy aliases — prefer ui.html for new pages.
-   info_card / this stat_card signature differ from ui.html, so 9 importers
-   keep using this file until call sites are migrated. #}
+{# Legacy aliases — prefer importing from ui.html for new pages.
+   Signatures match the simple metric cards used by dashboard/invoices/budget. #}
 
-{% macro stat_card(title, value, change, change_color) %}
-<div class="bg-card-light dark:bg-card-dark p-5 rounded-tt border border-border-light dark:border-border-dark">
+{% macro stat_card(title, value, change=None, change_color=None) %}
+<div class="card p-5">
     <h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark">{{ title }}</h3>
-    <p class="text-2xl font-semibold text-text-light dark:text-text-dark mt-1">{{ value }}{% if change %} <span class="text-sm font-medium text-{{ change_color }}">{{ change }}</span>{% endif %}</p>
+    <p class="font-display text-2xl font-semibold text-text-light dark:text-text-dark mt-1">{{ value }}{% if change %} <span class="text-sm font-medium text-{{ change_color }}">{{ change }}</span>{% endif %}</p>
 </div>
 {% endmacro %}
 
-{% macro info_card(title, value, subtext) %}
-<div class="bg-card-light dark:bg-card-dark p-5 rounded-tt border border-border-light dark:border-border-dark">
+{% macro info_card(title, value, subtext=None) %}
+<div class="card p-5">
     <h3 class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark">{{ title }}</h3>
-    <p class="text-2xl font-semibold text-text-light dark:text-text-dark mt-1">{{ value }}</p>
+    <p class="font-display text-2xl font-semibold text-text-light dark:text-text-dark mt-1">{{ value }}</p>
     {% if subtext %}<p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ subtext }}</p>{% endif %}
 </div>
 {% endmacro %}

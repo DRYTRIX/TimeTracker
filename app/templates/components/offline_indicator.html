@@ -24,7 +24,7 @@
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark text-center">{{ _('No pending items') }}</p>
     </div>
     <div class="px-4 py-3 border-t border-border-light dark:border-border-dark">
-        <button onclick="window.offlineSyncManager?.forceSync()" class="w-full px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg text-sm font-medium transition-colors">
+        <button type="button" onclick="window.offlineSyncManager?.forceSync()" class="btn btn-primary w-full">
             <i class="fas fa-sync-alt mr-2"></i>
             {{ _('Sync All') }}
         </button>

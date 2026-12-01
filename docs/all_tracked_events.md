@@ -1,17 +1,21 @@
 # All Tracked Events in TimeTracker
 
-This document lists events tracked via PostHog and JSON logging.
+This document historically listed product analytics events. **Current product behavior:** opt-in **install census only** (no PostHog; product event streaming is a no-op). See [Telemetry Architecture](telemetry-architecture.md).
 
-**Two layers:**
-- **Base telemetry** (always on when PostHog configured): `base_telemetry.first_seen`, `base_telemetry.heartbeat` — minimal install footprint, no PII.
-- **Detailed analytics** (opt-in only): All events below are sent only when the user has enabled detailed analytics in Admin → Privacy & Analytics (or Telemetry dashboard). See [Telemetry Architecture](telemetry-architecture.md).
+## Install census (opt-in)
 
-## Base Telemetry Events (Always-On Layer)
+| Event | Description | Properties |
+|-------|-------------|------------|
+| `first_seen` | Once when sharing is first enabled | Fixed schema v2 (below) |
+| `heartbeat` | About once per day while sharing is on | Same |
 
-| Event Name | Description | Properties |
-|------------|-------------|------------|
-| `base_telemetry.first_seen` | First time this install is seen | install_id, app_version, platform, os_version, architecture, locale, timezone, first_seen_at, last_seen_at, heartbeat_at, release_channel, deployment_type |
-| `base_telemetry.heartbeat` | Periodic heartbeat (e.g. daily) | Same as above; last_seen_at / heartbeat_at updated |
+**Schema v2 fields:** `install_id`, `event`, `app_version`, `deployment_type`, `platform`, `architecture`, `release_channel`, `locale`, `schema_version`, `user_count_bucket`, `auth_mode`, `db_backend`, `deploy_target`, `runtime`.
+
+No emails, hostnames, URLs, exact user counts, or project/time content.
+
+## Legacy detailed analytics events (not sent)
+
+The tables below are retained for historical reference only. `send_analytics_event` is a no-op.
 
 ## Authentication Events (Opt-In Layer)
 

@@ -1,194 +1,104 @@
 {% extends "base.html" %}
 
-{% block title %}Telemetry & Analytics Dashboard{% endblock %}
+{% block title %}{{ _('Usage statistics') }}{% endblock %}
 
 {% block content %}
-<div class="container mx-auto px-4 py-8">
+<div class="container mx-auto px-4 py-8 max-w-3xl">
     <div class="mb-6">
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">{{ _('Telemetry & Analytics Dashboard') }}</h1>
-        <p class="text-gray-600 dark:text-gray-400">Monitor what data is being collected and manage your privacy settings</p>
+        <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">{{ _('Usage statistics') }}</h1>
+        <p class="text-gray-600 dark:text-gray-400">{{ _('Optionally share anonymous install statistics so we can improve TimeTracker. Your projects and time data stay on this server.') }}</p>
     </div>
 
-    <!-- Telemetry Status Card -->
-    <div class="bg-card-light dark:bg-card-dark rounded-lg shadow-md p-6 mb-6">
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">📊 Telemetry Status</h2>
-            {% if telemetry.enabled %}
-            <span class="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-sm font-medium">Enabled</span>
-            {% else %}
-            <span class="px-3 py-1 bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 rounded-full text-sm font-medium">Disabled</span>
-            {% endif %}
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Installation ID</p>
-                <p class="font-mono text-sm text-text-light dark:text-text-dark">{{ telemetry.installation_id }}</p>
+    {% if not telemetry.enabled %}
+    <div class="rounded-xl border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 shadow-sm p-6 mb-6">
+        <div class="flex items-start gap-4">
+            <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary text-xl">
+                <i class="fas fa-chart-line" aria-hidden="true"></i>
             </div>
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Telemetry Fingerprint</p>
-                <p class="font-mono text-sm break-all text-text-light dark:text-text-dark">{{ telemetry.fingerprint[:32] }}...</p>
-            </div>
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Salt (Partial)</p>
-                <p class="font-mono text-sm text-text-light dark:text-text-dark">{{ telemetry.telemetry_salt }}</p>
-            </div>
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Setup Status</p>
-                <p class="font-medium text-text-light dark:text-text-dark">{{ 'Complete' if telemetry.setup_complete else 'Pending' }}</p>
+            <div class="flex-1">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ _('Help improve TimeTracker') }}</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                    {{ _('A daily anonymous ping (app version and platform) tells us which releases are in the field. No emails, no project names, no time entries — ever.') }}
+                </p>
+                <ul class="mt-3 text-sm text-gray-600 dark:text-gray-400 list-disc list-inside space-y-1">
+                    <li>{{ _('Off by default — nothing leaves this install until you enable it') }}</li>
+                    <li>{{ _('You can turn it off again anytime') }}</li>
+                    <li>{{ _('Same choice as during initial setup') }}</li>
+                </ul>
+                <form method="POST" action="{{ url_for('admin.toggle_telemetry') }}" class="mt-5">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <button type="submit" class="inline-flex items-center px-5 py-2.5 rounded-lg bg-primary hover:opacity-90 text-white font-medium transition">
+                        <i class="fas fa-check mr-2" aria-hidden="true"></i>
+                        {{ _('Share anonymous usage statistics') }}
+                    </button>
+                </form>
             </div>
         </div>
-
-        <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
-            <strong>Minimal install telemetry</strong> is always on (version, platform, last seen). The toggle below controls <strong>optional detailed analytics</strong> (feature usage, screens, errors).
+    </div>
+    {% else %}
+    <div class="bg-card-light dark:bg-card-dark rounded-xl border border-green-500/40 shadow-sm p-6 mb-6">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">{{ _('Anonymous usage statistics') }}</h2>
+            <span class="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-sm font-medium">{{ _('Enabled') }}</span>
+        </div>
+        <p class="text-sm text-green-800 dark:text-green-200 mb-4">
+            <strong>{{ _('Thank you.') }}</strong> {{ _('This install sends a daily anonymous heartbeat (version, platform, and coarse stack/scale buckets only).') }}
         </p>
-        <form method="POST" action="{{ url_for('admin.toggle_telemetry') }}" class="mt-4">
+        <form method="POST" action="{{ url_for('admin.toggle_telemetry') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-            <button type="submit" class="px-4 py-2 rounded-lg transition {% if telemetry.enabled %}bg-red-600 hover:bg-red-700 text-white{% else %}bg-green-600 hover:bg-green-700 text-white{% endif %}">
-                {% if telemetry.enabled %}Disable detailed analytics{% else %}Enable detailed analytics{% endif %}
+            <button type="submit" class="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition text-sm">
+                {{ _('Stop sharing usage statistics') }}
             </button>
-            <p class="text-xs text-gray-600 dark:text-gray-400 mt-2">Also in <a href="{{ url_for('admin.settings') }}#section-analytics" class="text-primary hover:underline">{{ _('Admin → Settings') }}</a> (Privacy &amp; Analytics)</p>
         </form>
-
-        {% if telemetry.enabled %}
-        <div class="mt-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
-            <p class="text-sm text-green-800 dark:text-green-200">
-                <strong>Detailed analytics is on.</strong> We receive feature usage, screens, and error context (no PII). Thank you for helping improve TimeTracker.
-            </p>
-        </div>
-        {% else %}
-        <div class="mt-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-                Detailed analytics is off. Only minimal install telemetry (version, platform, heartbeat) is sent.
-            </p>
-        </div>
-        {% endif %}
     </div>
+    {% endif %}
 
-    <!-- Grafana Cloud OTLP Status Card -->
     <div class="bg-card-light dark:bg-card-dark rounded-lg shadow-md p-6 mb-6">
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">📈 Grafana Cloud OTLP</h2>
-            {% if grafana.enabled %}
-            <span class="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-sm font-medium">Configured</span>
-            {% else %}
-            <span class="px-3 py-1 bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 rounded-full text-sm font-medium">Not Configured</span>
-            {% endif %}
-        </div>
-
+        <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">{{ _('This installation') }}</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Token</p>
-                <p class="font-medium text-text-light dark:text-text-dark">{{ 'Set' if grafana.token_set else 'Not Set' }}</p>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">{{ _('Installation ID') }}</p>
+                <p class="font-mono text-sm text-text-light dark:text-text-dark break-all">{{ telemetry.installation_id }}</p>
             </div>
             <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">OTLP Endpoint</p>
-                <p class="font-mono text-sm text-text-light dark:text-text-dark">{{ grafana.endpoint or 'Not Set' }}</p>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">{{ _('Sharing') }}</p>
+                <p class="font-medium text-text-light dark:text-text-dark">{{ _('On') if telemetry.enabled else _('Off') }}</p>
             </div>
         </div>
-
-        {% if grafana.enabled %}
-        <div class="mt-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-            <p class="text-sm text-blue-800 dark:text-blue-200">
-                <strong>Grafana OTLP is receiving telemetry:</strong> anonymous base install events and consented detailed analytics.
-                Direct personal identifiers are excluded.
-            </p>
-        </div>
-        {% else %}
-        <div class="mt-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-                To enable OTLP telemetry, set <code class="bg-gray-200 dark:bg-gray-700 px-1 py-0.5 rounded text-text-light dark:text-text-dark">OTEL_EXPORTER_OTLP_ENDPOINT</code> and <code class="bg-gray-200 dark:bg-gray-700 px-1 py-0.5 rounded text-text-light dark:text-text-dark">OTEL_EXPORTER_OTLP_TOKEN</code> in your environment variables.
-            </p>
-        </div>
-        {% endif %}
+        <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
+            {{ _('Also available in') }}
+            <a href="{{ url_for('admin.settings') }}#section-analytics" class="text-primary hover:underline">{{ _('Admin → Settings → Usage statistics') }}</a>.
+        </p>
     </div>
 
-    <!-- Sentry Status Card -->
     <div class="bg-card-light dark:bg-card-dark rounded-lg shadow-md p-6 mb-6">
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200">🔍 Sentry (Error Monitoring)</h2>
-            {% if sentry.enabled %}
-            <span class="px-3 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded-full text-sm font-medium">Configured</span>
-            {% else %}
-            <span class="px-3 py-1 bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 rounded-full text-sm font-medium">Not Configured</span>
-            {% endif %}
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">DSN</p>
-                <p class="font-medium text-text-light dark:text-text-dark">{{ 'Set' if sentry.dsn_set else 'Not Set' }}</p>
-            </div>
-            <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                <p class="text-sm text-gray-600 dark:text-gray-400 mb-1">Traces Sample Rate</p>
-                <p class="font-medium text-text-light dark:text-text-dark">{{ sentry.traces_rate }}</p>
-            </div>
-        </div>
-
-        {% if sentry.enabled %}
-        <div class="mt-4 bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-4">
-            <p class="text-sm text-purple-800 dark:text-purple-200">
-                <strong>Sentry is monitoring:</strong> Application errors and performance issues.
-                Helps identify and fix bugs quickly.
-            </p>
-        </div>
-        {% else %}
-        <div class="mt-4 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-                To enable Sentry, set <code class="bg-gray-200 dark:bg-gray-700 px-1 py-0.5 rounded text-text-light dark:text-text-dark">SENTRY_DSN</code> in your environment variables.
-            </p>
-        </div>
-        {% endif %}
-    </div>
-
-    <!-- What Data is Collected -->
-    <div class="bg-card-light dark:bg-card-dark rounded-lg shadow-md p-6 mb-6">
-        <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">📋 What Data is Collected</h2>
-
+        <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4">{{ _('What is sent when sharing is on') }}</h2>
         <div class="space-y-4">
             <div>
-                <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Always on (minimal install telemetry)</h3>
+                <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">{{ _('Anonymous install ping') }}</h3>
                 <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
-                    <li>Install ID (random UUID), app version, platform, OS version, architecture</li>
-                    <li>Locale, timezone, deployment type (docker/native), release channel</li>
-                    <li>First seen and last seen timestamps, coarse heartbeat</li>
+                    <li>{{ _('Random install ID (UUID), app version, platform, architecture') }}</li>
+                    <li>{{ _('Deployment type (docker/native), deploy target (docker/compose/k8s/native), release channel, locale') }}</li>
+                    <li>{{ _('User-count bucket (active account seats on this instance — never an exact count)') }}</li>
+                    <li>{{ _('Auth mode enum, database backend, Python major.minor runtime') }}</li>
+                    <li>{{ _('Once at first share, then about once a day') }}</li>
                 </ul>
             </div>
             <div>
-                <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Only when you enable detailed analytics</h3>
+                <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">{{ _('Never collected') }}</h3>
                 <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
-                    <li>Feature usage (e.g. timer started, project created)</li>
-                    <li>Screens/pages visited, internal user IDs (not linked to identity)</li>
-                    <li>Errors with usage context, performance metrics</li>
-                </ul>
-            </div>
-            <div>
-                <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">Never collected</h3>
-                <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
-                    <li>Email, usernames, IP addresses (stored), project/time entry content</li>
-                    <li>Client or business data; any PII</li>
+                    <li>{{ _('Email, usernames, hostnames, or URLs') }}</li>
+                    <li>{{ _('OIDC issuer URLs, LDAP hosts, or directory DNs') }}</li>
+                    <li>{{ _('Exact user counts, project names, time entry notes, client or business data') }}</li>
                 </ul>
             </div>
         </div>
     </div>
 
-    <!-- Privacy & Documentation -->
-    <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-6">
-        <h2 class="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">📚 Documentation & Privacy</h2>
-        <div class="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-            <p>
-                <a href="/docs/analytics.md" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline">📖 Analytics Documentation</a> -
-                Complete guide to analytics features
-            </p>
-            <p>
-                <a href="/docs/events.md" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline">📊 Events Schema</a> -
-                List of all tracked events
-            </p>
-            <p>
-                <a href="/docs/privacy.md" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 underline">🔒 Privacy Policy</a> -
-                Data collection and your rights
-            </p>
-        </div>
+    {% if not census.configured %}
+    <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 text-sm text-amber-900 dark:text-amber-100">
+        {{ _('This build does not include the project census URL (common for local/source builds). Enabling sharing will not send data until you use an official release image.') }}
     </div>
+    {% endif %}
 </div>
 {% endblock %}

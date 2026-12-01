@@ -2,7 +2,7 @@
 Telemetry utility wrappers.
 
 Legacy helper names are preserved for compatibility and delegated to the
-consent-aware telemetry service backed by Grafana OTLP.
+consent-aware install census client.
 """
 
 import hashlib
@@ -77,69 +77,39 @@ except Exception:
 
 def send_telemetry_ping(event_type: str = "install", extra_data: Optional[dict] = None) -> bool:
     """
-    Send a telemetry ping via PostHog with person properties and groups.
+    Send an opt-in install census ping.
 
-    Args:
-        event_type: Type of event ("install", "update", "health")
-        extra_data: Optional additional data to send (must not contain PII)
-
-    Returns:
-        True if telemetry was sent successfully, False otherwise
+    ``install`` maps to first_seen (idempotent); other types map to heartbeat.
+    ``extra_data`` is ignored for the fixed census schema (kept for API compat).
     """
-    # Check if telemetry is enabled
     if not is_telemetry_enabled():
         return False
 
     try:
-        from app.config.analytics_defaults import get_analytics_config
+        from app.config.analytics_defaults import has_census_configured
+        from app.telemetry.service import send_base_first_seen, send_base_heartbeat
 
-        cfg = get_analytics_config()
-        endpoint = cfg.get("otel_exporter_otlp_endpoint") or os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-        token = cfg.get("otel_exporter_otlp_token") or os.getenv("OTEL_EXPORTER_OTLP_TOKEN", "")
-        if not endpoint or not token:
+        if not has_census_configured():
             return False
-    except Exception:
-        return False
-
-    try:
-        from app.telemetry.service import send_analytics_event
-
-        send_analytics_event(
-            user_id=get_telemetry_fingerprint(),
-            event_name=f"telemetry.{event_type}",
-            properties=extra_data or {},
-        )
-        return True
+        if event_type == "install":
+            return bool(send_base_first_seen() or send_base_heartbeat())
+        return bool(send_base_heartbeat())
     except Exception:
         return False
 
 
 def send_install_ping() -> bool:
-    """
-    Send an installation telemetry ping.
-
-    This should be called once on first startup or when telemetry is first enabled.
-    """
+    """Send first_seen (or heartbeat) when telemetry is first enabled."""
     return send_telemetry_ping(event_type="install")
 
 
 def send_update_ping(old_version: str, new_version: str) -> bool:
-    """
-    Send an update telemetry ping.
-
-    Args:
-        old_version: Previous version
-        new_version: New version
-    """
+    """Send a heartbeat after an update (versions are not in the fixed schema)."""
     return send_telemetry_ping(event_type="update", extra_data={"old_version": old_version, "new_version": new_version})
 
 
 def send_health_ping() -> bool:
-    """
-    Send a health check telemetry ping.
-
-    This can be called periodically (e.g., once per day) to track active installations.
-    """
+    """Send a periodic census heartbeat."""
     return send_telemetry_ping(event_type="health")
 
 

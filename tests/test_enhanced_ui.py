@@ -257,11 +257,11 @@ class TestPWA:
         assert b"manifest.json" in response.data
 
     def test_pwa_meta_tags(self, authenticated_client):
-        """Test that PWA meta tags use brand primary (#4F46E5)"""
+        """Test that PWA meta tags use brand primary (#1B4D89)"""
         response = authenticated_client.get(url_for("main.dashboard"))
         assert response.status_code == 200
         assert b'name="theme-color"' in response.data
-        assert b'content="#4F46E5"' in response.data
+        assert b'content="#1B4D89"' in response.data
 
 
 class TestAccessibility:
@@ -357,10 +357,10 @@ class TestStaticFiles:
             pytest.skip("app/static/dist/output.css not built in this environment")
 
     def test_primary_brand_color_in_input_css(self):
-        """Brand primary in source CSS is #4F46E5"""
+        """Brand primary in source CSS is #1B4D89"""
         content = Path("app/static/src/input.css").read_text(encoding="utf-8")
-        assert "#4F46E5" in content
-        assert "--color-primary: #4F46E5" in content or "--brand-primary: #4F46E5" in content
+        assert "#1B4D89" in content
+        assert "--color-primary: #1B4D89" in content or "--brand-primary: #1B4D89" in content
 
     def test_enhanced_ui_js_exists(self):
         """Test enhanced-ui.js exists"""

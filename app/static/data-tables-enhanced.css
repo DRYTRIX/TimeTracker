@@ -47,7 +47,7 @@ table th.sortable-column:hover {
 }
 
 table th.sortable-column:focus {
-    outline: 2px solid #4F46E5;
+    outline: 2px solid #1B4D89;
     outline-offset: -2px;
 }
 
@@ -65,7 +65,7 @@ table th.sortable-column:focus {
 }
 
 .sort-indicator.active {
-    color: #4F46E5;
+    color: #1B4D89;
 }
 
 .dark .sort-indicator.active {
@@ -73,7 +73,7 @@ table th.sortable-column:focus {
 }
 
 table th.sortable-column:hover .sort-indicator {
-    color: #4F46E5;
+    color: #1B4D89;
 }
 
 .dark table th.sortable-column:hover .sort-indicator {
@@ -154,14 +154,14 @@ table th.sortable-column:hover .sort-indicator {
 }
 
 .pagination-btn.active {
-    background: #4F46E5;
+    background: #1B4D89;
     color: white;
-    border-color: #4F46E5;
+    border-color: #1B4D89;
 }
 
 .dark .pagination-btn.active {
-    background: #4F46E5;
-    border-color: #4F46E5;
+    background: #1B4D89;
+    border-color: #1B4D89;
 }
 
 /* Page Size Selector */
@@ -191,7 +191,7 @@ table th.sortable-column:hover .sort-indicator {
 }
 
 .table-page-size-select:focus {
-    outline: 2px solid #4F46E5;
+    outline: 2px solid #1B4D89;
     outline-offset: 2px;
 }
 
@@ -242,7 +242,7 @@ table th.sortable-column[aria-label] {
 }
 
 table th.sortable-column:focus-visible {
-    outline: 2px solid #4F46E5;
+    outline: 2px solid #1B4D89;
     outline-offset: -2px;
     border-radius: 0.25rem;
 }

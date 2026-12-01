@@ -347,9 +347,10 @@
     function showMilestoneCelebration(cfg, raw) {
         if (document.getElementById('supportMilestoneCelebration')) return;
 
-        var purchaseUrl = resolveLicensePurchaseUrl(cfg);
-        var bmcUrl =
-            'https://buymeacoffee.com/DryTrix?utm_source=timetracker&utm_medium=milestone_toast&utm_campaign=support';
+        var safePurchaseUrl = safeHttpsHref(resolveLicensePurchaseUrl(cfg));
+        var safeBmcUrl = safeHttpsHref(
+            'https://buymeacoffee.com/DryTrix?utm_source=timetracker&utm_medium=milestone_toast&utm_campaign=support'
+        );
         var title = raw.title || raw.message || 'Milestone reached!';
         var message =
             raw.message ||
@@ -364,6 +365,7 @@
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-labelledby', 'supportMilestoneTitle');
+        // Static shell only — never interpolate URLs/labels into innerHTML (DOM XSS).
         overlay.innerHTML =
             '<div class="absolute inset-0 bg-black/50" data-milestone-dismiss></div>' +
             '<div class="relative max-w-md w-full rounded-xl shadow-2xl border border-amber-200 dark:border-amber-800 bg-card-light dark:bg-card-dark text-text-light dark:text-text-dark p-6">' +
@@ -373,12 +375,8 @@
             '<p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark" data-milestone-msg></p>' +
             '</div>' +
             '<div class="flex flex-col gap-2">' +
-            '<a href="' +
-            purchaseUrl +
-            '" target="_blank" rel="noopener noreferrer" data-milestone-key data-license-checkout class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm"></a>' +
-            '<a href="' +
-            bmcUrl +
-            '" target="_blank" rel="noopener noreferrer" data-milestone-bmc class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border-2 border-amber-600 text-amber-700 dark:text-amber-300 font-semibold text-sm hover:bg-amber-50 dark:hover:bg-amber-900/20"></a>' +
+            '<a href="#" target="_blank" rel="noopener noreferrer" data-milestone-key data-license-checkout class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm"></a>' +
+            '<a href="#" target="_blank" rel="noopener noreferrer" data-milestone-bmc class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border-2 border-amber-600 text-amber-700 dark:text-amber-300 font-semibold text-sm hover:bg-amber-50 dark:hover:bg-amber-900/20"></a>' +
             '<button type="button" data-milestone-dismiss class="text-sm text-text-muted-light dark:text-text-muted-dark hover:underline py-2"></button>' +
             '</div></div>';
 
@@ -387,23 +385,35 @@
         var keyBtn = overlay.querySelector('[data-milestone-key]');
         keyBtn.textContent = keyLabel;
         var bmcBtn = overlay.querySelector('[data-milestone-bmc]');
-        bmcBtn.innerHTML = '<i class="fas fa-mug-saucer" aria-hidden="true"></i> ' + bmcLabel;
+        var bmcIcon = document.createElement('i');
+        bmcIcon.className = 'fas fa-mug-saucer';
+        bmcIcon.setAttribute('aria-hidden', 'true');
+        bmcBtn.appendChild(bmcIcon);
+        bmcBtn.appendChild(document.createTextNode(' ' + bmcLabel));
         overlay.querySelectorAll('[data-milestone-dismiss]').forEach(function (el) {
             if (el.tagName === 'BUTTON') el.textContent = dismissLabel;
             el.addEventListener('click', function () {
                 if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
             });
         });
-        keyBtn.addEventListener('click', function () {
+        keyBtn.addEventListener('click', function (ev) {
             postTrack(cfg, 'license_clicked', { source: 'milestone_toast', variant: 'hours_milestone' });
             if (typeof window.trackDonationClick === 'function') {
                 window.trackDonationClick('milestone_key');
             }
+            ev.preventDefault();
+            if (safePurchaseUrl) {
+                window.open(safePurchaseUrl, '_blank', 'noopener,noreferrer');
+            }
         });
-        bmcBtn.addEventListener('click', function () {
+        bmcBtn.addEventListener('click', function (ev) {
             postTrack(cfg, 'donation_clicked', { source: 'milestone_toast', variant: 'bmc' });
             if (typeof window.trackDonationClick === 'function') {
                 window.trackDonationClick('milestone_bmc');
+            }
+            ev.preventDefault();
+            if (safeBmcUrl) {
+                window.open(safeBmcUrl, '_blank', 'noopener,noreferrer');
             }
         });
         document.addEventListener('keydown', function onEsc(ev) {

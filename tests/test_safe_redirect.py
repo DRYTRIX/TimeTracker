@@ -94,7 +94,15 @@ def test_sanitize_log_value_strips_crlf():
     "redirect_uri,expected",
     [
         ("http://localhost:3118/callback", "http://localhost:3118"),
-        ("https://claude.ai/api/mcp/auth_callback", "https://claude.ai"),
+        ("https://claude.ai/api/mcp/auth_callback", "https://claude.ai https://www.claude.ai"),
+        (
+            "https://www.cursor.com/agents/mcp/oauth/callback",
+            "https://www.cursor.com https://cursor.com",
+        ),
+        ("https://cursor.com/agents/mcp/oauth/callback", "https://cursor.com https://www.cursor.com"),
+        ("https://tt.example.com:8443/cb", "https://tt.example.com:8443 https://www.tt.example.com:8443"),
+        ("https://127.0.0.1:9000/cb", "https://127.0.0.1:9000"),
+        ("http://example.com/cb", "http://example.com"),
         ("cursor://anysphere.cursor-mcp/oauth/callback", "cursor:"),
         ("vscode://vscode.github-authentication/did-authenticate", "vscode:"),
         ("", None),

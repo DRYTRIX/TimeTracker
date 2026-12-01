@@ -12,7 +12,7 @@
     subtitle_text=_('Automate invoice generation for subscription-based billing'),
     breadcrumbs=breadcrumbs,
     actions_html=''
-        + '<a href="' + url_for("recurring_invoices.create_recurring_invoice") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>' + _('Create Recurring Invoice') + '</a>'
+        + '<a href="' + url_for("recurring_invoices.create_recurring_invoice") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Create Recurring Invoice') + '</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
@@ -73,7 +73,7 @@
     </div>
     {% else %}
     {% set actions %}
-        <a href="{{ url_for('recurring_invoices.create_recurring_invoice') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('recurring_invoices.create_recurring_invoice') }}" class="btn btn-primary">
             <i class="fas fa-plus mr-2"></i>{{ _('Create Recurring Invoice') }}
         </a>
     {% endset %}

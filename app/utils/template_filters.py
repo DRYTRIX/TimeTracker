@@ -59,6 +59,20 @@ def _normalize_toastui_markdown(text):
 def register_template_filters(app):
     """Register custom template filters for the application"""
 
+    @app.template_global("invoice_will_be")
+    def invoice_will_be(invoice):
+        """The number a DRAFT-… draft will get from its series when issued, or "" (lists: "Draft · will be ACME-21")."""
+        from flask import has_request_context, request
+
+        try:
+            from app.utils.billing_entities import will_be_number
+
+            # One cache per request: settings, series and next numbers are read once for the whole list
+            cache = request.environ.setdefault("timetracker.invoice_will_be", {}) if has_request_context() else {}
+            return will_be_number(invoice, cache)
+        except Exception:
+            return ""
+
     @app.template_filter("local_datetime")
     def local_datetime_filter(utc_dt, format_str=None):
         """Convert UTC datetime to local timezone for display.

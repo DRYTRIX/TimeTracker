@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "invoices/_number_label.html" import number_label %}
 {% from "components/ui.html" import page_header, breadcrumb_nav, button, filter_badge %}
 
 {% block content %}
@@ -14,7 +15,7 @@
     actions_html=''
         + '<div class="flex gap-2">'
         +   '<a href="' + url_for("payments.export_payments_excel", status=filters.status, method=filters.method, date_from=filters.date_from, date_to=filters.date_to) + '" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 inline-flex items-center"><i class="fas fa-file-excel mr-2"></i>Export to Excel</a>'
-        +   '<a href="' + url_for("payments.create_payment") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>Record Payment</a>'
+        +   '<a href="' + url_for("payments.create_payment") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Record Payment</a>'
         + '</div>'
 ) }}
 
@@ -141,7 +142,7 @@
                             <td class="p-4 font-medium" data-label="{{ _('ID') }}">#{{ payment.id }}</td>
                             <td class="p-4" data-label="{{ _('Invoice') }}">
                                 <a href="{{ url_for('invoices.view_invoice', invoice_id=payment.invoice_id) }}" class="text-primary hover:underline">
-                                    {{ payment.invoice.invoice_number }}
+                                    {{ number_label(payment.invoice) }}
                                 </a>
                             </td>
                             <td class="p-4 table-number" data-label="{{ _('Amount') }}">
@@ -180,7 +181,7 @@
             {% if not payments %}
             {% from "components/ui.html" import empty_state %}
             {% set actions %}
-                <a href="{{ url_for('payments.create_payment') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                <a href="{{ url_for('payments.create_payment') }}" class="btn btn-primary">
                     <i class="fas fa-plus mr-2"></i>Record Your First Payment
                 </a>
                 <a href="{{ url_for('main.help') }}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
@@ -227,7 +228,7 @@
                  <button type="button" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors" onclick="closeBulkDeleteDialog()">
                      Cancel
                  </button>
-                 <button type="button" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors" onclick="submitBulkDelete()">
+                 <button type="button" class="btn btn-danger" onclick="submitBulkDelete()">
                      Delete
                  </button>
              </div>

@@ -44,7 +44,7 @@
             <input type="date" name="end_date" id="end_date" value="{{ filters.end_date or '' }}" class="form-input user-date-input">
         </div>
         <div class="md:col-span-2 lg:col-span-4 flex flex-wrap gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button type="submit" class="btn btn-primary">
                 <i class="fas fa-filter mr-2"></i>{{ _('Apply Filters') }}
             </button>
             <a href="{{ url_for('activity_feed.activity_feed') }}" class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">

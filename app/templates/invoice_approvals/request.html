@@ -36,7 +36,7 @@
 
         <div class="flex justify-end gap-4">
             <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id) }}" class="px-4 py-2 border border-border-light dark:border-border-dark rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">{{ _('Cancel') }}</a>
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">{{ _('Request Approval') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Request Approval') }}</button>
         </div>
     </form>
 </div>

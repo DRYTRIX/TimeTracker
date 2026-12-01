@@ -48,6 +48,14 @@ class OnboardingManager {
         };
         window.addEventListener('resize', this.resizeHandler);
 
+        // Esc opens the same skip confirmation as ✕ / Skip Tour (#998)
+        this.keyHandler = (e) => {
+            if (e.key !== 'Escape' || !this.active || this._skipPending) return;
+            e.preventDefault();
+            this.skip();
+        };
+        document.addEventListener('keydown', this.keyHandler);
+
         this.showStep(0);
     }
 
@@ -115,7 +123,7 @@ class OnboardingManager {
 
                 .onboarding-highlight {
                     position: fixed;
-                    border: 4px solid #4F46E5;
+                    border: 4px solid #1B4D89;
                     border-radius: 8px;
                     /* No !important: skip() must be able to lower these layers
                        below the skip-confirmation dialog via inline styles. */
@@ -168,6 +176,8 @@ class OnboardingManager {
                     padding: 24px;
                     max-width: 400px;
                     min-width: 300px;
+                    max-height: calc(100vh - 20px);
+                    overflow-y: auto;
                     z-index: 10001;
                     animation: slideInUp 0.3s ease-out;
                     display: block;
@@ -350,7 +360,7 @@ class OnboardingManager {
                 }
 
                 .onboarding-btn-primary {
-                    background: #4F46E5;
+                    background: #1B4D89;
                     color: white;
                 }
 
@@ -594,14 +604,19 @@ class OnboardingManager {
             return;
         }
 
-        // Ensure tooltip is positioned off-screen for measurement
+        // Ensure tooltip is positioned off-screen for measurement.
+        // Use transform: none (not scale(0)): scale(0) yields a 0×0 rect and
+        // falls back to 400×200, which underestimates real height (~270–375px)
+        // and leaves Next/Back off-screen on short viewports (#998).
         this.tooltip.style.position = 'fixed';
         this.tooltip.style.top = '-9999px';
         this.tooltip.style.left = '-9999px';
         this.tooltip.style.visibility = 'hidden';
         this.tooltip.style.display = 'block';
         this.tooltip.style.opacity = '0';
-        this.tooltip.style.transform = 'scale(0)';
+        this.tooltip.style.transform = 'none';
+        this.tooltip.style.maxHeight = 'calc(100vh - 20px)';
+        this.tooltip.style.overflowY = 'auto';
 
         // Force a reflow to ensure tooltip is rendered
         void this.tooltip.offsetWidth;
@@ -856,6 +871,11 @@ class OnboardingManager {
         if (this.resizeHandler) {
             window.removeEventListener('resize', this.resizeHandler);
             this.resizeHandler = null;
+        }
+
+        if (this.keyHandler) {
+            document.removeEventListener('keydown', this.keyHandler);
+            this.keyHandler = null;
         }
 
         // Mark as completed

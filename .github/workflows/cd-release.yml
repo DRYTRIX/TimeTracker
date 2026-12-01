@@ -424,34 +424,31 @@ jobs:
           labels: |
             org.opencontainers.image.description=Self-hosted time tracking web application for projects, clients, and reports.
 
-      - name: Inject analytics configuration from GitHub Secrets
+      - name: Inject census URL and Sentry from GitHub Secrets
         env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_TOKEN: ${{ secrets.OTEL_EXPORTER_OTLP_TOKEN }}
+          CENSUS_URL: ${{ secrets.CENSUS_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "🔐 INJECTING ANALYTICS CREDENTIALS FROM GITHUB SECRET STORE"
+          echo "🔐 INJECTING CENSUS URL / SENTRY FROM GITHUB SECRET STORE"
           echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
           echo ""
           echo "📍 Location: Settings → Secrets and variables → Actions"
           echo "📝 Target File: app/config/analytics_defaults.py"
           echo ""
 
-          # Show file before injection
           echo "📄 File content BEFORE injection (showing placeholders):"
           echo "──────────────────────────────────────────────────────────────────"
-          grep -E "(OTEL_EXPORTER_OTLP_ENDPOINT_DEFAULT|OTEL_EXPORTER_OTLP_TOKEN_DEFAULT|SENTRY_DSN_DEFAULT)" app/config/analytics_defaults.py || true
+          grep -E "(CENSUS_URL_DEFAULT|SENTRY_DSN_DEFAULT)" app/config/analytics_defaults.py || true
           echo "──────────────────────────────────────────────────────────────────"
           echo ""
 
-          # Verify secrets are available
           echo "🔍 Verifying GitHub Secrets availability..."
-          if [ -z "$OTEL_EXPORTER_OTLP_ENDPOINT" ] || [ -z "$OTEL_EXPORTER_OTLP_TOKEN" ]; then
-            echo "⚠️  Grafana OTLP secrets not fully set (telemetry sink disabled in this build)"
-            echo "   → To enable: Add OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_TOKEN in Settings → Secrets"
+          if [ -z "$CENSUS_URL" ]; then
+            echo "⚠️  CENSUS_URL secret not set (install census disabled in this build)"
+            echo "   → To enable: Add CENSUS_URL (e.g. https://analytics.timetracker.drytrix.com) in Settings → Secrets"
           else
-            echo "✅ Grafana OTLP secrets found in GitHub Secret Store"
+            echo "✅ CENSUS_URL secret found in GitHub Secret Store"
           fi
 
           if [ -z "$SENTRY_DSN" ]; then
@@ -463,58 +460,40 @@ jobs:
           fi
           echo ""
 
-          # Perform replacement (use empty string if secrets not set)
-          echo "🔧 Injecting secrets into application configuration..."
-          sed -i "s|%%OTEL_EXPORTER_OTLP_ENDPOINT_PLACEHOLDER%%|${OTEL_EXPORTER_OTLP_ENDPOINT:-}|g" app/config/analytics_defaults.py
-          sed -i "s|%%OTEL_EXPORTER_OTLP_TOKEN_PLACEHOLDER%%|${OTEL_EXPORTER_OTLP_TOKEN:-}|g" app/config/analytics_defaults.py
+          echo "🔧 Injecting values into application configuration..."
+          sed -i "s|%%CENSUS_URL_PLACEHOLDER%%|${CENSUS_URL:-}|g" app/config/analytics_defaults.py
           sed -i "s|%%SENTRY_DSN_PLACEHOLDER%%|${SENTRY_DSN:-}|g" app/config/analytics_defaults.py
-          echo "   → Placeholders replaced with secret values (or empty if not set)"
+          echo "   → Placeholders replaced (or empty if not set)"
           echo ""
 
-          # Show file after injection (redacted)
-          echo "📄 File content AFTER injection (secrets redacted):"
+          echo "📄 File content AFTER injection (redacted):"
           echo "──────────────────────────────────────────────────────────────────"
-          grep -E "(OTEL_EXPORTER_OTLP_ENDPOINT_DEFAULT|OTEL_EXPORTER_OTLP_TOKEN_DEFAULT|SENTRY_DSN_DEFAULT)" app/config/analytics_defaults.py | \
-            sed 's/\(phc_[a-zA-Z0-9]\{8\}\)[a-zA-Z0-9]*\([a-zA-Z0-9]\{4\}\)/\1***\2/g' | \
-            sed 's|\(https://[^@]*@[^/]*\)|***REDACTED***|g' || true
+          grep -E "(CENSUS_URL_DEFAULT|SENTRY_DSN_DEFAULT)" app/config/analytics_defaults.py | \
+            sed 's|\(https://[^/]*\)|***REDACTED***|g' || true
           echo "──────────────────────────────────────────────────────────────────"
           echo ""
 
-          # Verify placeholders were replaced
           echo "🔍 Verifying injection was successful..."
-          if grep -q "%%OTEL_EXPORTER_OTLP_ENDPOINT_PLACEHOLDER%%" app/config/analytics_defaults.py; then
-            echo "❌ ERROR: Grafana endpoint placeholder was NOT replaced!"
+          if grep -q "%%CENSUS_URL_PLACEHOLDER%%" app/config/analytics_defaults.py; then
+            echo "❌ ERROR: Census URL placeholder was NOT replaced!"
             exit 1
           else
-            echo "✅ Grafana endpoint placeholder successfully replaced"
-          fi
-          if grep -q "%%OTEL_EXPORTER_OTLP_TOKEN_PLACEHOLDER%%" app/config/analytics_defaults.py; then
-            echo "❌ ERROR: Grafana token placeholder was NOT replaced!"
-            exit 1
-          else
-            echo "✅ Grafana token placeholder successfully replaced"
+            echo "✅ Census URL placeholder successfully replaced"
           fi
 
           if grep -q "%%SENTRY_DSN_PLACEHOLDER%%" app/config/analytics_defaults.py; then
             echo "❌ ERROR: Sentry DSN placeholder was NOT replaced!"
-            echo "   The placeholder '%%SENTRY_DSN_PLACEHOLDER%%' is still present in the file."
             exit 1
           else
             echo "✅ Sentry DSN placeholder successfully replaced"
           fi
 
-          echo "✅ Grafana OTLP values injected"
           echo ""
-
-          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo "✅ SUCCESS: Analytics credentials injected from GitHub Secret Store"
-          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-          echo ""
-          echo "📊 Injected Credentials Summary:"
-          if [ -n "$OTEL_EXPORTER_OTLP_ENDPOINT" ] && [ -n "$OTEL_EXPORTER_OTLP_TOKEN" ]; then
-            echo "   • Grafana OTLP: configured ✓"
+          echo "📊 Injected summary:"
+          if [ -n "$CENSUS_URL" ]; then
+            echo "   • Install census URL: configured ✓"
           else
-            echo "   • Grafana OTLP: [Not configured - telemetry sink disabled] ⚠️"
+            echo "   • Install census URL: [Not configured] ⚠️"
           fi
           if [ -n "$SENTRY_DSN" ]; then
             echo "   • Sentry DSN: ${SENTRY_DSN:0:20}*** ✓"
@@ -523,9 +502,8 @@ jobs:
           fi
           echo ""
           echo "🔒 Security Notes:"
-          echo "   • Secrets are injected at build time from GitHub Secret Store"
-          echo "   • Secrets are never exposed in logs or build artifacts"
-          echo "   • Users can still opt-in/opt-out of telemetry via admin dashboard"
+          echo "   • Census URL is public (no client secret); installs must still opt in"
+          echo "   • Users control sharing via setup wizard / admin dashboard"
           echo ""
 
       - name: Inject donate-hide public key (optional)
@@ -779,23 +757,13 @@ jobs:
 
       - name: Build APK
         working-directory: mobile
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_TOKEN: ${{ secrets.OTEL_EXPORTER_OTLP_TOKEN }}
         run: |
-          flutter build apk --release \
-            --dart-define=OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-}" \
-            --dart-define=OTEL_EXPORTER_OTLP_TOKEN="${OTEL_EXPORTER_OTLP_TOKEN:-}"
+          flutter build apk --release
 
       - name: Build App Bundle
         working-directory: mobile
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_TOKEN: ${{ secrets.OTEL_EXPORTER_OTLP_TOKEN }}
         run: |
-          flutter build appbundle --release \
-            --dart-define=OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-}" \
-            --dart-define=OTEL_EXPORTER_OTLP_TOKEN="${OTEL_EXPORTER_OTLP_TOKEN:-}"
+          flutter build appbundle --release
         continue-on-error: true
 
       - name: Upload Android APK
@@ -866,13 +834,8 @@ jobs:
       # Release mode is invalid for iOS simulator; this validates compilation and produces Runner.app for the artifact zip.
       - name: Build iOS (simulator)
         working-directory: mobile
-        env:
-          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-          OTEL_EXPORTER_OTLP_TOKEN: ${{ secrets.OTEL_EXPORTER_OTLP_TOKEN }}
         run: |
-          flutter build ios --simulator \
-            --dart-define=OTEL_EXPORTER_OTLP_ENDPOINT="${OTEL_EXPORTER_OTLP_ENDPOINT:-}" \
-            --dart-define=OTEL_EXPORTER_OTLP_TOKEN="${OTEL_EXPORTER_OTLP_TOKEN:-}"
+          flutter build ios --simulator
 
       - name: Create iOS archive
         if: success()
@@ -1197,7 +1160,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### 🔐 Analytics Configuration" >> $GITHUB_STEP_SUMMARY
           echo "Analytics credentials were **successfully injected** from GitHub Secret Store:" >> $GITHUB_STEP_SUMMARY
-          echo "- ✅ **OTLP**: Injected from \`OTEL_EXPORTER_OTLP_ENDPOINT\` + \`OTEL_EXPORTER_OTLP_TOKEN\` secrets" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ **Census URL**: Injected from \`CENSUS_URL\` secret (opt-in install phone-home)" >> $GITHUB_STEP_SUMMARY
           echo "- ✅ **Sentry DSN**: Injected from \`SENTRY_DSN\` secret" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> 📍 **Secret Location**: Repository Settings → Secrets and variables → Actions" >> $GITHUB_STEP_SUMMARY

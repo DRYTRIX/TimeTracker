@@ -65,7 +65,7 @@
 </div>
 
 <!-- Date Range Presets and Comparison View -->
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+<div class="card p-6 mb-6">
     <h2 class="text-lg font-semibold mb-4">{{ _('Date Range & Comparison') }}</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Date Range Presets -->
@@ -142,7 +142,7 @@
 </div>
 
 <!-- Export Format Selection -->
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+<div class="card p-6 mb-6">
     <h2 class="text-lg font-semibold mb-4">{{ _('Export Reports') }}</h2>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="p-4 border border-border-light dark:border-border-dark rounded-lg">
@@ -168,7 +168,7 @@
                 <a href="{{ url_for('reports.export_form', format='csv') }}" class="btn btn-secondary block w-full text-center">
                     <i class="fas fa-file-csv mr-2"></i>{{ _('CSV Export') }}
                 </a>
-                <a href="{{ url_for('reports.export_form', format='excel') }}" class="block w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors text-center">
+                <a href="{{ url_for('reports.export_form', format='excel') }}" class="btn btn-success block w-full text-center">
                     <i class="fas fa-file-excel mr-2"></i>{{ _('Excel Export') }}
                 </a>
             </div>
@@ -176,37 +176,37 @@
     </div>
 </div>
 
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+<div class="card p-6 mb-6">
     <h2 class="text-lg font-semibold mb-4">{{ _('Report Types') }}</h2>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <a href="{{ url_for('reports.project_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.project_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-project-diagram mr-2"></i>{{ _('Project Report') }}
         </a>
-        <a href="{{ url_for('reports.user_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.user_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-users mr-2"></i>{{ _('User Report') }}
         </a>
-        <a href="{{ url_for('reports.summary_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.summary_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-chart-bar mr-2"></i>{{ _('Summary Report') }}
         </a>
-        <a href="{{ url_for('reports.task_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.task_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-tasks mr-2"></i>{{ _('Task Report') }}
         </a>
-        <a href="{{ url_for('reports.time_entries_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.time_entries_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-list-alt mr-2"></i>{{ _('Time Entries Report') }}
         </a>
-        <a href="{{ url_for('reports.unpaid_hours_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.unpaid_hours_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-money-bill-wave mr-2"></i>{{ _('Unpaid Hours Report') }}
         </a>
-        <a href="{{ url_for('reports.utilization_report') }}" class="bg-primary text-white p-4 rounded-lg text-center hover:bg-primary/90 transition-colors">
+        <a href="{{ url_for('reports.utilization_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-percentage mr-2"></i>{{ _('Utilization Report') }}
         </a>
-        <a href="{{ url_for('custom_reports.report_builder') }}" class="bg-secondary text-white p-4 rounded-lg text-center hover:bg-secondary/90 transition-colors">
+        <a href="{{ url_for('custom_reports.report_builder') }}" class="btn btn-secondary p-4 w-full justify-center">
             <i class="fas fa-magic mr-2"></i>{{ _('Report Builder') }}
         </a>
     </div>
 </div>
 
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+<div class="card p-6 mb-6">
     <h2 class="text-lg font-semibold mb-4">{{ _('Report Management') }}</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <a href="{{ url_for('custom_reports.list_saved_views') }}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 p-4 rounded-lg text-center hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">

@@ -12,7 +12,7 @@
     title_text='Per Diem Claim #' + per_diem.id|string,
     subtitle_text=per_diem.trip_purpose,
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("per_diem.edit_per_diem", per_diem_id=per_diem.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-edit mr-2"></i>Edit</a>' if current_user.is_admin or per_diem.user_id == current_user.id else ''
+    actions_html='<a href="' + url_for("per_diem.edit_per_diem", per_diem_id=per_diem.id) + '" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>Edit</a>' if current_user.is_admin or per_diem.user_id == current_user.id else ''
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

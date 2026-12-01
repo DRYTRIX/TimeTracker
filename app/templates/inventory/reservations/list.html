@@ -27,7 +27,7 @@
             </select>
         </div>
         <div class="flex items-end">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors w-full">{{ _('Filter') }}</button>
+            <button type="submit" class="btn btn-primary w-full">{{ _('Filter') }}</button>
         </div>
     </form>
 </div>
@@ -123,7 +123,7 @@
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_stock_reservations') %}
-    <a href="{{ url_for('inventory.list_stock_items') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+    <a href="{{ url_for('inventory.list_stock_items') }}" class="btn btn-primary">
         <i class="fas fa-boxes mr-2"></i>{{ _('Browse Stock Items') }}
     </a>
     {% endif %}

@@ -20,6 +20,32 @@ def _client() -> TimeTrackerClient:
     return TimeTrackerClient()
 
 
+def _my_user_id(c: TimeTrackerClient) -> Optional[int]:
+    """Id of the person behind the token.
+
+    The time-entries API returns everyone's entries to an admin unless user_id is
+    given, so the "my" tools always pass it.
+    """
+    me = c.get("/api/v1/users/me")
+    user = me.get("user") if isinstance(me.get("user"), dict) else me
+    uid = user.get("id")
+    return int(uid) if uid is not None else None
+
+
+def _not_mine(c: TimeTrackerClient, entry_id: int) -> Optional[str]:
+    """Error JSON if the entry does not belong to the caller, else None."""
+    uid = _my_user_id(c)
+    entry = (c.get(f"/api/v1/time-entries/{entry_id}") or {}).get("time_entry") or {}
+    if uid is None or entry.get("user_id") != uid:
+        return _json(
+            {
+                "error": "not_your_entry",
+                "message": f"Time entry {entry_id} is not yours. This tool only changes your own entries.",
+            }
+        )
+    return None
+
+
 def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
     @mcp.tool(
         name="whoami",
@@ -104,9 +130,11 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
         source: Optional[str] = None,
     ) -> str:
         set_tool_name("list_my_time_entries")
+        c = _client()
         return _json(
-            _client().get(
+            c.get(
                 "/api/v1/time-entries",
+                user_id=_my_user_id(c),
                 start_date=start_date,
                 end_date=end_date,
                 project_id=project_id,
@@ -125,6 +153,8 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
         c = _client()
         me = c.get("/api/v1/users/me")
         std = float(me.get("standard_hours_per_day") or 8.0)
+        me_user = me.get("user") if isinstance(me.get("user"), dict) else me
+        my_id = me_user.get("id")
         if week_start:
             start = date.fromisoformat(week_start[:10])
         else:
@@ -133,6 +163,7 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
         end = start + timedelta(days=6)
         entries = c.get(
             "/api/v1/time-entries",
+            user_id=my_id,
             start_date=start.isoformat(),
             end_date=end.isoformat(),
             per_page=200,
@@ -350,11 +381,15 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
     )
     def update_my_time_entry(entry_id: int, fields: dict[str, Any], confirm: bool = False) -> str:
         set_tool_name("update_my_time_entry")
+        c = _client()
+        err = _not_mine(c, entry_id)
+        if err:
+            return err
         if not confirm:
             return _json(
                 {"preview": True, "entry_id": entry_id, "fields": fields, "hint": "Pass confirm=true to apply."}
             )
-        return _json(_client().patch(f"/api/v1/time-entries/{entry_id}", fields))
+        return _json(c.patch(f"/api/v1/time-entries/{entry_id}", fields))
 
     @mcp.tool(
         name="delete_my_time_entry",
@@ -363,6 +398,10 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
     )
     def delete_my_time_entry(entry_id: int, confirm: bool = False) -> str:
         set_tool_name("delete_my_time_entry")
+        c = _client()
+        err = _not_mine(c, entry_id)
+        if err:
+            return err
         if not confirm:
             return _json({"preview": True, "entry_id": entry_id, "hint": "Pass confirm=true to delete."})
-        return _json(_client().delete(f"/api/v1/time-entries/{entry_id}"))
+        return _json(c.delete(f"/api/v1/time-entries/{entry_id}"))

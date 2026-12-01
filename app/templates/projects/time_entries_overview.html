@@ -36,7 +36,7 @@
             <input type="date" class="form-input" id="end_date" name="end_date" value="{{ end_date }}">
         </div>
         <div class="flex items-end gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg">{{ _('Apply') }}</button>
+            <button type="submit" class="btn btn-primary">{{ _('Apply') }}</button>
             <a class="bg-gray-200 dark:bg-gray-700 px-4 py-2 rounded-lg" href="{{ url_for('projects.project_time_entries_overview', project_id=project.id) }}">{{ _('Reset') }}</a>
         </div>
     </form>

@@ -11,7 +11,7 @@
     title_text='Mileage Tracking',
     subtitle_text='Track and manage vehicle mileage expenses',
     breadcrumbs=breadcrumbs,
-    actions_html='<div class="flex gap-2"><a href="' + url_for("mileage.gps_tracking_page") + '" class="bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"><i class="fas fa-location-dot mr-2"></i>GPS Tracking</a><a href="' + url_for("mileage.create_mileage") + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors"><i class="fas fa-plus mr-2"></i>New Mileage Entry</a></div>'
+    actions_html='<div class="flex gap-2"><a href="' + url_for("mileage.gps_tracking_page") + '" class="bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"><i class="fas fa-location-dot mr-2"></i>GPS Tracking</a><a href="' + url_for("mileage.create_mileage") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>New Mileage Entry</a></div>'
 ) }}
 
 <!-- Summary Stats -->
@@ -134,7 +134,7 @@
         </div>
 
         <div class="flex items-end gap-2 col-span-full md:col-span-2">
-            <button type="submit" class="flex-1 bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button type="submit" class="flex-1 btn btn-primary">
                 <i class="fas fa-filter mr-2"></i>Filter
             </button>
             <a href="{{ url_for('mileage.list_mileage') }}" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
@@ -235,7 +235,7 @@
         {% if not mileage_entries %}
         {% from "components/ui.html" import empty_state %}
         {% set actions %}
-            <a href="{{ url_for('mileage.create_mileage') }}" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <a href="{{ url_for('mileage.create_mileage') }}" class="btn btn-primary">
                 <i class="fas fa-plus mr-2"></i>Create Your First Mileage Entry
             </a>
             <a href="{{ url_for('main.help') }}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">

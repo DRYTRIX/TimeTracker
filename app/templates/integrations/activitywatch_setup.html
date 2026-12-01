@@ -163,7 +163,7 @@
     <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
         {{ _('After saving, you can test the connection and run a sync from the integration page.') }}
     </p>
-    <a href="{{ url_for('integrations.view_integration', integration_id=integration.id) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors inline-block">
+    <a href="{{ url_for('integrations.view_integration', integration_id=integration.id) }}" class="btn btn-secondary inline-block">
         <i class="fas fa-vial mr-2"></i>{{ _('Test Connection') }}
     </a>
 </div>

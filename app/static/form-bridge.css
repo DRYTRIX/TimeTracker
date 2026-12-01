@@ -1,22 +1,25 @@
 /* Legacy Bootstrap-ish class aliases → brand tokens from input.css / :root.
-   Prefer .form-input / .btn-* in new markup. */
+   Prefer .form-input / .btn-* in new markup.
+   Colors use CSS vars defined in input.css so Chronograph / custom themes stay in sync. */
 
 :root {
-  --color-primary: #4F46E5;
-  --color-primary-600: #4338ca;
-  --color-bg: #f8fafc;
-  --color-card: #ffffff;
-  --color-border: #e2e8f0;
-  --color-text: #0f172a;
+  /* Fallbacks only if input.css has not loaded; prefer var chain from input.css */
+  --color-primary: var(--brand-primary, #1B4D89);
+  --color-primary-600: var(--brand-primary-dark, #163A66);
+  --color-bg: var(--color-background-light, #f8fafc);
+  --color-card: var(--color-card-light, #ffffff);
+  --color-border: var(--color-border-light, #e2e8f0);
+  --color-text: var(--color-text-light, #0f172a);
   --radius-md: 0.75rem;
   --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 18px rgba(15, 23, 42, 0.08);
+  --focus-ring: color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 
 .dark {
-  --color-bg: #0b1220;
-  --color-card: #0f172a;
-  --color-border: #334155;
-  --color-text: #e2e8f0;
+  --color-bg: var(--color-background-dark, #0b1220);
+  --color-card: var(--color-card-dark, #0f172a);
+  --color-border: var(--color-border-dark, #334155);
+  --color-text: var(--color-text-dark, #e2e8f0);
 }
 
 /* Base inputs — mirror .form-input */
@@ -41,7 +44,7 @@ textarea.form-control,
 .form-select:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .form-control::placeholder { color: #94a3b8; }
@@ -57,15 +60,15 @@ textarea.form-control { min-height: 6rem; resize: vertical; }
 .dark input.form-control,
 .dark select.form-control,
 .dark textarea.form-control {
-  background: #0f172a;
-  color: #e2e8f0;
-  border-color: #334155;
+  background: var(--color-card-dark, #0f172a);
+  color: var(--color-text-dark, #e2e8f0);
+  border-color: var(--color-border-dark, #334155);
 }
 
 .dark .form-control:focus,
 .dark .form-select:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.4);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .input-group .form-control { padding-top: 0.625rem; padding-bottom: 0.625rem; }
@@ -84,18 +87,20 @@ textarea.form-control { min-height: 6rem; resize: vertical; }
   line-height: 1.25;
   cursor: pointer;
 }
-.btn:focus { outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.35); }
+.btn:focus { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
 .btn-primary { color: #fff; background-color: var(--color-primary); border-color: var(--color-primary); }
 .btn-primary:hover { background-color: var(--color-primary-600); border-color: var(--color-primary-600); }
 .btn-secondary { color: var(--color-text); background-color: var(--color-card); border-color: var(--color-border); }
 .btn-secondary:hover { background-color: var(--color-bg); }
+.btn-success { color: #fff; background-color: var(--color-success, #059669); border-color: var(--color-success, #059669); }
+.btn-success:hover { filter: brightness(0.92); }
 .btn-ghost { color: var(--color-text); background-color: transparent; border-color: transparent; }
 .btn-ghost:hover { background-color: rgba(148, 163, 184, 0.15); }
 .btn-sm { padding: 0.375rem 0.75rem; font-size: 0.75rem; }
 .btn-lg { padding: 0.75rem 1.5rem; font-size: 1rem; }
 .btn[disabled], .btn.disabled { opacity: 0.6; cursor: not-allowed; }
 
-.focus-ring { outline: none; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.35); }
+.focus-ring { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
 
 /* Tables */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; }

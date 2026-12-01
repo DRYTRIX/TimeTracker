@@ -1,6 +1,6 @@
 {
   "name": "timetracker-desktop",
-  "version": "5.22.0",
+  "version": "5.23.0",
   "description": "TimeTracker desktop app for Windows, Linux, and macOS",
   "main": "src/main/main.js",
   "scripts": {
@@ -34,11 +34,11 @@
   "license": "MIT",
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
-    "electron": "^45.4.1",
+    "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "sprintf-js": "file:vendor/sprintf-js",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "dependencies": {
     "axios": "^1.21.1",

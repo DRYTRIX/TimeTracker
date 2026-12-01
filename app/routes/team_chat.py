@@ -270,13 +270,22 @@ def api_messages(channel_id):
             return jsonify({"error": "Invalid JSON", "error_code": "validation_error"}), 400
 
         # Validate attachment fields if present (API may send attachment_url, attachment_filename, attachment_size)
+        from app.utils.attachment_url import sanitize_attachment_url
+
         attachment_url = data.get("attachment_url")
         attachment_filename = data.get("attachment_filename")
         attachment_size = data.get("attachment_size")
         if attachment_url is not None or attachment_filename is not None or attachment_size is not None:
             errors = {}
-            if attachment_url is not None and not isinstance(attachment_url, str):
-                errors.setdefault("attachment_url", []).append("Must be a string.")
+            if attachment_url is not None:
+                if not isinstance(attachment_url, str):
+                    errors.setdefault("attachment_url", []).append("Must be a string.")
+                else:
+                    cleaned = sanitize_attachment_url(attachment_url)
+                    if cleaned is None:
+                        errors.setdefault("attachment_url", []).append("Invalid or unsafe attachment path.")
+                    else:
+                        attachment_url = cleaned
             if attachment_filename is not None and not isinstance(attachment_filename, str):
                 errors.setdefault("attachment_filename", []).append("Must be a string.")
             if attachment_size is not None:
@@ -503,7 +512,8 @@ def upload_attachment(channel_id):
         "csv",
         "json",
     }
-    UPLOAD_FOLDER = "app/static/uploads/chat_attachments"
+    # Private tree (not under /static/) — served only via authenticated download route
+    UPLOAD_FOLDER = "uploads/chat_attachments"
     MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
     def allowed_file(filename):
@@ -527,6 +537,8 @@ def upload_attachment(channel_id):
         return jsonify({"error": _(error_msg)}), 400
 
     # Save file - secure_filename after validation
+    import uuid
+
     from app.utils.paths import PathEscapeError, safe_path_under
 
     original_filename = secure_filename(file.filename)
@@ -534,7 +546,7 @@ def upload_attachment(channel_id):
         return jsonify({"error": _("Invalid filename")}), 400
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = secure_filename(f"{channel_id}_{timestamp}_{original_filename}")
+    filename = secure_filename(f"{channel_id}_{timestamp}_{uuid.uuid4().hex}_{original_filename}")
     if not filename:
         return jsonify({"error": _("Invalid filename")}), 400
 
@@ -556,12 +568,12 @@ def upload_attachment(channel_id):
         current_app.logger.error(f"Failed to save file {filename}: {e}")
         return jsonify({"error": _("Server error: Could not save file")}), 500
 
-    # Return file info for message creation
+    # Return file info for message creation (storage path; clients should use download route)
     return jsonify(
         {
             "success": True,
             "attachment": {
-                "url": os.path.join(UPLOAD_FOLDER, filename),
+                "url": os.path.join(UPLOAD_FOLDER, filename).replace("\\", "/"),
                 "filename": original_filename,
                 "size": file_size,
             },

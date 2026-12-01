@@ -56,7 +56,7 @@ Nginx proxies `/mcp` to the sidecar when the profile is running. Resource metada
 ### OAuth connect
 
 1. Authorization server metadata: `/.well-known/oauth-authorization-server`
-2. Limited dynamic client registration: `POST /oauth/register` (public clients, localhost / Cursor / Claude / VS Code redirect URIs)
+2. Limited dynamic client registration: `POST /oauth/register` (public or confidential clients, localhost / Cursor / Claude / VS Code redirect URIs)
 3. Authorization code + PKCE as usual (`/oauth/authorize`, `/oauth/token`)
 
 Scope presets on register: `user` (default), `admin`, `admin_readonly` (`scope_preset` / `timetracker_scope_preset`).

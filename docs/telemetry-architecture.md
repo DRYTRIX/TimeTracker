@@ -1,54 +1,54 @@
 # Telemetry Architecture
 
-This document describes the privacy-aware, two-layer telemetry system: **base telemetry** (always-on, minimal) and **detailed analytics** (opt-in only).
+TimeTracker uses an **opt-in install census** (Home Assistant style). There is **no Grafana / OTLP phone-home** for product telemetry.
 
 ## Overview
 
-| Layer | When | Purpose | Events / Data |
-|-------|------|---------|----------------|
-| **Base telemetry** | Always (when OTLP sink is configured) | Install footprint, version/platform distribution, active installs | `base_telemetry.first_seen`, `base_telemetry.heartbeat` |
-| **Detailed analytics** | Only when user opts in | Feature usage, funnels, errors, retention | All product events (e.g. `auth.login`, `timer.started`) |
+| Layer | When | Purpose | Data |
+|-------|------|---------|------|
+| **Install census** | Only when admin opts in | Active installs, version/platform mix, coarse scale/stack dims | Fixed JSON to first-party `POST /v1/ping` |
+| **Operator OTLP** | Only if operator sets `OTEL_EXPORTER_OTLP_*` | Their own traces/metrics | Operator-owned collector |
+| **Prometheus** | Local scrape `/metrics` | Instance health | Stays on the install |
 
-- **Consent:** Stored in `installation.json` (`telemetry_enabled`) and synced to `settings.allow_analytics`. Source of truth: `installation_config.get_telemetry_preference()` / `is_telemetry_enabled()`.
-- **Identifiers:** One **install_id** (random UUID in installation config) used for base telemetry and, when opt-in, sent with product events. Product events use internal `user_id` identity.
+- **Consent:** `installation.json` (`telemetry_enabled`) and Admin → Settings / Usage statistics. Env `ENABLE_TELEMETRY` overrides for tests/ops.
+- **Identifier:** Random `install_id` UUID in installation config.
 
-## Base Telemetry (Always-On)
+## Install census (opt-in)
 
-- **Schema (no PII):** `install_id`, `app_version`, `platform`, `os_version`, `architecture`, `locale`, `timezone`, `first_seen_at`, `last_seen_at`, `heartbeat_at`, `release_channel`, `deployment_type`.
-- **Events:** `base_telemetry.first_seen` (once per install), `base_telemetry.heartbeat` (e.g. daily via scheduler).
-- **Sink:** Grafana Cloud OTLP with `identity = install_id`. No user-level linkage.
-- **Trigger:** First-seen sent at app startup (idempotent). Heartbeat via scheduled task (e.g. 03:00 daily).
-- **Retention:** Configure in Grafana backend (e.g. 12 months for base). No raw IP storage.
+- **Schema version:** `2` (receiver also accepts legacy `1` during rollout).
+- **Base fields:** `install_id`, `event` (`first_seen` \| `heartbeat`), `app_version`, `deployment_type` (`docker` \| `native`), `platform`, `architecture`, `release_channel`, `locale`, `schema_version`.
+- **Schema v2 dims (enums / buckets only):**
+  - `user_count_bucket` — active account seats on this instance: `0`, `1`, `2-5`, `6-20`, `21-50`, `51-100`, `101+`, or `unknown` (never an exact integer)
+  - `auth_mode` — `local`, `oidc`, `ldap`, `saml`, `none`, `local+oidc`, `local+ldap`, `oidc+ldap`, `all`, `unknown` (from `AUTH_METHOD`; `both` → `local+oidc`)
+  - `db_backend` — `sqlite`, `postgres`, `mysql`, `other`, `unknown`
+  - `deploy_target` — `docker`, `compose`, `k8s`, `native`, `unknown` (finer than `deployment_type`)
+  - `runtime` — Python `major.minor` (e.g. `3.12`) or `unknown`
+- **Sink:** Baked-in `CENSUS_URL` at release build → `{CENSUS_URL}/v1/ping`.
+- **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by opt-in; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error).
+- **Receiver:** project-hosted census service — upsert one row per install, 60-day idle TTL, auth-gated aggregates.
+- **No PII:** No emails, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, or project/time content. Country (if any) is derived server-side from edge headers; raw IP is not stored on the install record.
 
-## Detailed Analytics (Opt-In Only)
+### Release order
 
-- **Gated by:** `is_telemetry_enabled()` / `allow_analytics`. No product events sent without opt-in.
-- **Events:** Existing names (e.g. `auth.login`, `timer.started`, `project.created`). Support funnel events use the `support.*` prefix (e.g. `support.modal_opened`); see [all_tracked_events.md](all_tracked_events.md). Optional prefix `analytics.*` in future.
-- **Properties:** Include `install_id`, app_version, deployment, request context (path, browser, device) only when opted in.
-- **Sink:** Grafana Cloud OTLP (`identity = user_id` for events).
-- **Retention:** Per Grafana retention policy. Document in privacy policy.
+Deploy a census receiver that accepts **schema 1 and 2** **before** shipping a TimeTracker release that sends `schema_version: 2`. Older images keep sending v1 until upgraded.
 
-## Consent Behavior
+## What was removed
 
-- **Opt-in:** Setup wizard or Admin → Settings (Privacy & Analytics) or Admin → Telemetry. Enabling triggers one opt-in install ping (`check_and_send_telemetry()`).
-- **Opt-out:** Same toggles. Detailed analytics stop immediately; base telemetry continues (minimal footprint).
-- **Data minimization:** Base layer is fixed schema. Detailed layer only when user agrees.
+- Baked-in Grafana Cloud OTLP endpoint/token
+- Always-on “base telemetry” to a vendor sink
+- Detailed product event streaming over OTLP (census-only)
 
-## Event Naming
+## Implementation map
 
-- **Reserved:** `base_telemetry.*` for base layer. Do not use for product events.
-- **Product events:** Keep current names (e.g. `timer.started`) or use `analytics.*`; all gated by opt-in.
+| Area | Path |
+|------|------|
+| Census client | `app/telemetry/service.py` |
+| Build-time URL | `app/config/analytics_defaults.py` (`CENSUS_URL`) |
+| Consent helpers | `app/utils/telemetry.py`, `app/utils/installation.py` |
+| Daily job | `app/utils/scheduled_tasks.py` (`send_base_telemetry_heartbeat`) |
+| Admin UI | `app/templates/admin/telemetry.html`, Settings → Privacy |
+| Receiver | Project-hosted census service (not part of this repo) |
 
-## Implementation
+## Operator observability
 
-- **Service:** `app/telemetry/service.py` — `send_base_first_seen()`, `send_base_heartbeat()`, `send_analytics_event()`, `is_detailed_analytics_enabled()`.
-- **App entry points:** `app/__init__.py` — `track_event`, `track_page_view`, `identify_user` delegate to telemetry service (consent-aware).
-- **Scheduler:** `app/utils/scheduled_tasks.py` — job `send_base_telemetry_heartbeat` (daily).
-- **Startup:** In `create_app`, after scheduler start, call `send_base_first_seen()` once per install.
-
-## Sink Configuration
-
-- Base and detailed telemetry are emitted through the same OTLP sender in `app/telemetry/service.py`.
-- Required configuration:
-  - `GRAFANA_OTLP_ENDPOINT`
-  - `GRAFANA_OTLP_TOKEN`
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` + `OTEL_EXPORTER_OTLP_TOKEN` to export traces/metrics to **your** collector. That path is independent of the install census opt-in.

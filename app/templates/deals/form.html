@@ -105,7 +105,7 @@
         </div>
 
         <div class="mt-6 flex flex-wrap gap-2">
-            <button type="submit" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+            <button type="submit" class="btn btn-primary">
                 {{ _('Save Deal') }}
             </button>
             <a href="{% if deal %}{{ url_for('deals.view_deal', deal_id=deal.id) }}{% else %}{{ url_for('deals.list_deals') }}{% endif %}" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors">
