@@ -1,330 +1,230 @@
 """
-Consent-aware telemetry service backed by Grafana Cloud OTLP.
+Consent-aware install census client (Home Assistant–style).
 
-- Base telemetry is always-on and anonymous per installation.
-- Detailed analytics is sent only when the user opted in.
+- Opt-in only: nothing is sent unless the admin enabled anonymous usage statistics.
+- Fixed JSON schema posted to the first-party census receiver (no Grafana/OTLP).
+- Detailed product event streaming is a no-op in v1 (local consent helpers retained).
 """
 
-import base64
+from __future__ import annotations
+
 import json
 import logging
 import os
 import platform
-import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
+from urllib import error as urlerror
 from urllib import request
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-BASE_SCHEMA_KEYS = frozenset(
+CENSUS_SCHEMA_VERSION = 1
+CENSUS_PAYLOAD_KEYS = frozenset(
     {
         "install_id",
-        "telemetry_fingerprint",
+        "event",
         "app_version",
-        "platform",
-        "os_version",
-        "architecture",
-        "locale",
-        "timezone",
-        "first_seen_at",
-        "last_seen_at",
-        "heartbeat_at",
-        "release_channel",
         "deployment_type",
+        "platform",
+        "architecture",
+        "release_channel",
+        "locale",
+        "schema_version",
     }
 )
 
+# Backward-compatible name used by older tests/docs
+BASE_SCHEMA_KEYS = CENSUS_PAYLOAD_KEYS
+
 
 def is_detailed_analytics_enabled() -> bool:
+    """Historical name: same opt-in gate as install census sharing."""
     from app.utils.telemetry import is_telemetry_enabled
 
     return is_telemetry_enabled()
 
 
-def _build_base_telemetry_payload(event_kind: str) -> Dict[str, Any]:
+def is_census_enabled() -> bool:
+    """True when the admin opted in to share anonymous usage statistics."""
+    from app.utils.telemetry import is_telemetry_enabled
+
+    return is_telemetry_enabled()
+
+
+def _census_debug_logging_enabled() -> bool:
+    return (os.getenv("CENSUS_DEBUG_LOGGING", "") or os.getenv("OTEL_DEBUG_LOGGING", "false")).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _normalize_locale() -> str:
+    raw = (os.getenv("LANG") or os.getenv("LC_ALL") or "unknown").strip()
+    if not raw or raw == "unknown":
+        return "unknown"
+    # Strip encoding suffix (en_US.UTF-8 -> en_US) and keep up to 16 chars
+    base = raw.split(".", 1)[0].replace("-", "_")
+    return (base or "unknown")[:16]
+
+
+def _build_census_payload(event_kind: str) -> Dict[str, Any]:
     from app.config.analytics_defaults import get_analytics_config
     from app.utils.installation import get_installation_config
-    from app.utils.telemetry import get_telemetry_fingerprint
+
+    if event_kind not in ("first_seen", "heartbeat"):
+        raise ValueError(f"invalid census event: {event_kind}")
 
     config = get_analytics_config()
     inst = get_installation_config()
-    now = datetime.now(timezone.utc).isoformat()
+    locale = _normalize_locale()
+    # Prefer en_US style (5 chars) when available
+    if len(locale) >= 5 and locale[2:3] in ("_", "-"):
+        locale = locale[:5].replace("-", "_")
 
-    first_seen = inst.get_base_first_seen_sent_at() or now
     payload = {
-        "install_id": inst.get_install_id(),
-        "telemetry_fingerprint": get_telemetry_fingerprint(),
-        "app_version": config.get("app_version", "unknown"),
-        "platform": platform.system(),
-        "os_version": platform.release(),
-        "architecture": platform.machine(),
-        "locale": (os.getenv("LANG") or os.getenv("LC_ALL") or "unknown")[:5] or "unknown",
-        "timezone": os.getenv("TZ", "UTC"),
-        "first_seen_at": first_seen,
-        "last_seen_at": now,
-        "heartbeat_at": now,
-        "release_channel": os.getenv("RELEASE_CHANNEL", "default"),
+        "install_id": str(inst.get_install_id()),
+        "event": event_kind,
+        "app_version": str(config.get("app_version") or "unknown")[:64],
         "deployment_type": "docker" if os.path.exists("/.dockerenv") else "native",
+        "platform": (platform.system() or "unknown")[:64],
+        "architecture": (platform.machine() or "unknown")[:64],
+        "release_channel": (os.getenv("RELEASE_CHANNEL") or "default")[:32],
+        "locale": locale,
+        "schema_version": CENSUS_SCHEMA_VERSION,
     }
-    if event_kind == "first_seen":
-        payload["first_seen_at"] = now
-    return payload
+    return {k: payload[k] for k in sorted(CENSUS_PAYLOAD_KEYS)}
 
 
-def _otlp_enabled() -> bool:
+# Alias for older call sites / tests
+def _build_base_telemetry_payload(event_kind: str) -> Dict[str, Any]:
+    return _build_census_payload(event_kind)
+
+
+def _census_ping_url() -> Optional[str]:
     from app.config.analytics_defaults import get_analytics_config
 
-    config = get_analytics_config()
-    endpoint = config.get("otel_exporter_otlp_endpoint") or os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-    token = config.get("otel_exporter_otlp_token") or os.getenv("OTEL_EXPORTER_OTLP_TOKEN", "")
-    return bool(endpoint and token)
+    base = (get_analytics_config().get("census_url") or "").strip().rstrip("/")
+    if not base:
+        return None
+    return f"{base}/v1/ping"
 
 
-def _build_otlp_auth_header(token: str) -> str:
-    """
-    Build OTLP Authorization header from a single token input.
-    Accepted token formats:
-    - "Basic <base64>"
-    - "<instance_id>:<token>"  -> converted to Basic
-    - "<base64blob>"           -> treated as Basic payload
-    """
-    value = (token or "").strip()
-    if value.lower().startswith("basic "):
-        return value
-    if ":" in value:
-        encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
-        return f"Basic {encoded}"
-    return f"Basic {value}"
-
-
-def _telemetry_debug_logging_enabled() -> bool:
-    return (os.getenv("OTEL_DEBUG_LOGGING", "false") or "").strip().lower() in {"1", "true", "yes", "on"}
-
-
-def _remove_pii(properties: Dict[str, Any]) -> Dict[str, Any]:
-    pii_keys = {"email", "username", "ip", "ip_address", "full_name", "name", "password", "token"}
-    return {k: v for k, v in properties.items() if k.lower() not in pii_keys}
-
-
-def event_category_for_event_name(event_name: str) -> str:
-    """First segment of dotted event names; product analytics screen events use analytics."""
-    if event_name.startswith("$"):
-        return "analytics"
-    if "." in event_name:
-        return event_name.split(".", 1)[0]
-    return "general"
-
-
-def _otlp_correlation_attributes(event_name: str) -> List[Dict[str, Any]]:
-    """trace_id, span_id, event_category for OTLP log records (no PII)."""
-    rows = [
-        {"key": "event_category", "value": {"stringValue": event_category_for_event_name(event_name)}},
-    ]
-    try:
-        from app.telemetry.otel_setup import get_trace_context_for_logs, is_otel_tracing_active
-
-        if is_otel_tracing_active():
-            ctx = get_trace_context_for_logs()
-            tid = ctx.get("trace_id")
-            sid = ctx.get("span_id")
-            if tid:
-                rows.append({"key": "trace_id", "value": {"stringValue": tid}})
-            if sid:
-                rows.append({"key": "span_id", "value": {"stringValue": sid}})
-    except Exception:
-        pass
-    return rows
-
-
-def _to_otlp_any_value(value: Any) -> Dict[str, Any]:
-    if isinstance(value, bool):
-        return {"boolValue": value}
-    if isinstance(value, int):
-        return {"intValue": str(value)}
-    if isinstance(value, float):
-        return {"doubleValue": value}
-    return {"stringValue": str(value)}
-
-
-def _build_otlp_logs_payload(
-    event_name: str,
-    identity: str,
-    detailed: bool,
-    safe_props: Dict[str, Any],
-    service_version: str,
-) -> Dict[str, Any]:
-    now_nanos = str(int(time.time() * 1_000_000_000))
-    resource_attributes = [
-        {"key": "service.name", "value": {"stringValue": "timetracker"}},
-        {"key": "service.version", "value": {"stringValue": str(service_version or "unknown")}},
-        {"key": "deployment.environment", "value": {"stringValue": os.getenv("FLASK_ENV", "production")}},
-    ]
-    record_attributes = [
-        {"key": "event_name", "value": {"stringValue": event_name}},
-        {"key": "identity", "value": {"stringValue": str(identity)}},
-        {"key": "detailed", "value": {"boolValue": bool(detailed)}},
-    ]
-    record_attributes.extend(_otlp_correlation_attributes(event_name))
-    for key, value in safe_props.items():
-        record_attributes.append({"key": str(key), "value": _to_otlp_any_value(value)})
-
-    return {
-        "resourceLogs": [
-            {
-                "resource": {"attributes": resource_attributes},
-                "scopeLogs": [
-                    {
-                        "scope": {"name": "timetracker.telemetry"},
-                        "logRecords": [
-                            {
-                                "timeUnixNano": now_nanos,
-                                "severityText": "INFO",
-                                "body": {"stringValue": event_name},
-                                "attributes": record_attributes,
-                            }
-                        ],
-                    }
-                ],
-            }
-        ]
-    }
-
-
-def _send_otlp_event(event_name: str, identity: str, properties: Dict[str, Any], detailed: bool) -> bool:
-    from app.config.analytics_defaults import get_analytics_config
-
-    config = get_analytics_config()
-    endpoint = config.get("otel_exporter_otlp_endpoint") or os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
-    token = config.get("otel_exporter_otlp_token") or os.getenv("OTEL_EXPORTER_OTLP_TOKEN", "")
-
-    if not endpoint or not token:
-        if _telemetry_debug_logging_enabled():
-            logger.info(
-                "telemetry.skip event=%s reason=missing_otlp_config endpoint_set=%s token_set=%s",
-                event_name,
-                bool(endpoint),
-                bool(token),
-            )
+def _post_census_payload(payload: Dict[str, Any]) -> bool:
+    """POST fixed census JSON. Fail-open: never raise to callers."""
+    url = _census_ping_url()
+    if not url:
+        if _census_debug_logging_enabled():
+            logger.info("census.skip reason=missing_census_url event=%s", payload.get("event"))
         return False
 
-    # Support OTEL-style base endpoint by auto-targeting logs path.
-    endpoint = endpoint.rstrip("/")
-    if endpoint.endswith("/otlp"):
-        endpoint = f"{endpoint}/v1/logs"
-    elif not endpoint.endswith("/v1/logs"):
-        endpoint = f"{endpoint}/v1/logs"
-
-    safe_props = _remove_pii(properties) if detailed else properties
-    payload = _build_otlp_logs_payload(
-        event_name=event_name,
-        identity=str(identity),
-        detailed=detailed,
-        safe_props=safe_props,
-        service_version=str(config.get("app_version", "unknown")),
-    )
-    body = json.dumps(payload).encode("utf-8")
-    auth_header = _build_otlp_auth_header(token)
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": auth_header,
-    }
-    if _telemetry_debug_logging_enabled():
-        parsed = urlparse(endpoint)
-        auth_mode = "basic_from_colon" if ":" in token and not token.lower().startswith("basic ") else "basic_direct"
-        logger.info(
-            "telemetry.send event=%s detailed=%s endpoint=%s://%s%s auth_mode=%s identity_len=%s props_count=%s",
-            event_name,
-            detailed,
-            parsed.scheme or "https",
-            parsed.netloc,
-            parsed.path,
-            auth_mode,
-            len(str(identity)),
-            len(safe_props),
-        )
+    body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    # Log exact payload for admin transparency (no secrets in schema)
+    logger.info("census.send url=%s payload=%s", urlparse(url)._replace(query="", fragment="").geturl(), payload)
 
     req = request.Request(
-        endpoint,
+        url,
         data=body,
         method="POST",
-        headers=headers,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": f"TimeTracker-Census/{payload.get('app_version', 'unknown')}",
+        },
     )
     try:
         with request.urlopen(req, timeout=5) as response:
-            if _telemetry_debug_logging_enabled():
-                logger.info("telemetry.ok event=%s status=%s", event_name, getattr(response, "status", "unknown"))
-            return True
+            status = getattr(response, "status", None) or response.getcode()
+            ok = int(status) in (200, 204)
+            if _census_debug_logging_enabled() or ok:
+                logger.info("census.ok event=%s status=%s", payload.get("event"), status)
+            return ok
+    except urlerror.HTTPError as exc:
+        logger.warning("census.fail event=%s status=%s", payload.get("event"), exc.code)
+        return False
     except Exception as exc:
-        logger.warning("telemetry.fail event=%s error=%s", event_name, exc)
+        logger.warning("census.fail event=%s error=%s", payload.get("event"), exc)
         return False
 
 
 def send_base_telemetry(payload: Dict[str, Any]) -> bool:
-    install_id = payload.get("install_id")
-    if not install_id:
+    """
+    Send a census payload.
+
+    Accepts either the new schema or a legacy base_telemetry dict (maps ``_event``).
+    """
+    if not is_census_enabled():
         return False
-    event_name = payload.get("_event", "base_telemetry.heartbeat")
-    props = {k: v for k, v in payload.items() if k != "_event"}
-    return _send_otlp_event(event_name=event_name, identity=str(install_id), properties=props, detailed=False)
+
+    data = dict(payload)
+    if "_event" in data and "event" not in data:
+        raw = str(data.pop("_event"))
+        if raw.endswith("first_seen"):
+            data["event"] = "first_seen"
+        else:
+            data["event"] = "heartbeat"
+
+    # Rebuild to guarantee allowlisted keys only when possible
+    event = data.get("event")
+    if event in ("first_seen", "heartbeat") and set(data.keys()) >= CENSUS_PAYLOAD_KEYS:
+        clean = {k: data[k] for k in CENSUS_PAYLOAD_KEYS}
+        return _post_census_payload(clean)
+
+    if event in ("first_seen", "heartbeat"):
+        try:
+            return _post_census_payload(_build_census_payload(event))
+        except Exception:
+            return False
+
+    if data.get("install_id"):
+        # Legacy callers: force rebuild as heartbeat
+        return _post_census_payload(_build_census_payload("heartbeat"))
+    return False
 
 
 def send_base_first_seen() -> bool:
+    """Send first_seen once per install when census is opted in."""
+    if not is_census_enabled():
+        return False
+
     from app.utils.installation import get_installation_config
 
     inst = get_installation_config()
     if inst.get_base_first_seen_sent_at():
         return False
-    payload = _build_base_telemetry_payload("first_seen")
-    payload["_event"] = "base_telemetry.first_seen"
-    payload["first_seen_at"] = datetime.now(timezone.utc).isoformat()
-    if send_base_telemetry(payload):
-        inst.set_base_first_seen_sent_at(payload["first_seen_at"])
+
+    payload = _build_census_payload("first_seen")
+    if _post_census_payload(payload):
+        inst.set_base_first_seen_sent_at(datetime.now(timezone.utc).isoformat())
         return True
     return False
 
 
 def send_base_heartbeat() -> bool:
-    payload = _build_base_telemetry_payload("heartbeat")
-    payload["_event"] = "base_telemetry.heartbeat"
-    return send_base_telemetry(payload)
+    """Daily heartbeat when census is opted in."""
+    if not is_census_enabled():
+        return False
+    payload = _build_census_payload("heartbeat")
+    return _post_census_payload(payload)
 
 
 def identify_user(user_id: Any, properties: Optional[Dict[str, Any]] = None) -> None:
-    if not is_detailed_analytics_enabled():
-        return
-    _send_otlp_event("analytics.identify", str(user_id), properties or {}, detailed=True)
+    """No-op: detailed product analytics streaming removed (census-only v1)."""
+    return
 
 
 def send_analytics_event(user_id: Any, event_name: str, properties: Optional[Dict[str, Any]] = None) -> None:
-    if not is_detailed_analytics_enabled():
-        return
-    from app.config.analytics_defaults import get_analytics_config
-    from app.utils.installation import get_installation_config
-    from app.utils.telemetry import get_telemetry_fingerprint
+    """No-op: detailed product analytics streaming removed (census-only v1)."""
+    return
 
-    config = get_analytics_config()
-    enhanced = dict(properties or {})
-    enhanced["install_id"] = get_installation_config().get_install_id()
-    enhanced["telemetry_fingerprint"] = get_telemetry_fingerprint()
-    enhanced["environment"] = os.getenv("FLASK_ENV", "production")
-    enhanced["app_version"] = config.get("app_version")
-    enhanced["deployment_method"] = "docker" if os.path.exists("/.dockerenv") else "native"
 
-    try:
-        from flask import request as flask_request
-
-        if flask_request:
-            enhanced["current_url"] = flask_request.url
-            enhanced["host"] = flask_request.host
-            enhanced["pathname"] = flask_request.path
-            enhanced["browser"] = getattr(flask_request.user_agent, "browser", None)
-            enhanced["device_type"] = (
-                "mobile" if getattr(flask_request.user_agent, "platform", None) in ["android", "iphone"] else "desktop"
-            )
-            enhanced["os"] = getattr(flask_request.user_agent, "platform", None)
-    except Exception:
-        pass
-
-    _send_otlp_event(event_name=event_name, identity=str(user_id), properties=enhanced, detailed=True)
+def event_category_for_event_name(event_name: str) -> str:
+    """Kept for callers that categorize event names locally."""
+    if event_name.startswith("$"):
+        return "analytics"
+    if "." in event_name:
+        return event_name.split(".", 1)[0]
+    return "general"

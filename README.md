@@ -581,22 +581,15 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 - Helps identify and fix bugs quickly
 - **Opt-in:** Set `SENTRY_DSN` environment variable
 
-#### 4. **Product Analytics** (Optional - Grafana OTLP)
-- Tracks feature usage and user behavior patterns with advanced features:
-  - **Person Properties**: Role, auth method, login history
-  - **Group Analytics**: Segment by version, platform, deployment
-  - **Rich Context**: Browser, device, environment on every event
-- **Sink config:** Set `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`
+#### 4. **Install census** (Optional, anonymous)
+- Opt-in daily phone-home to the project’s first-party census (`POST /v1/ping`)
+- Fixed schema: install UUID, app version, platform, architecture, deployment type, locale
+- **No Grafana / vendor OTLP phone-home**
+- **No PII:** no emails, hostnames, project/time content
+- **Opt-in:** setup wizard or Admin → Usage statistics / `ENABLE_TELEMETRY=true`
+- Hosted by the project when you opt in · architecture: [`docs/telemetry-architecture.md`](docs/telemetry-architecture.md)
 
-**Rollouts and kill switches** in this application are not driven by remote PostHog feature flags. Use **environment variables** and [`app/config.py`](app/config.py) (for example `DEMO_MODE`, `ALLOW_SELF_REGISTER`, `ENABLE_TELEMETRY`, `SINGLE_ACTIVE_TIMER`). **Per-user UI visibility** preferences are stored on the user record in the database, not in PostHog. With **`DEMO_MODE`**, the auto-created login is a standard **user** (no admin or settings access); see [`docs/deploy/RENDER.md`](docs/deploy/RENDER.md) for demo setup and upgrading old demo databases.
-
-#### 5. **Installation Telemetry** (Optional, Anonymous)
-- Sends anonymous installation data via Grafana OTLP with:
-  - Anonymized fingerprint (SHA-256 hash, cannot be reversed)
-  - Application version
-  - Platform information
-- **No PII:** No IP addresses, usernames, or business data
-- **Opt-in:** Set `ENABLE_TELEMETRY=true` for detailed analytics; base telemetry remains anonymous
+**Rollouts and kill switches** use **environment variables** and [`app/config.py`](app/config.py) (for example `DEMO_MODE`, `ALLOW_SELF_REGISTER`, `ENABLE_TELEMETRY`, `SINGLE_ACTIVE_TIMER`). **Per-user UI visibility** preferences are stored on the user record. With **`DEMO_MODE`**, the auto-created login is a standard **user** (no admin or settings access); see [`docs/deploy/RENDER.md`](docs/deploy/RENDER.md).
 
 ### How to Enable Analytics
 
@@ -605,19 +598,17 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
 SENTRY_TRACES_RATE=0.1  # 10% sampling for performance traces
 
-# Configure Grafana Cloud OTLP sink (optional)
-GRAFANA_OTLP_ENDPOINT=https://otlp-gateway-prod-eu-west-2.grafana.net/otlp/v1/logs
-GRAFANA_OTLP_TOKEN=your-grafana-otlp-token
-
-# Enable detailed analytics (optional)
+# Share anonymous install census (optional; also toggle in Admin)
 ENABLE_TELEMETRY=true
-TELE_SALT=your-unique-salt
-APP_VERSION=1.0.0
+
+# Optional: export traces/metrics to YOUR OpenTelemetry collector
+OTEL_EXPORTER_OTLP_ENDPOINT=https://your-collector.example/otlp
+OTEL_EXPORTER_OTLP_TOKEN=your-token
 ```
 
-### Self-Hosting Analytics
+### Self-Hosting Monitoring
 
-You can self-host all analytics services for complete control:
+You can self-host Prometheus (and optional dashboards) for complete control:
 
 ```bash
 # Use docker-compose with monitoring profile
@@ -626,17 +617,16 @@ docker-compose --profile monitoring up -d
 
 This starts:
 - **Prometheus** — Metrics collection and storage
-- **Grafana** — Visualization dashboards
-- **Loki** (optional) — Log aggregation
-- **Promtail** (optional) — Log shipping
+- **Local Grafana** (optional profile) — Visualization of *your* Prometheus data
+- **Loki** / **Promtail** (optional) — Log aggregation
 
 ### Privacy & Data Protection
 
-> **Telemetry**: TimeTracker can optionally send anonymized usage data to help improve the product (errors, feature usage, install counts). All telemetry is **opt-in**. No personal data is collected. To disable telemetry, set `ENABLE_TELEMETRY=false` or simply don't set the environment variable (disabled by default).
+> **Telemetry**: TimeTracker can optionally send an anonymous install census ping (version/platform). Sharing is **opt-in** and off by default. No personal data is collected. Disable via Admin or leave `ENABLE_TELEMETRY` unset/`false`.
 
 **What we DON'T collect:**
 - ❌ Email addresses or usernames
-- ❌ IP addresses
+- ❌ Stored IP addresses (country may be derived at the census edge only)
 - ❌ Project names or descriptions
 - ❌ Time entry notes or client data
 - ❌ Any personally identifiable information (PII)

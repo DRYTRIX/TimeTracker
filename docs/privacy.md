@@ -7,7 +7,7 @@ This document describes how TimeTracker collects, uses, and protects data throug
 TimeTracker is designed with privacy as a core principle. All analytics features are either:
 1. **Local-only** (structured logging)
 2. **Self-hosted** (Prometheus metrics)
-3. **Optional and opt-in** (Grafana OTLP detailed analytics, Sentry)
+3. **Optional and opt-in** (install census, Sentry)
 
 ## Data Collection
 
@@ -74,36 +74,23 @@ When enabled, sends error reports to Sentry.
 **Retention:** Based on your Sentry plan (typically 90 days)  
 **Access:** Team members with Sentry access
 
-#### 4. Base Telemetry (Minimal) - Anonymous Installation Telemetry
-**Purpose:** Install footprint and distribution (version, platform, active installs).
+#### 4. Install census - Optional & Opt-In
+**Default:** Disabled (setup wizard / Admin → Usage statistics / `ENABLE_TELEMETRY`)  
+**Purpose:** Anonymous active-install counts and version/platform mix for the TimeTracker project.
 
 **Data collected (no PII):**
-- Install ID (random UUID), app version, platform, OS version, architecture
-- Locale, timezone, deployment type, first/last seen, heartbeat timestamp
+- Install ID (random UUID), app version, platform, architecture
+- Deployment type (`docker` / `native`), release channel, locale
+- `first_seen` once, then a daily `heartbeat`
 
-**Not collected:** Raw IP (stored), email, usernames, feature usage, paths, business data
+**Not collected:** Email, usernames, hostnames, URLs, feature usage paths, project/time content, stored IP  
+**Note:** The census receiver may derive a country code from edge headers; raw IP is not stored on the install record.
 
-**Storage:** Grafana OTLP sink (if configured)  
-**Retention:** Recommend 12 months  
-**Access:** Product/ops for install analytics
+**Storage:** Project-operated census service  
+**Retention:** Idle installs purged after ~60 days  
+**Access:** Project maintainers only (aggregates; not your business data)
 
-#### 5. Detailed Analytics (Grafana OTLP) - Optional & Opt-In
-**Default:** Disabled (user must opt in via Admin → Privacy & Analytics)  
-**Requires:** OTLP endpoint/token configured and user enabling "detailed analytics"
-
-When opted in, tracks product usage and feature adoption.
-
-**Data collected:**
-- Event names (e.g. "timer.started", "project.created"), internal user ID, install_id
-- Feature usage metadata, session context, page views (pathnames)
-
-**Not collected:** Email, usernames, time entry content, client/project names, stored IP
-
-**Storage:** Grafana Cloud OTLP backend (or self-hosted OTLP receiver)  
-**Retention:** Per your Grafana retention policy  
-**Access:** Team members with Grafana access
-
-**Consent:** You can turn detailed analytics off anytime in Admin → Settings or Admin → Telemetry. Base telemetry (minimal) continues; no product events are sent when opted out.
+**Consent:** Nothing is sent unless you opt in. Turn off anytime in Admin → Settings or Usage statistics.
 
 ## Anonymization & Hashing
 
@@ -136,14 +123,16 @@ When you enable optional services, data is sent to:
 | Service | Data Sent | Purpose | Control |
 |---------|-----------|---------|---------|
 | Sentry | Errors, request context | Error monitoring | Set `SENTRY_DSN` |
-| Grafana OTLP | Base telemetry + product events | Product analytics | Set `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN` |
+| Install census | Anonymous install heartbeat | Field install overview | Opt in via Admin / `ENABLE_TELEMETRY` |
 
 ### Self-Hosting
 
-You can self-host all optional services:
+You can self-host optional operational services:
 - **Sentry**: https://develop.sentry.dev/self-hosted/
-- **Grafana/OTLP receiver**: Use Grafana Cloud or self-host an OTLP-compatible receiver
 - **Prometheus**: Already self-hosted by default
+- **Operator OTLP**: Point `OTEL_EXPORTER_OTLP_*` at your own collector
+
+The install census (if you opt in) is received by the TimeTracker project’s hosted service. You do not install or run a census server.
 
 ## Your Rights (GDPR Compliance)
 
@@ -153,7 +142,7 @@ TimeTracker is designed to be GDPR-compliant. You have the right to:
 - **Logs**: Access files in `logs/` directory
 - **Metrics**: Query your Prometheus instance
 - **Sentry**: Export data from Sentry UI
-- **Grafana telemetry**: Export/query from Grafana stack
+- **Install census**: Project maintainers see aggregates only; contact them with your `install_id` if you need erasure help
 
 ### 2. Rectify Your Data
 Contact your TimeTracker administrator to correct inaccurate data.
@@ -173,18 +162,14 @@ Data automatically expires based on retention settings.
 #### Sentry
 Use Sentry's data deletion features or contact support.
 
-#### Grafana telemetry
-Use your Grafana data retention/deletion policy and tooling.
-
-#### Telemetry
-Set `ENABLE_TELEMETRY=false` to stop sending data. To delete existing telemetry data, contact the telemetry service operator with your fingerprint hash.
+#### Install census
+Set `ENABLE_TELEMETRY=false` (or disable in Admin) to stop sending. Idle census rows expire after ~60 days; contact the project with your `install_id` for earlier deletion.
 
 ### 4. Export Your Data
 All data can be exported:
 - **Logs**: Copy files from `logs/` directory
 - **Metrics**: Query and export from Prometheus
 - **Sentry**: Use Sentry export features
-- **Grafana telemetry**: Use Grafana export/query features
 
 ### 5. Opt-Out
 To opt out of all optional analytics:
@@ -192,10 +177,10 @@ To opt out of all optional analytics:
 ```bash
 # .env file
 SENTRY_DSN=
-GRAFANA_OTLP_ENDPOINT=
-GRAFANA_OTLP_TOKEN=
 ENABLE_TELEMETRY=false
 ```
+
+Also uncheck **Share anonymous usage statistics** in Admin → Settings.
 
 ## Data Security
 
@@ -203,20 +188,19 @@ ENABLE_TELEMETRY=false
 - Logs: Local filesystem only (no transit)
 - Metrics: Scraped via HTTP/HTTPS (configure TLS in Prometheus)
 - Sentry: HTTPS only
-- Grafana OTLP: HTTPS only
-- Telemetry: HTTPS only
+- Install census: HTTPS only
 
 ### At Rest
 - **Logs**: Protected by filesystem permissions (use encryption at rest if required)
 - **Metrics**: Protected by Prometheus access controls
 - **Sentry**: Protected by Sentry (encrypted at rest)
-- **Grafana telemetry**: Protected by your Grafana backend
+- **Install census**: Protected by the census host (admin token for aggregates)
 
 ### Access Controls
 - Logs: Require server filesystem access
-- Metrics: Require Prometheus/Grafana access
+- Metrics: Require Prometheus access
 - Sentry: Require Sentry account with appropriate permissions
-- Grafana telemetry: Require Grafana account with appropriate permissions
+- Install census: Require census `ADMIN_TOKEN` for stats (no public raw install list)
 
 ## Data Minimization
 
@@ -231,8 +215,7 @@ TimeTracker follows data minimization principles:
 ## Consent & Transparency
 
 ### Explicit Consent Required
-- Installation telemetry (`ENABLE_TELEMETRY`)
-- Product analytics sink (`GRAFANA_OTLP_ENDPOINT` + `GRAFANA_OTLP_TOKEN`)
+- Install census (`ENABLE_TELEMETRY` / Admin toggle)
 - Error monitoring (`SENTRY_DSN`)
 
 ### Implicit Consent
@@ -252,9 +235,9 @@ TimeTracker is not intended for use by children under 16. We do not knowingly co
 
 If you enable optional services hosted outside your region:
 - **Sentry**: Data may be transferred to US/EU Sentry servers
-- **Grafana telemetry**: Data location depends on your Grafana region/stack
+- **Install census**: Data is stored where the project hosts the census receiver
 
-Use self-hosted instances to keep data in your region.
+Use self-hosted Sentry / your own OTLP collector to keep operational data in your region.
 
 ## Changes to This Policy
 
@@ -263,7 +246,7 @@ This privacy policy may be updated. Changes will be:
 2. Announced in release notes
 3. Reflected in this document
 
-Last updated: 2025-10-20
+Last updated: 2025-12-01
 
 ## Contact
 
@@ -284,7 +267,7 @@ For privacy-related questions:
 ## Frequently Asked Questions
 
 ### Can I disable all analytics?
-You can disable optional analytics (Sentry and detailed telemetry). Local logs and Prometheus metrics are essential for operation but stay on your infrastructure.
+You can disable optional analytics (Sentry and install census). Local logs and Prometheus metrics are essential for operation but stay on your infrastructure.
 
 ### Where is my data stored?
 - **Logs**: Your server's filesystem
@@ -293,10 +276,10 @@ You can disable optional analytics (Sentry and detailed telemetry). Local logs a
 
 ### Can someone else see my data?
 Only if you:
-1. Enable optional cloud services (Sentry, Grafana OTLP)
+1. Enable optional cloud services (Sentry) or share the install census
 2. Grant them access to your infrastructure
 
-Self-hosted deployments are completely private.
+Self-hosted deployments with census disabled are completely private from the project maintainers.
 
 ### How do I delete all analytics data?
 ```bash
@@ -309,8 +292,6 @@ rm -rf logs/*.jsonl*
 # Remove optional service configurations
 # Edit .env and remove:
 # - SENTRY_DSN
-# - GRAFANA_OTLP_ENDPOINT
-# - GRAFANA_OTLP_TOKEN
 # - ENABLE_TELEMETRY
 
 # Restart application
@@ -318,10 +299,7 @@ docker-compose up -d
 ```
 
 ### Is my business data collected?
-No. Analytics collect:
-- Usage patterns (which features are used)
-- Technical metrics (performance, errors)
-- User IDs (internal references only)
+No. The install census collects only anonymous install dimensions (version/platform). Local metrics stay on your server.
 
 Not collected:
 - Project names or descriptions
