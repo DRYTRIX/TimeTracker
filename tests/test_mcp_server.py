@@ -246,3 +246,65 @@ def test_log_time_preview_then_confirm_and_unconfirmed_approval(monkeypatch):
         assert out2["created"]["time_entry"]["id"] == 42
         assert out2["approval"]["success"] is True
         assert client.post.call_count == 3
+
+
+USER_PRESET = [
+    "read:users",
+    "read:projects",
+    "read:tasks",
+    "read:time_entries",
+    "write:time_entries",
+    "read:time_approvals",
+    "write:time_approvals",
+]
+
+
+def test_admin_with_user_preset_token_gets_user_toolset():
+    """An admin whose token only has the user preset (e.g. via dynamic registration) gets user tools."""
+    from mcp_server.server import _resolve_toolset
+
+    toolset, writes = _resolve_toolset({"is_admin": True, "token_scopes": USER_PRESET}, http_mode=True)
+    assert toolset == "user"
+    assert writes is True
+
+    toolset, _ = _resolve_toolset({"is_admin": True, "token_scopes": USER_PRESET + ["read:invoices"]}, http_mode=True)
+    assert toolset == "admin"
+
+    toolset, _ = _resolve_toolset({"is_admin": True, "token_scopes": ["admin:all"]}, http_mode=True)
+    assert toolset == "admin"
+
+    # Unknown scopes: role decides, the API still enforces.
+    toolset, _ = _resolve_toolset({"is_admin": True, "token_scopes": []}, http_mode=True)
+    assert toolset == "admin"
+
+
+def test_http_list_and_call_follow_token_scopes():
+    import asyncio
+
+    from mcp_server import server
+
+    mcp = server.create_mcp(http_mode=True)
+    try:
+        admin_user_scopes = {"is_admin": True, "role_names": ["admin"], "token_scopes": USER_PRESET}
+        admin_full = {"is_admin": True, "role_names": ["admin"], "token_scopes": USER_PRESET + ["read:invoices"]}
+
+        with patch.object(type(mcp), "_current_me", return_value=admin_user_scopes):
+            names = {t.name for t in asyncio.run(mcp.list_tools())}
+            assert "log_time" in names
+            assert "list_invoices" not in names
+            with pytest.raises(RuntimeError, match="Unknown tool"):
+                asyncio.run(mcp.call_tool("list_invoices", {}))
+
+        with patch.object(type(mcp), "_current_me", return_value=admin_full):
+            names = {t.name for t in asyncio.run(mcp.list_tools())}
+            assert "list_invoices" in names
+    finally:
+        server.set_http_mode(False)
+
+
+def test_user_preset_matches_oauth_server():
+    """The sidecar's copy of the user preset must match the one the app grants."""
+    from app.routes.oauth_server import MCP_USER_SCOPES
+    from mcp_server.server import _USER_PRESET_SCOPES
+
+    assert set(MCP_USER_SCOPES.split(",")) == set(_USER_PRESET_SCOPES)

@@ -26,6 +26,30 @@ _WHOAMI_TTL_SECONDS = 60.0
 _WHOAMI_CACHE_PEPPER = b"mcp-whoami-cache"
 
 
+# Scopes of the user preset (MCP_USER_SCOPES in app/routes/oauth_server.py). A token with
+# only these cannot use admin tools, even if its owner is an admin: dynamic client
+# registration always grants this preset, so an admin connecting e.g. Claude that way
+# would otherwise see admin tools that all answer 403.
+_USER_PRESET_SCOPES = frozenset(
+    {
+        "read:users",
+        "read:projects",
+        "read:tasks",
+        "read:time_entries",
+        "write:time_entries",
+        "read:time_approvals",
+        "write:time_approvals",
+    }
+)
+
+
+def _has_admin_scopes(scopes: list[str]) -> bool:
+    """True if the token carries any scope beyond the user preset (unknown scopes count)."""
+    if not scopes:
+        return True  # scopes unknown: keep role-based behaviour, the API still enforces
+    return any(s not in _USER_PRESET_SCOPES for s in scopes)
+
+
 def _resolve_toolset(me: dict, *, http_mode: bool = False) -> tuple[str, bool]:
     """Return (toolset, allow_writes) from whoami payload and env overrides."""
     override = (os.environ.get("MCP_TOOLSET") or "auto").strip().lower()
@@ -39,6 +63,8 @@ def _resolve_toolset(me: dict, *, http_mode: bool = False) -> tuple[str, bool]:
         is_admin = True
     if not is_admin and any(r in ("admin", "super_admin") for r in role_names):
         is_admin = True
+    if is_admin and not _has_admin_scopes(scopes):
+        is_admin = False
 
     if override in ("user", "admin", "admin_readonly", "admin-readonly", "readonly"):
         if override in ("admin_readonly", "admin-readonly", "readonly"):
