@@ -200,8 +200,9 @@ class TestCensusV2Helpers:
             assert _deploy_target() == "native"
 
     def test_runtime_major_minor(self):
-        from app.telemetry.service import _runtime
         import sys
+
+        from app.telemetry.service import _runtime
 
         assert _runtime() == f"{sys.version_info.major}.{sys.version_info.minor}"
 
