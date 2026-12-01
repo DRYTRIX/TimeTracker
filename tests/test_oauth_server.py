@@ -191,3 +191,35 @@ def test_authorize_consent_csp_allows_client_redirect_origin(authenticated_clien
 
     assert "form-action 'self' http://localhost:3118" in csp
     assert "form-action 'self' http://localhost:3118" in report_only
+
+
+def test_authorize_consent_csp_allows_www_twin_of_client_redirect(app, authenticated_client, user):
+    """Cursor's web callback www.cursor.com answers 308 to cursor.com; both hops must pass form-action."""
+    with app.app_context():
+        rec, _ = OAuthApplication.create_application(
+            owner_user_id=user.id,
+            name="Cursor",
+            redirect_uris=["https://www.cursor.com/agents/mcp/oauth/callback"],
+            allowed_scopes="read:projects",
+            is_confidential=False,
+        )
+        db.session.add(rec)
+        db.session.commit()
+        client_id = rec.client_id
+    _, challenge = _pkce_pair()
+
+    resp = authenticated_client.get(
+        "/oauth/authorize",
+        query_string={
+            "client_id": client_id,
+            "redirect_uri": "https://www.cursor.com/agents/mcp/oauth/callback",
+            "response_type": "code",
+            "scope": "read:projects",
+            "state": "s",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        },
+    )
+    assert resp.status_code == 200
+    csp = resp.headers.get("Content-Security-Policy", "")
+    assert "form-action 'self' https://www.cursor.com https://cursor.com" in csp
