@@ -41,7 +41,7 @@
         <a href="#section-ldap" class="px-3 py-1.5 text-xs font-medium rounded-full bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark whitespace-nowrap">LDAP</a>
         <a href="#section-kiosk" class="px-3 py-1.5 text-xs font-medium rounded-full bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark whitespace-nowrap">Kiosk</a>
         <a href="#section-ai" class="px-3 py-1.5 text-xs font-medium rounded-full bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark whitespace-nowrap">AI Helper</a>
-        <a href="#section-analytics" class="px-3 py-1.5 text-xs font-medium rounded-full bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark whitespace-nowrap">Analytics</a>
+        <a href="#section-analytics" class="px-3 py-1.5 text-xs font-medium rounded-full bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark whitespace-nowrap">{{ _('Usage statistics') }}</a>
     </nav>
 </div>
 
@@ -927,9 +927,9 @@
                 </div>
             </div>
 
-            <!-- Analytics Settings -->
+            <!-- Usage statistics / portal privacy -->
             <div id="section-analytics">
-                <h2 class="text-lg font-semibold mb-4">{{ _('Privacy & Analytics') }}</h2>
+                <h2 class="text-lg font-semibold mb-4">{{ _('Privacy & usage statistics') }}</h2>
                 <div class="space-y-4">
                     <div class="flex items-center">
                         <input type="checkbox" name="portal_allowed_custom_domains" id="portal_allowed_custom_domains" {% if settings.portal_allowed_custom_domains %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -938,22 +938,28 @@
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark ml-6">
                         {{ _('When enabled, clients with a custom domain set will be resolved by Host header. See nginx/CUSTOM_DOMAINS.md for TLS setup.') }}
                     </p>
-                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">
-                        <strong>Minimal install telemetry (always on):</strong> Version, platform, and last-seen heartbeat so we can understand install footprint and distribution. No personal data.
-                    </p>
-                    <div class="flex items-center">
-                        <input type="checkbox" name="allow_analytics" id="allow_analytics" {% if settings.allow_analytics %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <label for="allow_analytics" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">Enable optional detailed analytics</label>
-                    </div>
-                    <div class="ml-6 text-xs text-text-muted-light dark:text-text-muted-dark space-y-1">
-                        <p>When enabled, we also collect:</p>
-                        <ul class="list-disc ml-4 space-y-0.5">
-                            <li>Feature usage (e.g. timer started, project created)</li>
-                            <li>Screens and pages visited</li>
-                            <li>Errors linked to usage context (no PII)</li>
-                        </ul>
-                        <p class="mt-2"><strong>Privacy:</strong> No email, usernames, time entry content, or client data. You can turn this off anytime.</p>
-                        <p>Same setting as the telemetry preference during initial setup.</p>
+
+                    <div class="rounded-xl border-2 {% if settings.allow_analytics %}border-green-500/40 bg-green-50/50 dark:bg-green-900/10{% else %}border-primary/30 bg-primary/5 dark:bg-primary/10{% endif %} p-4">
+                        <div class="flex items-start gap-3 mb-3">
+                            <div class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                                <i class="fas fa-chart-line" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ _('Help improve TimeTracker') }}</h3>
+                                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Anonymous install statistics (version and platform) help us prioritize fixes. Nothing is sent unless you enable this. Your projects and time data never leave this server.') }}</p>
+                            </div>
+                        </div>
+                        <label class="flex items-start cursor-pointer rounded-lg border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-3">
+                            <input type="checkbox" name="allow_analytics" id="allow_analytics" {% if settings.allow_analytics %}checked{% endif %} class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <span class="ml-3 text-sm">
+                                <span class="font-medium text-gray-900 dark:text-gray-100">{{ _('Share anonymous usage statistics') }}</span>
+                                <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Daily install ping only: version, platform, architecture. No personal or business data. Change anytime.') }}</span>
+                            </span>
+                        </label>
+                        <p class="mt-3 text-xs text-text-muted-light dark:text-text-muted-dark">
+                            {{ _('You can also manage this on') }}
+                            <a href="{{ url_for('admin.telemetry_dashboard') }}" class="text-primary hover:underline">{{ _('Admin → Usage statistics') }}</a>.
+                        </p>
                     </div>
                 </div>
             </div>

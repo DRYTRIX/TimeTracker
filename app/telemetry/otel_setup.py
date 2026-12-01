@@ -1,13 +1,14 @@
 """
-OpenTelemetry traces and OTLP metrics for TimeTracker.
+OpenTelemetry traces and OTLP metrics for TimeTracker (operator-owned only).
 
-Initialization is gated on OTLP credentials (same sources as manual log export).
+Initialization requires explicit ``OTEL_EXPORTER_OTLP_ENDPOINT`` +
+``OTEL_EXPORTER_OTLP_TOKEN`` environment variables pointing at the operator's
+own collector. There is no baked-in vendor (Grafana) sink.
+
 Feature flags: ENABLE_TRACING, ENABLE_METRICS (default true when unset).
 
-Export to the shared (baked-in) Grafana Cloud tenant additionally requires the
-telemetry opt-in (``is_telemetry_enabled`` / admin toggle / ENABLE_TELEMETRY).
-When the operator sets explicit ``OTEL_EXPORTER_OTLP_*`` env vars, export is
-allowed without the opt-in (they own the backend).
+Product install census is a separate opt-in HTTP phone-home (see
+``app.telemetry.service``); it does not use OTLP.
 
 Tests: Flask ``TESTING`` apps do not start network OTLP exporters (avoids background
 export threads and shutdown noise). Set ``OTEL_ENABLE_IN_TESTS=1`` for in-memory
@@ -108,21 +109,27 @@ def _normalize_otlp_base(endpoint: str) -> str:
     return base
 
 
+def _build_otlp_auth_header(token: str) -> str:
+    """Build OTLP Authorization header from Basic, instance:token, or base64 blob."""
+    import base64
+
+    value = (token or "").strip()
+    if value.lower().startswith("basic "):
+        return value
+    if ":" in value:
+        encoded = base64.b64encode(value.encode("utf-8")).decode("ascii")
+        return f"Basic {encoded}"
+    return f"Basic {value}"
+
+
 def resolve_otlp_connection() -> Optional[Tuple[str, Dict[str, str]]]:
     """
     Return (base_url, headers) for OTLP/HTTP exporters, or None if not configured.
 
-    Explicit ``OTEL_EXPORTER_OTLP_ENDPOINT`` + ``OTEL_EXPORTER_OTLP_TOKEN`` env vars
-    take precedence over baked-in release defaults. Sets ``_otlp_credentials_from_env``
-    accordingly so ``_export_allowed`` can skip the telemetry opt-in for operator-owned
-    backends.
-
-    Base URL has no trailing slash; traces/metrics append /v1/traces and /v1/metrics.
+    Only explicit ``OTEL_EXPORTER_OTLP_ENDPOINT`` + ``OTEL_EXPORTER_OTLP_TOKEN`` env
+    vars are used (operator-owned backend). No baked-in vendor credentials.
     """
     global _otlp_credentials_from_env
-
-    from app.config.analytics_defaults import get_analytics_config
-    from app.telemetry.service import _build_otlp_auth_header
 
     env_endpoint = (os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT") or "").strip()
     env_token = (os.getenv("OTEL_EXPORTER_OTLP_TOKEN") or "").strip()
@@ -131,16 +138,8 @@ def resolve_otlp_connection() -> Optional[Tuple[str, Dict[str, str]]]:
         headers = {"Authorization": _build_otlp_auth_header(env_token)}
         return _normalize_otlp_base(env_endpoint), headers
 
-    cfg = get_analytics_config()
-    endpoint = (cfg.get("otel_exporter_otlp_endpoint") or "").strip()
-    token = (cfg.get("otel_exporter_otlp_token") or "").strip()
-    if not endpoint or not token:
-        _otlp_credentials_from_env = False
-        return None
-
     _otlp_credentials_from_env = False
-    headers = {"Authorization": _build_otlp_auth_header(token)}
-    return _normalize_otlp_base(endpoint), headers
+    return None
 
 
 def invalidate_export_allowed_cache() -> None:
@@ -153,11 +152,8 @@ def _export_allowed() -> bool:
     """
     Whether OTLP export (and metric recording) should proceed.
 
-    Allowed when:
-    - Operator set explicit OTEL_EXPORTER_OTLP_* env credentials, or
-    - Telemetry opt-in is enabled (ENABLE_TELEMETRY / admin preference).
-
-    Result is cached for ``_EXPORT_ALLOWED_TTL_S`` so the hot path stays cheap.
+    Allowed only when the operator set explicit OTEL_EXPORTER_OTLP_* credentials
+    (their own collector). Product census opt-in does not enable OTLP export.
     """
     global _export_allowed_cache
 
@@ -168,16 +164,7 @@ def _export_allowed() -> bool:
         if now - ts < _EXPORT_ALLOWED_TTL_S:
             return val
 
-    if _otlp_credentials_from_env:
-        allowed = True
-    else:
-        try:
-            from app.utils.telemetry import is_telemetry_enabled
-
-            allowed = bool(is_telemetry_enabled())
-        except Exception:
-            allowed = False
-
+    allowed = bool(_otlp_credentials_from_env)
     _export_allowed_cache = (now, allowed)
     return allowed
 

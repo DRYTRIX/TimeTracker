@@ -91,80 +91,38 @@ class TestTelemetryEnabled:
 
 
 class TestSendTelemetryPing:
-    """Tests for sending telemetry pings"""
+    """Tests for sending census pings"""
 
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_send_ping_when_enabled(self, mock_send):
-        """Test sending telemetry ping when enabled"""
-        with patch.dict(
-            os.environ,
-            {
-                "ENABLE_TELEMETRY": "true",
-                "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com",
-                "OTEL_EXPORTER_OTLP_TOKEN": "test-token",
-                "APP_VERSION": "1.0.0",
-                "TELE_SALT": "test-salt",
-            },
-        ):
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
+    @patch("app.telemetry.service.send_base_first_seen", return_value=True)
+    def test_send_ping_when_enabled(self, mock_first, _configured):
+        with patch.dict(os.environ, {"ENABLE_TELEMETRY": "true", "APP_VERSION": "1.0.0", "TELE_SALT": "test-salt"}):
             result = send_telemetry_ping("install")
             assert result is True
-            assert mock_send.called
+            assert mock_first.called
 
-            call_args = mock_send.call_args
-            assert call_args[1]["event_name"] == "telemetry.install"
-            assert "identity" in call_args[1]
-            assert "properties" in call_args[1]
-
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_no_ping_when_disabled(self, mock_send):
-        """Test that no ping is sent when telemetry is disabled"""
+    def test_no_ping_when_disabled(self):
         with patch.dict(os.environ, {"ENABLE_TELEMETRY": "false"}):
             result = send_telemetry_ping("install")
             assert result is False
-            assert not mock_send.called
 
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_no_ping_when_no_sink_config(self, mock_send):
-        """Test that no ping is sent when OTLP sink is not set."""
-        with patch.dict(
-            os.environ, {"ENABLE_TELEMETRY": "true", "OTEL_EXPORTER_OTLP_ENDPOINT": "", "OTEL_EXPORTER_OTLP_TOKEN": ""}
-        ):
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=False)
+    def test_no_ping_when_no_census_url(self, _configured):
+        with patch.dict(os.environ, {"ENABLE_TELEMETRY": "true"}):
             result = send_telemetry_ping("install")
             assert result is False
-            assert not mock_send.called
 
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_ping_forwards_extra_data(self, mock_send):
-        """Test that telemetry ping forwards custom event data."""
-        with patch.dict(
-            os.environ,
-            {
-                "ENABLE_TELEMETRY": "true",
-                "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com",
-                "OTEL_EXPORTER_OTLP_TOKEN": "test-token",
-                "APP_VERSION": "1.0.0",
-                "TELE_SALT": "test-salt",
-            },
-        ):
-            send_telemetry_ping("install", extra_data={"test": "value"})
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
+    @patch("app.telemetry.service.send_base_heartbeat", return_value=True)
+    def test_health_ping_uses_heartbeat(self, mock_hb, _configured):
+        with patch.dict(os.environ, {"ENABLE_TELEMETRY": "true"}):
+            assert send_telemetry_ping("health", extra_data={"test": "value"}) is True
+            mock_hb.assert_called_once()
 
-            call_args = mock_send.call_args
-            properties = call_args[1]["properties"]
-            assert properties["test"] == "value"
-
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_ping_handles_network_errors_gracefully(self, mock_send):
-        """Test that network errors don't crash the application"""
-        mock_send.side_effect = Exception("Network error")
-
-        with patch.dict(
-            os.environ,
-            {
-                "ENABLE_TELEMETRY": "true",
-                "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com",
-                "OTEL_EXPORTER_OTLP_TOKEN": "test-token",
-            },
-        ):
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
+    @patch("app.telemetry.service.send_base_first_seen", side_effect=Exception("Network error"))
+    def test_ping_handles_network_errors_gracefully(self, _mock_first, _configured):
+        with patch.dict(os.environ, {"ENABLE_TELEMETRY": "true"}):
             result = send_telemetry_ping("install")
             assert result is False
 

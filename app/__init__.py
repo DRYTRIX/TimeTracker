@@ -971,16 +971,15 @@ def create_app(config=None):
     except Exception as e:
         app.logger.warning(f"Could not init performance logging: {e}")
 
-    # Load analytics configuration (embedded at build time)
-    from app.config.analytics_defaults import get_analytics_config, has_analytics_configured
+    # Load census / analytics configuration (embedded at build time)
+    from app.config.analytics_defaults import get_analytics_config, has_census_configured
 
     analytics_config = get_analytics_config()
 
-    # Log analytics status (for transparency)
-    if has_analytics_configured():
-        app.logger.info("TimeTracker with analytics configured (telemetry opt-in via admin dashboard)")
+    if has_census_configured():
+        app.logger.info("Install census URL configured (opt-in anonymous usage statistics via admin)")
     else:
-        app.logger.info("TimeTracker build without analytics configuration")
+        app.logger.info("Install census URL not configured in this build")
 
     # Initialize Sentry for error monitoring
     # Priority: Env var > Built-in default > Disabled

@@ -54,7 +54,7 @@
                             <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                             </svg>
-                            <span>{{ _('Anonymous telemetry (opt-in)') }}</span>
+                            <span>{{ _('Optional anonymous usage statistics') }}</span>
                         </div>
                         <div class="flex items-start text-sm text-text-muted-light dark:text-text-muted-dark">
                             <svg class="h-5 w-5 text-green-500 mr-2 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
@@ -298,37 +298,44 @@
                     <!-- Step 7: Privacy & finish -->
                     <div class="wizard-step hidden" data-step="7">
                         <h2 class="font-display text-xl font-bold tracking-tight">{{ _('Privacy & finish') }}</h2>
-                        <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Choose whether to help improve TimeTracker with anonymous usage data.') }}</p>
-                        <div class="mt-4 bg-background-light dark:bg-gray-700 border border-border-light dark:border-border-dark rounded-lg p-4">
-                            <div class="mb-3">
-                                <label class="flex items-start cursor-pointer">
-                                    <input type="checkbox" name="telemetry_enabled" class="mt-1 h-4 w-4 text-primary border-border-light dark:border-border-dark rounded focus:ring-primary">
-                                    <span class="ml-3 text-sm">
-                                        <span class="font-medium">{{ _('Enable anonymous telemetry') }}</span>
-                                        <span class="block text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Help us understand usage patterns to improve TimeTracker') }}</span>
-                                    </span>
-                                </label>
+                        <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Almost done. You can optionally help improve TimeTracker — completely anonymous, and off unless you choose it.') }}</p>
+                        <div class="mt-4 rounded-xl border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 p-5">
+                            <div class="flex items-start gap-3 mb-3">
+                                <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                                    <i class="fas fa-chart-line" aria-hidden="true"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-text-light dark:text-text-dark">{{ _('Help improve TimeTracker') }}</h3>
+                                    <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Knowing which versions and platforms are in use helps us prioritize fixes and releases. Your projects, clients, and time entries stay on your server.') }}</p>
+                                </div>
                             </div>
+                            <label class="flex items-start cursor-pointer rounded-lg border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 hover:border-primary/50 transition">
+                                <input type="checkbox" name="telemetry_enabled" id="telemetry_enabled" class="mt-1 h-5 w-5 text-primary border-border-light dark:border-border-dark rounded focus:ring-primary">
+                                <span class="ml-3 text-sm">
+                                    <span class="font-semibold text-text-light dark:text-text-dark">{{ _('Yes, share anonymous usage statistics') }}</span>
+                                    <span class="block text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Sends a tiny daily ping: app version and platform only. No personal or business data.') }}</span>
+                                </span>
+                            </label>
                             <details class="text-sm mt-3">
-                                <summary class="cursor-pointer font-medium text-primary hover:underline">{{ _('What data is collected?') }}</summary>
+                                <summary class="cursor-pointer font-medium text-primary hover:underline">{{ _('What exactly is sent?') }}</summary>
                                 <div class="mt-3 space-y-3 pl-4 border-l-2 border-primary/30">
                                     <div>
-                                        <p class="font-semibold text-green-600 dark:text-green-400">✓ {{ _('What we collect:') }}</p>
+                                        <p class="font-semibold text-green-600 dark:text-green-400">✓ {{ _('Sent when enabled:') }}</p>
                                         <ul class="list-disc list-inside space-y-1 ml-2 text-text-muted-light dark:text-text-muted-dark">
-                                            <li>{{ _('Anonymous installation fingerprint (hashed)') }}</li>
-                                            <li>{{ _('Application version & platform info') }}</li>
-                                            <li>{{ _('Feature usage statistics') }}</li>
+                                            <li>{{ _('Random install ID (UUID)') }}</li>
+                                            <li>{{ _('Application version, platform, architecture') }}</li>
+                                            <li>{{ _('Deployment type (docker/native) and locale') }}</li>
                                         </ul>
                                     </div>
                                     <div>
-                                        <p class="font-semibold text-red-600 dark:text-red-400">✗ {{ _("What we DON'T collect:") }}</p>
+                                        <p class="font-semibold text-red-600 dark:text-red-400">✗ {{ _('Never sent:') }}</p>
                                         <ul class="list-disc list-inside space-y-1 ml-2 text-text-muted-light dark:text-text-muted-dark">
                                             <li>{{ _('No usernames or emails') }}</li>
                                             <li>{{ _('No time entry data or notes') }}</li>
                                             <li>{{ _('No client or business data') }}</li>
                                         </ul>
                                     </div>
-                                    <p class="text-xs">{{ _('You can change this anytime in') }} <strong>{{ _('Admin → Settings') }}</strong>.</p>
+                                    <p class="text-xs">{{ _('You can turn this on or off anytime under') }} <strong>{{ _('Admin → Usage statistics') }}</strong>.</p>
                                 </div>
                             </details>
                         </div>

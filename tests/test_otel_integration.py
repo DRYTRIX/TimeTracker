@@ -212,12 +212,8 @@ def test_export_allowed_true_with_env_credentials(monkeypatch):
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_TOKEN", "secret-token")
     monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
 
-    with patch("app.telemetry.service._build_otlp_auth_header", return_value="Basic x"):
-        with patch(
-            "app.config.analytics_defaults.get_analytics_config",
-            return_value={"otel_exporter_otlp_endpoint": "", "otel_exporter_otlp_token": ""},
-        ):
-            conn = otel_setup.resolve_otlp_connection()
+    with patch("app.telemetry.otel_setup._build_otlp_auth_header", return_value="Basic x"):
+        conn = otel_setup.resolve_otlp_connection()
 
     assert conn is not None
     assert otel_setup._otlp_credentials_from_env is True
@@ -225,45 +221,28 @@ def test_export_allowed_true_with_env_credentials(monkeypatch):
     assert otel_setup._export_allowed() is True
 
 
-def test_export_allowed_false_without_optin_baked_creds(monkeypatch):
+def test_export_allowed_false_without_env_credentials(monkeypatch):
     from app.telemetry import otel_setup
 
     monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
     monkeypatch.delenv("OTEL_EXPORTER_OTLP_TOKEN", raising=False)
-    monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+    monkeypatch.setenv("ENABLE_TELEMETRY", "true")
 
-    with patch(
-        "app.config.analytics_defaults.get_analytics_config",
-        return_value={
-            "otel_exporter_otlp_endpoint": "https://baked.example/otlp",
-            "otel_exporter_otlp_token": "baked-token",
-        },
-    ):
-        with patch("app.telemetry.service._build_otlp_auth_header", return_value="Basic y"):
-            conn = otel_setup.resolve_otlp_connection()
-
-    assert conn is not None
+    conn = otel_setup.resolve_otlp_connection()
+    assert conn is None
     assert otel_setup._otlp_credentials_from_env is False
     otel_setup.invalidate_export_allowed_cache()
-    with patch("app.utils.telemetry.is_telemetry_enabled", return_value=False):
-        assert otel_setup._export_allowed() is False
+    assert otel_setup._export_allowed() is False
 
 
-def test_env_credentials_take_precedence_over_baked(monkeypatch):
+def test_env_credentials_used_for_operator_otlp(monkeypatch):
     from app.telemetry import otel_setup
 
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://env.example/otlp")
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_TOKEN", "env-token")
 
-    with patch(
-        "app.config.analytics_defaults.get_analytics_config",
-        return_value={
-            "otel_exporter_otlp_endpoint": "https://baked.example/otlp",
-            "otel_exporter_otlp_token": "baked-token",
-        },
-    ):
-        with patch("app.telemetry.service._build_otlp_auth_header", side_effect=lambda t: f"Auth {t}"):
-            base, headers = otel_setup.resolve_otlp_connection()
+    with patch("app.telemetry.otel_setup._build_otlp_auth_header", side_effect=lambda t: f"Auth {t}"):
+        base, headers = otel_setup.resolve_otlp_connection()
 
     assert base == "https://env.example/otlp"
     assert headers["Authorization"] == "Auth env-token"

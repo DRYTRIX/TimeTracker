@@ -62,52 +62,16 @@ class TestLogEvent:
 
 
 class TestTrackEvent:
-    """Tests for event tracking"""
+    """Product track_event is a no-op (census-only v1)."""
 
-    @patch("app.telemetry.service.is_detailed_analytics_enabled", return_value=True)
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_track_event_when_enabled(self, mock_send, _mock_enabled, app):
-        """Test that events are sent when OTLP is configured"""
-        with patch.dict(
-            os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com", "OTEL_EXPORTER_OTLP_TOKEN": "x"}
-        ):
-            track_event(123, "test.event", {"property": "value"})
-            assert mock_send.called
-            call_args = mock_send.call_args
-            assert call_args[1]["identity"] == "123"
-            assert call_args[1]["event_name"] == "test.event"
-            assert call_args[1]["properties"]["property"] == "value"
+    def test_track_event_is_noop_when_enabled(self, app):
+        track_event(123, "test.event", {"property": "value"})
 
-    @patch("app.telemetry.service.is_detailed_analytics_enabled", return_value=False)
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_track_event_when_disabled(self, mock_send, _mock_enabled, app):
-        """Test that events are not sent when sink is not configured"""
-        with patch.dict(os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": "", "OTEL_EXPORTER_OTLP_TOKEN": ""}):
-            track_event(123, "test.event", {"property": "value"})
-            mock_send.assert_not_called()
+    def test_track_event_is_noop_when_disabled(self, app):
+        track_event(123, "test.event", {"property": "value"})
 
-    @patch("app.telemetry.service.is_detailed_analytics_enabled", return_value=True)
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_track_event_handles_errors_gracefully(self, mock_send, _mock_enabled, app):
-        """Test that tracking errors don't crash the application"""
-        mock_send.side_effect = Exception("Telemetry error")
-        with patch.dict(
-            os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com", "OTEL_EXPORTER_OTLP_TOKEN": "x"}
-        ):
-            # Should not raise an exception
-            track_event(123, "test.event", {})
-
-    def test_track_event_with_none_properties(self, app):
-        """Test that track_event handles None properties"""
-        with patch.dict(
-            os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com", "OTEL_EXPORTER_OTLP_TOKEN": "x"}
-        ):
-            with patch("app.telemetry.service.is_detailed_analytics_enabled", return_value=True):
-                with patch("app.telemetry.service._send_otlp_event") as mock_send:
-                    track_event(123, "test.event", None)
-                    call_args = mock_send.call_args
-                    assert isinstance(call_args[1]["properties"], dict)
-                    assert "environment" in call_args[1]["properties"]
+    def test_track_event_handles_none_properties(self, app):
+        track_event(123, "test.event", None)
 
 
 class TestPrometheusMetrics:
@@ -262,18 +226,9 @@ class TestAnalyticsPrivacy:
                 # - IP addresses (unless explicitly needed)
                 # - passwords or tokens
 
-    @patch("app.telemetry.service.is_detailed_analytics_enabled", return_value=True)
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_telemetry_uses_internal_ids(self, mock_send, _mock_enabled, app):
-        """Test that telemetry events use internal IDs, not PII"""
-        with patch.dict(
-            os.environ, {"OTEL_EXPORTER_OTLP_ENDPOINT": "https://otlp.example.com", "OTEL_EXPORTER_OTLP_TOKEN": "x"}
-        ):
-            # Should use numeric ID, not email
-            track_event(123, "test.event", {"project_id": 456})
-
-            call_args = mock_send.call_args
-            assert call_args[1]["identity"] == "123"
+    def test_track_event_accepts_internal_ids(self, app):
+        """track_event remains a safe no-op with internal IDs only."""
+        track_event(123, "test.event", {"project_id": 456})
 
 
 class TestAnalyticsPerformance:
@@ -291,11 +246,7 @@ class TestAnalyticsPerformance:
         assert duration < 1.0  # Should complete in less than 1 second
         assert response.status_code == 200
 
-    @patch("app.telemetry.service._send_otlp_event")
-    def test_analytics_errors_dont_break_app(self, mock_send, app, client):
-        """Test that analytics failures don't break the application"""
-        mock_send.side_effect = Exception("Analytics service down")
-
-        # Application should still work
+    def test_analytics_errors_dont_break_app(self, app, client):
+        """Application still works when product tracking is a no-op."""
         response = client.get("/metrics")
         assert response.status_code == 200
