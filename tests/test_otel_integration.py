@@ -40,11 +40,15 @@ def otel_client(otel_app):
 
 @pytest.fixture
 def otel_app_metrics_opted_in(app_config, monkeypatch, tmp_path):
-    """In-memory OTel app with telemetry opt-in so metric recording proceeds."""
+    """In-memory OTel app with operator OTLP env set so metric recording is allowed.
+
+    Network export is still disabled (TESTING + OTEL_ENABLE_IN_TESTS uses in-memory
+    readers). Product census opt-in (ENABLE_TELEMETRY) does not gate OTLP.
+    """
     monkeypatch.setenv("OTEL_ENABLE_IN_TESTS", "1")
-    monkeypatch.setenv("ENABLE_TELEMETRY", "true")
-    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
-    monkeypatch.delenv("OTEL_EXPORTER_OTLP_TOKEN", raising=False)
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otel.test.example/otlp")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_TOKEN", "test-token")
+    monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
 
     from app.telemetry.otel_setup import invalidate_export_allowed_cache, reset_for_testing
 
@@ -91,22 +95,12 @@ def test_health_request_emits_span(otel_client):
     assert len(spans) >= 1
 
 
-def test_otlp_log_payload_has_trace_and_event_category():
-    from app.telemetry.service import _build_otlp_logs_payload
+def test_event_category_for_event_name():
+    from app.telemetry.service import event_category_for_event_name
 
-    fake_tid = "a" * 32
-    fake_sid = "b" * 16
-    with patch("app.telemetry.otel_setup.is_otel_tracing_active", return_value=True):
-        with patch(
-            "app.telemetry.otel_setup.get_trace_context_for_logs",
-            return_value={"trace_id": fake_tid, "span_id": fake_sid},
-        ):
-            payload = _build_otlp_logs_payload("auth.login", "1", True, {}, "1.0.0")
-    rec = payload["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]["attributes"]
-    keys_to_val = {a["key"]: a["value"] for a in rec}
-    assert keys_to_val.get("event_category") == {"stringValue": "auth"}
-    assert keys_to_val.get("trace_id") == {"stringValue": fake_tid}
-    assert keys_to_val.get("span_id") == {"stringValue": fake_sid}
+    assert event_category_for_event_name("auth.login") == "auth"
+    assert event_category_for_event_name("$pageview") == "analytics"
+    assert event_category_for_event_name("simple") == "general"
 
 
 def test_record_background_job_noop_without_metrics():
@@ -123,9 +117,10 @@ def test_http_server_metrics_record_does_not_raise_when_otel_inactive(otel_app):
     record_http_server_metrics("GET", "/_health", 200, 0.01)
 
 
-def test_http_metrics_not_recorded_when_opted_out(otel_app, monkeypatch):
-    """Without telemetry opt-in, record_* must not emit series."""
-    monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+def test_http_metrics_not_recorded_without_operator_otlp(otel_app, monkeypatch):
+    """Without operator OTLP env credentials, record_* must not emit series."""
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_TOKEN", raising=False)
     from app.telemetry import otel_setup
     from app.telemetry.otel_setup import (
         get_test_metric_reader,
@@ -133,7 +128,6 @@ def test_http_metrics_not_recorded_when_opted_out(otel_app, monkeypatch):
         record_http_server_metrics,
     )
 
-    # Ensure baked (non-env) credentials path for the gate.
     otel_setup._otlp_credentials_from_env = False
     invalidate_export_allowed_cache()
 
