@@ -625,3 +625,17 @@ def test_rates_set_on_the_rates_page_and_through_the_api_split_lines(client, adm
     assert resp.status_code == 302
     assert sum(item.total_amount for item in _lines(by_person.id)) == Decimal("315.00")
     assert len(_lines(by_person.id)) == 4
+
+
+def test_generate_from_time_leaves_out_an_entry_of_a_few_seconds(client, user, layout_setup):
+    _login(client, user)
+    invoice = layout_setup["invoice"]
+    blip = layout_setup["entry"](layout_setup["colleague"], layout_setup["design"], 22, 10 / 3600)
+    hour = layout_setup["entries"][0]
+    resp = _generate(client, invoice, [hour, blip], hours_layout="detailed")
+    assert resp.status_code == 302
+    with client.session_transaction() as flask_session:
+        flashes = [text for _, text in flask_session.get("_flashes", [])]
+    assert "1 very short entry (under a minute) was left out: it stays unbilled." in flashes
+    lines = _lines(invoice.id)
+    assert len(lines) == 1 and lines[0].time_entry_ids == str(hour.id)

@@ -105,9 +105,9 @@ def test_by_task_splits_a_task_by_rate_and_names_the_rate(october):
 
 def test_by_person_shows_the_period_of_each_line(october):
     assert _rows(_build(october, "person")) == [
-        ("05/10/2026-06/10/2026 - Ann", Decimal("3.00"), Decimal("40.00"), Decimal("120.00")),
+        ("05/10/2026 – 06/10/2026 - Ann", Decimal("3.00"), Decimal("40.00"), Decimal("120.00")),
         ("07/10/2026 - Ben – 40.00 EUR/h", Decimal("3.00"), Decimal("40.00"), Decimal("120.00")),
-        ("20/10/2026-21/10/2026 - Ben – 50.00 EUR/h", Decimal("1.50"), Decimal("50.00"), Decimal("75.00")),
+        ("20/10/2026 – 21/10/2026 - Ben – 50.00 EUR/h", Decimal("1.50"), Decimal("50.00"), Decimal("75.00")),
     ]
 
 
@@ -124,13 +124,13 @@ def test_by_task_and_person(october):
 def test_one_line_per_project_and_rate(october):
     assert _rows(_build(october, "project")) == [
         (
-            "Layout Project (05/10/2026-07/10/2026) – 40.00 EUR/h",
+            "Layout Project (05/10/2026 – 07/10/2026) – 40.00 EUR/h",
             Decimal("6.00"),
             Decimal("40.00"),
             Decimal("240.00"),
         ),
         (
-            "Layout Project (20/10/2026-21/10/2026) – 50.00 EUR/h",
+            "Layout Project (20/10/2026 – 21/10/2026) – 50.00 EUR/h",
             Decimal("1.50"),
             Decimal("50.00"),
             Decimal("75.00"),
@@ -164,7 +164,7 @@ def test_template_with_every_placeholder_on_several_entries(october):
     design_at_40 = [october["entries"][0], october["entries"][2]]
     values = line_values(design_at_40, date_format=DATE_FORMAT)
     assert values == {
-        "date": "05/10/2026-07/10/2026",
+        "date": "05/10/2026 – 07/10/2026",
         "project": "Layout Project",
         "task": "Design",
         "person": "Ann, Ben",
@@ -177,7 +177,7 @@ def test_template_with_every_placeholder_on_several_entries(october):
         template="{project}: {task} by {person} ({date})\n{note}",
         date_format=DATE_FORMAT,
     ).items
-    assert item.description == "Layout Project: Design by Ann, Ben (05/10/2026-07/10/2026)\nWireframes\nLayout"
+    assert item.description == "Layout Project: Design by Ann, Ben (05/10/2026 – 07/10/2026)\nWireframes\nLayout"
 
 
 def test_notes_are_listed_once(october):

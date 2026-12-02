@@ -754,6 +754,8 @@ def _step_one_warning_texts(summary, currency):
                 len(w["items"]),
             )
             item["listed"] = ["%s – %s %s" % (i["title"], "%.2f" % i["amount"], currency or "") for i in w["items"]]
+        elif kind == "short_entries":
+            item["text"] = _short_entries_text(w["entries"])
         elif kind == "manual_lines":
             item["text"] = ngettext(
                 "%(num)d line added by hand. Saving step 1 keeps it unless you remove it.",
@@ -771,6 +773,23 @@ def _step_one_warning_texts(summary, currency):
             continue
         out.append(item)
     return out
+
+
+def _short_entries_text(count):
+    from flask_babel import ngettext
+
+    return ngettext(
+        "%(num)d very short entry (under a minute) was left out: it stays unbilled.",
+        "%(num)d very short entries (under a minute) were left out: they stay unbilled.",
+        count,
+    )
+
+
+def _flash_short_entries(lines):
+    """Say which entries got no line: too short to bill (0.00 h once rounded)."""
+    count = len(getattr(lines, "short_entry_ids", None) or [])
+    if count:
+        flash(_short_entries_text(count), "warning")
 
 
 def _step_one_parts(selection, projects, summary, remove_line_ids=()):
@@ -1129,6 +1148,7 @@ def new_invoice():
         return _render_step_one(form=form, selection=selection, status=500)
 
     _announce_new_invoice(invoice, _t0)
+    _flash_short_entries(lines)
     count = (len(lines.items) if lines is not None else 0) + len(service.costs.cost_lines(invoice))
     flash(_("Draft %(number)s created with %(count)s lines", number=invoice.invoice_number, count=count), "success")
     return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
@@ -1326,6 +1346,7 @@ def edit_step_one(invoice_id):
     if collected:
         count = len(lines.items) if lines is not None else 0
         flash(_("Hours collected again: %(count)s lines", count=count), "success")
+        _flash_short_entries(lines)
     elif synced["expenses_released"] or synced["expenses_added"] or synced["costs_rebuilt"]:
         flash(_("Invoice details saved; expenses and project costs updated"), "success")
     elif removed:
@@ -2738,7 +2759,12 @@ def generate_from_time(invoice_id):
         # lines stay, and time lines are rebuilt from their entries plus the new selection.
         # A time line edited by hand (description, quantity or price) stays as it is, with its entries.
         from app.services.invoice_time_service import InvoiceTimeError, InvoiceTimeService
-        from app.utils.invoice_time_entry_items import LAYOUT_NONE, normalize_template, resolve_hours_layout_from_form
+        from app.utils.invoice_time_entry_items import (
+            LAYOUT_NONE,
+            normalize_template,
+            resolve_hours_layout_from_form,
+            too_short_entry_ids,
+        )
 
         time_links = InvoiceTimeService()
         hours_layout = resolve_hours_layout_from_form(request.form)
@@ -2782,6 +2808,7 @@ def generate_from_time(invoice_id):
         total_prepaid_allocated = Decimal("0")
         prepaid_allocator = None
         missing_rate_warnings = []
+        short_entry_lines = None
 
         # Process time entries
         if selected_entries:
@@ -2825,6 +2852,8 @@ def generate_from_time(invoice_id):
                     invoice, processed_entries, hours_layout, line_template, created_by=current_user.id
                 )
                 missing_rate_warnings = lines.missing_rates
+                lines.short_entry_ids.extend(too_short_entry_ids(processed_entries))
+                short_entry_lines = lines
                 # Entries fully covered by prepaid hours get no line, only a link to the invoice
                 time_links.link_entries(
                     invoice,
@@ -2931,6 +2960,7 @@ def generate_from_time(invoice_id):
                 ),
                 "warning",
             )
+        _flash_short_entries(short_entry_lines)
         for missing in missing_rate_warnings:
             flash(
                 _(

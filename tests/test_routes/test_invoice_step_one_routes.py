@@ -401,6 +401,31 @@ def test_each_warning_on_its_own_data_and_none_blocks(client, user, setup):
     assert _newest().items.first().unit_price == 0
 
 
+def test_an_entry_of_a_few_seconds_is_left_out_and_said(client, user, setup):
+    """A 10-second entry alone in its line would bill 0.00 h: no line, it stays unbilled, step 1 says so."""
+    _login(client, user)
+    blip = setup["entry"](setup["traffic"], _day(20), 10 / 3600, setup["colleague"])
+    body = dict(
+        client_id=setup["client"].id,
+        period="last_month",
+        project_ids=[setup["analytics"].id, setup["traffic"].id],
+        projects_touched="1",
+        hours_layout="task_person",
+        currency_code="EUR",
+    )
+    html = _summary(client, **body)["html"]["warnings"]
+    assert 'data-warning="short_entries"' in html
+    assert "1 very short entry (under a minute) was left out: it stays unbilled." in html
+    assert client.post("/invoices/new", data=_form(setup)).status_code == 302
+    with client.session_transaction() as flask_session:
+        flashes = [text for _, text in flask_session.get("_flashes", [])]
+    assert "1 very short entry (under a minute) was left out: it stays unbilled." in flashes
+    invoice = _newest()
+    assert blip.id not in _linked_ids(invoice)
+    assert all(Decimal(str(item.quantity)) > 0 for item in invoice.items.all())
+    assert InvoiceTimeService().billing_state(TimeEntry.query.get(blip.id)) == "unbilled"
+
+
 def test_summary_picks_projects_with_hours_until_the_user_chooses(client, user, setup):
     _login(client, user)
     empty = ProjectFactory(name="Empty", client_id=setup["client"].id)

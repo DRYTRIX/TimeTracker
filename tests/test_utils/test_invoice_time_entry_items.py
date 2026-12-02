@@ -152,7 +152,7 @@ def test_project_grouping_keeps_one_line_per_project_and_rate(app, rated_project
     e2 = _entry(user, project, datetime(2026, 3, 11, 9, 0), task=task_b)
 
     (item,) = build_time_entry_lines(1, [e1, e2], group=True, group_by_task=False, date_format="%Y-%m-%d").items
-    assert item.description == f"{project.name} (2026-03-10-2026-03-11)"
+    assert item.description == f"{project.name} (2026-03-10 – 2026-03-11)"
     assert item.quantity == Decimal("2.00")
 
 
@@ -164,3 +164,39 @@ def test_template_problem_and_line_breaks():
     assert template_problem("{task} {Note}") == "unknown_placeholder"
     assert template_problem("{task} " + "x" * 260) == "too_long"
     assert template_problem("") is None
+
+
+def test_an_entry_of_a_few_seconds_gets_no_line(app, rated_project):
+    _client, project, user = rated_project
+    start = datetime(2026, 10, 5, 9, 0)
+    blip = TimeEntryFactory(
+        user_id=user.id,
+        project_id=project.id,
+        start_time=start,
+        end_time=start + timedelta(seconds=10),
+        billable=True,
+    )
+    db.session.commit()
+    lines = build_time_entry_lines(None, [blip], layout="task")
+    assert lines.items == [] and lines.short_entry_ids == [blip.id]
+    assert lines.warnings == ["1 very short entry (under a minute) was left out: it stays unbilled"]
+
+    # with an hour on the same line, the line is billed as before
+    hour = _entry(user, project, start + timedelta(hours=1), minutes=60)
+    lines = build_time_entry_lines(None, [blip, hour], layout="task")
+    assert [item.quantity for item in lines.items] == [Decimal("1.00")]
+    assert lines.short_entry_ids == [] and set(lines.items[0].time_entry_ids.split(",")) == {
+        str(blip.id),
+        str(hour.id),
+    }
+
+
+def test_period_in_the_description_reads_with_a_spaced_dash(app, rated_project, monkeypatch):
+    from app.utils.invoice_time_entry_items import line_values
+
+    _client, project, user = rated_project
+    first = _entry(user, project, datetime(2026, 10, 5, 9, 0))
+    last = _entry(user, project, datetime(2026, 10, 7, 9, 0))
+    assert line_values([first, last], date_format="%Y-%m-%d")["date"] == "2026-10-05 – 2026-10-07"
+    assert line_values([first, last], date_format="%d.%m.%Y")["date"] == "05.10.2026 – 07.10.2026"
+    assert line_values([first], date_format="%Y-%m-%d")["date"] == "2026-10-05"

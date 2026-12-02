@@ -237,7 +237,7 @@ def line_values(
 ) -> Dict[str, str]:
     """Placeholder values for the entries of one line.
 
-    ``{date}`` is the entry's date, or the line's period ``first-last`` when the entries span days;
+    ``{date}`` is the entry's date, or the line's period ``first – last`` when the entries span days;
     ``{task}``, ``{person}`` and ``{project}`` list the distinct names, comma-separated; ``{note}``
     lists the distinct notes, one per line.
     """
@@ -249,7 +249,8 @@ def line_values(
     elif min(dates) == max(dates):
         when = min(dates).strftime(date_format)
     else:
-        when = f"{min(dates).strftime(date_format)}-{max(dates).strftime(date_format)}"
+        # A spaced dash: a hyphen would run into ISO dates (2026-10-05-2026-10-07)
+        when = f"{min(dates).strftime(date_format)} – {max(dates).strftime(date_format)}"
     projects = _unique(_project_name(e) for e in ordered) or _unique([project_name])
     return {
         "date": when,
@@ -378,18 +379,42 @@ def group_sort_key(layout: str, entries: Sequence[TimeEntry]) -> tuple:
     return names + (_first_start(entries),)
 
 
+def short_entries_message(count: int) -> str:
+    """What is said about entries too short for a line (0.00 h once rounded)."""
+    if count == 1:
+        return "1 very short entry (under a minute) was left out: it stays unbilled"
+    return f"{count} very short entries (under a minute) were left out: they stay unbilled"
+
+
+def too_short_entry_ids(processed: Iterable[ProcessedTimeEntry]) -> List[int]:
+    """Entries the prepaid allocator gave 0.00 h, none of it prepaid: too short to bill, they get no line."""
+    return [
+        p.entry.id
+        for p in processed
+        if p.billable_hours <= 0 and p.prepaid_hours <= 0 and (p.entry.duration_seconds or 0) > 0
+    ]
+
+
 @dataclass
 class TimeEntryLines:
-    """Invoice lines built from time entries, plus the hours that had no rate."""
+    """Invoice lines built from time entries, plus the hours that had no rate.
+
+    ``short_entry_ids``: entries left out because their line would bill 0.00 h once rounded; they
+    stay unbilled, so they can be made longer or marked non-billable.
+    """
 
     items: List[InvoiceItem]
     missing_rates: List[MissingRate]
     layout: str = LAYOUT_TASK
     template: str = ""
+    short_entry_ids: List[int] = field(default_factory=list)
 
     @property
     def warnings(self) -> List[str]:
-        return [m.message() for m in self.missing_rates]
+        out = [m.message() for m in self.missing_rates]
+        if self.short_entry_ids:
+            out.append(short_entries_message(len(self.short_entry_ids)))
+        return out
 
 
 def build_time_entry_lines(
@@ -454,15 +479,18 @@ def build_time_entry_lines(
     )
 
     items: List[InvoiceItem] = []
+    short: List[int] = []
     for by_rate in ordered_groups:
         split = len(by_rate) > 1
         for rate, btes in sorted(by_rate.items(), key=lambda pair: (_first_start(entries_of(pair[1])), pair[0])):
-            if sum((b.billable_hours for b in btes), Decimal("0")) <= 0:
-                continue
             # Each entry's hours are rounded before they are added up, so a line's quantity is the sum of
             # what its entries show and the total is the same in every layout
             hours = sum((round_quantity(b.billable_hours) for b in btes), Decimal("0"))
             btes = sorted(btes, key=lambda b: _entry_order(b.entry))
+            if hours <= 0:
+                # Entries of a few seconds: a "0.00 h" line bills nothing, so there is none
+                short.extend(b.entry.id for b in btes)
+                continue
             item = InvoiceItem(
                 invoice_id=invoice_id,
                 description=line_description(
@@ -479,7 +507,10 @@ def build_time_entry_lines(
             )
             item.kind = "time"
             items.append(item)
-    return TimeEntryLines(items=items, missing_rates=list(missing.values()), layout=layout, template=template)
+    missing_rates = [m for m in missing.values() if not set(m.entry_ids) <= set(short)]
+    return TimeEntryLines(
+        items=items, missing_rates=missing_rates, layout=layout, template=template, short_entry_ids=short
+    )
 
 
 def _entry_order(entry: TimeEntry) -> tuple:
