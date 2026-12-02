@@ -501,3 +501,49 @@ def test_entity_preview_uses_the_template_in_the_select(
     visual = admin_authenticated_client.get(f"{url}?template=visual")
     assert visual.status_code == 200 and visual.data[:5] == b"%PDF-"
     assert "UNSAVED CHOICE" not in PdfReader(io.BytesIO(visual.data)).pages[0].extract_text()
+
+
+def _item(item_id, kind, quantity, price):
+    return NS(
+        id=item_id,
+        position=item_id,
+        kind=kind,
+        description=kind,
+        quantity=Decimal(quantity),
+        unit_price=Decimal(price),
+        total_amount=Decimal(quantity) * Decimal(price),
+    )
+
+
+def test_rows_say_their_kind_and_whether_they_bill_hours(app):
+    items = [
+        _item(1, "time", "1", "40"),
+        _item(2, "manual_hours", "2.5", "40"),
+        _item(3, "manual", "1", "500"),
+        _item(4, "cost", "1", "120"),
+    ]
+    goods = [NS(name="Camera", description=None, quantity=Decimal("2"), unit_price=Decimal("10"), total_amount=20)]
+    expenses = [NS(title="Train", description=None, total_amount=Decimal("35"))]
+    with app.app_context():
+        context = ipdf.build_context(_invoice(items=items, extra_goods=goods, expenses=expenses), _settings())
+    assert [(r.kind, r.is_hours) for r in context["rows"]] == [
+        ("time", True),
+        ("manual_hours", True),
+        ("manual", False),
+        ("cost", False),
+        ("goods", False),
+        ("expense", False),
+    ]
+    # A time line of exactly one hour still makes it an invoice with hours
+    assert context["show_hours"] is True
+
+
+def test_show_hours_is_false_without_hours_lines(app):
+    items = [_item(1, "manual", "3", "100"), _item(2, "cost", "1", "120")]
+    with app.app_context():
+        context = ipdf.build_context(_invoice(items=items), _settings())
+    assert context["show_hours"] is False
+    # an old line without a kind reads as a line added by hand
+    with app.app_context():
+        context = ipdf.build_context(_invoice(), _settings())
+    assert [(r.kind, r.is_hours) for r in context["rows"]] == [("manual", False)]
