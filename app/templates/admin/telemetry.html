@@ -77,11 +77,13 @@
             <div>
                 <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2">{{ _('Anonymous install ping') }}</h3>
                 <ul class="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-300 ml-4">
-                    <li>{{ _('Random install ID (UUID), app version, platform, architecture') }}</li>
-                    <li>{{ _('Deployment type (docker/native), deploy target (docker/compose/k8s/native), release channel, locale') }}</li>
+                    <li>{{ _('Random install ID (UUID), app version, platform, architecture (schema 3)') }}</li>
+                    <li>{{ _('Install method (compose/k8s/docker/native), release channel, locale') }}</li>
                     <li>{{ _('User-count bucket (active account seats on this instance — never an exact count)') }}</li>
                     <li>{{ _('Auth mode enum, database backend, Python major.minor runtime') }}</li>
-                    <li>{{ _('Once at first share, then about once a day') }}</li>
+                    <li>{{ _('Enabled feature areas (from a fixed list: invoicing, kanban, api, webhooks, reports, integrations)') }}</li>
+                    <li>{{ _('Schema 3; any field not listed here is dropped before sending') }}</li>
+                    <li>{{ _('Once at first share, then about once a day; a one-time notice when you upgrade or turn sharing off') }}</li>
                 </ul>
             </div>
             <div>

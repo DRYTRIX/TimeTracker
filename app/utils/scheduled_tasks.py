@@ -990,8 +990,9 @@ def register_scheduled_tasks(scheduler, app=None):
                     return
             with external_url_context(app_instance):
                 try:
-                    from app.telemetry.service import send_base_heartbeat
+                    from app.telemetry.service import send_base_heartbeat, send_base_upgraded_if_needed
 
+                    send_base_upgraded_if_needed()
                     send_base_heartbeat()
                 except Exception:
                     logger.debug("Base telemetry heartbeat failed", exc_info=True)
