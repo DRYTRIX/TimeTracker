@@ -53,6 +53,7 @@
                 <input type="file" name="logo" id="logo" accept="image/png,image/jpeg,image/gif,image/webp" class="text-sm">
             </div>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Printed on invoices from this entity: seller.logo in HTML templates. PNG, JPG, GIF or WebP.') }}</p>
+            {% if field_errors is defined and field_errors and field_errors.get('logo') %}<p class="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">{{ field_errors.get('logo') }}</p>{% endif %}
         </div>
     </div>
 </section>

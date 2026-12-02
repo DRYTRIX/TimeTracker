@@ -110,15 +110,23 @@ def index(entity_id=None):
         entity = BillingEntity.query.get_or_404(entity_id)
     elif entities:
         entity = entities[0]
+    return _render_index(entity, entities=entities)
+
+
+def _render_index(entity, entities=None, form=None, errors=None, status=200):
+    """The entity page; after an error ``form`` holds what was typed and ``errors`` say what is wrong where."""
     from app.utils.billing_entities import numbering_context
 
-    return render_template(
+    page = render_template(
         "billing_entities/index.html",
-        entities=entities,
+        entities=entities if entities is not None else _entities(),
         entity=entity,
         vat_categories=VAT_CATEGORIES,
         numbering=numbering_context(entity) if entity else None,
+        numbering_form=form,
+        field_errors={e["field"]: _error_text(e) for e in (errors or [])},
     )
+    return page if status == 200 else (page, status)
 
 
 @billing_entities_bp.route("/admin/legal-entities/new", methods=["GET", "POST"])
@@ -164,14 +172,30 @@ def _render_new(entity):
 @module_enabled("billing_entities")
 @admin_or_permission_required("manage_settings")
 def update(entity_id):
+    """Save changes: the details, the invoice defaults and the invoice numbering of the page, together.
+
+    An error in any part saves nothing: the page comes back with what was typed and the error at its field.
+    """
     entity = BillingEntity.query.get_or_404(entity_id)
+    numbering = _posted_default_series(entity)
     _fill_entity(entity)
-    logo_error = _apply_logo(entity)
-    if logo_error:
-        flash(logo_error, "error")
+    errors = list(numbering["errors"]) if numbering else []
+    if not errors:
+        logo_error = _apply_logo(entity)
+        if logo_error:
+            errors.append({"field": "logo", "message": logo_error, "use": None})
+    if errors:
+        _flash_checks(errors, [])
+        page = _render_index(entity, form=request.form, errors=errors, status=400)
+        db.session.rollback()
+        return page
+    if numbering:
+        _save_default_series(entity, numbering)
     if not safe_commit("billing_entity_update", {"billing_entity_id": entity.id}):
         flash(_("Could not save the legal entity"), "error")
     else:
+        if numbering:
+            _flash_checks([], numbering["warnings"])
         flash(_("Legal entity saved"), "success")
     return redirect(url_for("billing_entities.index", entity_id=entity.id))
 
@@ -396,48 +420,71 @@ def _flash_checks(errors, warnings):
         flash(item["message"], "warning")
 
 
-@billing_entities_bp.route("/admin/legal-entities/<int:entity_id>/numbering", methods=["POST"])
-@login_required
-@module_enabled("billing_entities")
-@admin_or_permission_required("manage_settings")
-def save_default_series(entity_id):
-    """Save the entity's default series: format, printed format, Next {SEQ}, Restart every year."""
+def _error_text(item):
+    message = item["message"]
+    if item.get("use"):
+        message = f"{message} {_('Use %(number)s.', number=item['use'])}"
+    return message
+
+
+def _posted_default_series(entity):
+    """The default series as posted with the entity page, checked; None when the page did not change it.
+
+    Returns ``{"series", "created", "number_format", "printed_format", "reset_yearly", "next_seqs",
+    "errors", "warnings"}``. An entity with no default series and no format typed has nothing to save.
+    """
     from app.models import BillingEntityNumberSeries
     from app.utils import billing_entities as billing
 
-    entity = BillingEntity.query.get_or_404(entity_id)
-    series = entity.number_series.filter(
-        BillingEntityNumberSeries.client_id.is_(None), BillingEntityNumberSeries.status == "active"
-    ).first()
-    created = series is None
-    if created:
-        series = BillingEntityNumberSeries(billing_entity_id=entity.id, status="active")
+    if not request.form.get("numbering_posted"):
+        return None
+    shown = billing.numbering_context(entity)
+    series = shown["default"]["series"] if shown["default"] else None
     number_format = _clean("number_format", 120) or ""
     printed_format = _clean("printed_format", 120) or "{NUMBER}"
     reset_yearly = bool(request.form.get("reset_yearly"))
     probe = BillingEntityNumberSeries(reset_yearly=reset_yearly)
     next_seqs = _posted_next_seqs(billing.next_seq_years(probe))
-    errors, warnings = billing.check_series(series, number_format, printed_format, reset_yearly, next_seqs)
-    if errors:
-        db.session.rollback()
-        _flash_checks(errors, [])
-        return redirect(url_for("billing_entities.index", entity_id=entity.id) + "#numbering")
-    series.number_format = number_format
-    series.printed_format = printed_format
-    series.reset_yearly = reset_yearly
+    if series is None:
+        was = (shown["legacy_format"] or "", "{NUMBER}", False)
+    else:
+        was = (series.number_format or "", series.printed_format or "{NUMBER}", bool(series.reset_yearly))
+    was_next = dict(shown["reset_years"]) if (series is not None and series.reset_yearly) else {0: shown["plain_next"]}
+    if (number_format, printed_format, reset_yearly) == was and next_seqs == was_next:
+        return None
+    if series is None and not number_format:
+        return None
+    created = series is None
     if created:
+        series = BillingEntityNumberSeries(billing_entity_id=entity.id, status="active")
+    errors, warnings = billing.check_series(series, number_format, printed_format, reset_yearly, next_seqs)
+    return {
+        "series": series,
+        "created": created,
+        "number_format": number_format,
+        "printed_format": printed_format,
+        "reset_yearly": reset_yearly,
+        "next_seqs": next_seqs,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def _save_default_series(entity, posted):
+    """Store a default series checked by ``_posted_default_series``: format, printed format, Next {SEQ}."""
+    from app.utils import billing_entities as billing
+
+    series = posted["series"]
+    series.number_format = posted["number_format"]
+    series.printed_format = posted["printed_format"]
+    series.reset_yearly = posted["reset_yearly"]
+    if posted["created"]:
         db.session.add(series)
         db.session.flush()
-        if not any(next_seqs.values()) and entity.number_counter:
+        if not any(posted["next_seqs"].values()) and entity.number_counter:
             # Carry on from the counter the entity had before it had series
             billing.set_last_seq(series, 0, entity.number_counter)
-    billing.save_next_seqs(series, next_seqs)
-    if not safe_commit("billing_entity_default_series", {"billing_entity_id": entity.id}):
-        flash(_("Could not save the numbering"), "error")
-    else:
-        _flash_checks([], warnings)
-        flash(_("Numbering saved"), "success")
-    return redirect(url_for("billing_entities.index", entity_id=entity.id) + "#numbering")
+    billing.save_next_seqs(series, posted["next_seqs"])
 
 
 def _series_or_404(entity, series_id):

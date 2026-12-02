@@ -3,6 +3,10 @@
 {% from "billing_entities/_entity_fields.html" import token, status_pill %}
 {% set d = numbering.default %}
 {% set ds = d.series if d else None %}
+{# After an error the page comes back with what was typed (nf) and each error under its field (fe) #}
+{% set nf = numbering_form if numbering_form is defined and numbering_form else None %}
+{% set fe = field_errors if field_errors is defined and field_errors else {} %}
+{% macro field_error(name) %}{% if fe.get(name) %}<p class="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">{{ fe.get(name) }}</p>{% endif %}{% endmacro %}
 <section id="numbering" class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-sm" aria-label="{{ _('Invoice numbering') }}">
     <div class="p-4 sm:p-6 pb-3 sm:pb-3 space-y-3">
         <h3 class="text-lg font-semibold">{{ _('Invoice numbering') }}</h3>
@@ -38,21 +42,23 @@
         </details>
     </div>
 
-    <form method="POST" action="{{ url_for('billing_entities.save_default_series', entity_id=entity.id) }}" class="px-4 sm:px-6 pb-4 border-t border-border-light dark:border-border-dark pt-4 space-y-4">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="px-4 sm:px-6 pb-4 border-t border-border-light dark:border-border-dark pt-4 space-y-4">
+        <input type="hidden" name="numbering_posted" value="1">
         <div>
             <h4 class="font-semibold">{{ _('Default series') }}</h4>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('For clients with no series below') }}</p>
         </div>
-        {% set yearly = ds and ds.reset_yearly %}
+        {% set yearly = (nf.get('reset_yearly') if nf else (ds and ds.reset_yearly)) %}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="min-w-0">
                 <label for="default_number_format" class="form-label">{{ _('Number format') }}</label>
-                <input type="text" name="number_format" id="default_number_format" value="{{ ds.number_format if ds else numbering.legacy_format }}" class="form-input min-h-[44px] font-mono" placeholder="INV-{YYYY}-{SEQ}">
+                <input type="text" name="number_format" id="default_number_format" value="{{ nf.get('number_format', '') if nf else (ds.number_format if ds else numbering.legacy_format) }}" class="form-input min-h-[44px] font-mono{% if fe.get('number_format') %} border-red-500{% endif %}" placeholder="INV-{YYYY}-{SEQ}">
+                {{ field_error('number_format') }}
             </div>
             <div class="min-w-0">
                 <label for="default_printed_format" class="form-label">{{ _('Printed as') }}</label>
-                <input type="text" name="printed_format" id="default_printed_format" value="{{ ds.printed_format if ds else '{NUMBER}' }}" class="form-input min-h-[44px] font-mono">
+                <input type="text" name="printed_format" id="default_printed_format" value="{{ nf.get('printed_format', '') if nf else (ds.printed_format if ds else '{NUMBER}') }}" class="form-input min-h-[44px] font-mono{% if fe.get('printed_format') %} border-red-500{% endif %}">
+                {{ field_error('printed_format') }}
             </div>
         </div>
         <div>
@@ -61,6 +67,7 @@
                 <span>{{ _('Restart every year') }}</span>
             </label>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('{SEQ} starts again at 1 every year. The year is the issue date\'s, for the counter and for {YYYY}; {MM} is not allowed.') }}</p>
+            {{ field_error('reset_yearly') }}
         </div>
         <fieldset>
             <legend class="form-label">{{ _('Next {SEQ}') }}</legend>
@@ -68,21 +75,22 @@
                 {% for year, next in numbering.reset_years %}
                 <label class="inline-flex items-center gap-2 whitespace-nowrap">
                     <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('in %(year)s', year=year) }}</span>
-                    <input type="number" min="1" name="next_seq_{{ year }}" id="next_seq_{{ year }}" value="{{ next }}" class="form-input min-h-[44px] w-28"{% if not yearly %} disabled{% endif %}>
+                    <input type="number" min="1" name="next_seq_{{ year }}" id="next_seq_{{ year }}" value="{{ nf.get('next_seq_%s' % year, next) if nf else next }}" class="form-input min-h-[44px] w-28"{% if not yearly %} disabled{% endif %}>
                 </label>
+                {{ field_error('next_seq_%s' % year) }}
                 {% endfor %}
             </div>
             <div class="{% if yearly %}hidden{% endif %}" data-plain-only>
-                <input type="number" min="1" name="next_seq_0" id="next_seq_0" value="{{ numbering.plain_next }}" class="form-input min-h-[44px] w-28" aria-label="{{ _('Next {SEQ}') }}"{% if yearly %} disabled{% endif %}>
+                <input type="number" min="1" name="next_seq_0" id="next_seq_0" value="{{ nf.get('next_seq_0', numbering.plain_next) if nf else numbering.plain_next }}" class="form-input min-h-[44px] w-28" aria-label="{{ _('Next {SEQ}') }}"{% if yearly %} disabled{% endif %}>
+                {{ field_error('next_seq_0') }}
             </div>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1" data-yearly-only{% if not yearly %} hidden{% endif %}>{{ _('One counter per year: an invoice takes the counter of its issue date\'s year. The years follow today\'s date: this year and the next (in January also the last one). To switch Restart every year on for a series with issued invoices, check the number for this year.') }}</p>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1" data-plain-only{% if yearly %} hidden{% endif %}>{{ _('To continue a numbering started elsewhere, put the next number here.') }}</p>
         </fieldset>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm">{% if d %}{{ _('Next:') }} <span class="font-mono">{{ d.next.number }}</span>{% if d.next.printed != d.next.number %}, {{ _('printed %(printed)s.', printed=d.next.printed) }}{% endif %}{% else %}<span class="text-text-muted-light dark:text-text-muted-dark">{{ _('No default series: invoices for clients with no series below get the number from Settings.') }}</span>{% endif %}</p>
-            <button type="submit" class="btn btn-primary">{{ _('Save numbering') }}</button>
         </div>
-    </form>
+    </div>
 
     <div class="border-t border-border-light dark:border-border-dark">
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-2">
