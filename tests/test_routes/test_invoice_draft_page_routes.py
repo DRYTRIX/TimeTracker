@@ -311,6 +311,26 @@ def test_remove_without_javascript_still_redirects(client, user, draft):
     assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/invoices/{invoice.id}#hours")
 
 
+def test_save_as_draft_saves_notes_and_opens_the_invoice(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    page = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert "Save as draft" in page and f"/invoices/{invoice.id}/save-draft" in page
+
+    resp = client.post(f"/invoices/{invoice.id}/save-draft", data={"notes": "PO 4711", "terms": "Net 14"}, headers=JSON)
+    body = resp.get_json()
+    assert resp.status_code == 200 and body["success"] is True
+    assert body["redirect"].endswith(f"/invoices/{invoice.id}?view=full")
+    db.session.expire_all()
+    saved = Invoice.query.get(invoice.id)
+    assert (saved.notes, saved.terms, saved.status) == ("PO 4711", "Net 14", "draft")
+
+    # without changes (and without JavaScript): straight to the invoice, with the banner
+    resp = client.post(f"/invoices/{invoice.id}/save-draft", data={"notes": "PO 4711", "terms": "Net 14"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/invoices/{invoice.id}?view=full")
+    assert "Draft saved" in client.get(resp.headers["Location"]).get_data(as_text=True)
+
+
 def test_an_entry_on_another_line_is_refused(client, user, draft):
     _login(client, user)
     invoice = draft["invoice"]
@@ -599,6 +619,7 @@ def _action_urls(invoice, line, entry):
         (f"{base}/lines/{line.id}/delete", {}),
         (f"{base}/new-entries/add", {}),
         (f"{base}/notes-terms", {"notes": "N"}),
+        (f"{base}/save-draft", {"notes": "N"}),
         (f"{base}/discount", {"discount_value": "5"}),
     ]
 

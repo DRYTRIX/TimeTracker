@@ -5012,6 +5012,30 @@ def draft_notes_terms(invoice_id):
     return _draft_done(invoice, _("Notes and terms saved."), anchor="total", reload=False)
 
 
+@invoices_bp.route("/invoices/<int:invoice_id>/save-draft", methods=["POST"])
+@login_required
+def draft_save(invoice_id):
+    """Save as draft: keep what the page holds (Notes and Terms posted with it) and open the invoice view.
+
+    The invoice stays a draft. The page saves line edits on its own before it calls this.
+    """
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    if "notes" in request.form:
+        invoice.notes = (request.form.get("notes") or "").strip()
+    if "terms" in request.form:
+        invoice.terms = (request.form.get("terms") or "").strip()
+    failed = _draft_commit(invoice, "save_draft")
+    if failed is not None:
+        return failed
+    url = url_for("invoices.view_invoice", invoice_id=invoice.id, view="full")
+    flash(_("Draft saved"), "success")
+    if _wants_json():
+        return jsonify({"success": True, "message": _("Draft saved"), "redirect": url})
+    return redirect(url)
+
+
 @invoices_bp.route("/invoices/<int:invoice_id>/discount", methods=["POST"])
 @login_required
 def draft_discount(invoice_id):

@@ -13,7 +13,9 @@
     issueConfirm: {{ issue_confirm|tojson }},
     issueButton: {{ _('Mark as issued')|tojson }},
     issueFailed: {{ _('Could not mark the invoice as issued')|tojson }},
-    confirmButton: {{ _('Continue')|tojson }}
+    confirmButton: {{ _('Continue')|tojson }},
+    unsavedLines: {{ _('Some lines have changes that are not saved yet. Save them too?')|tojson }},
+    saveButton: {{ _('Save them')|tojson }}
   };
 
   function toast(message, type) {
@@ -233,8 +235,10 @@
     const saveButton = form.querySelector('[data-line-save]');
     if (saveButton) saveButton.style.display = 'none';
     let pending = null;
+    form.addEventListener('input', function () { form.dataset.dirty = '1'; });
     async function save() {
       try {
+        delete form.dataset.dirty;
         const data = await post(form);
         if (data.line) {
           const set = function (field, value) {
@@ -251,9 +255,11 @@
         }
         showTotals(data.totals);
       } catch (error) {
+        form.dataset.dirty = '1';
         toast(error.message, 'error');
       }
     }
+    form.ttSaveLine = save;
     form.addEventListener('change', function () {
       clearTimeout(pending);
       pending = setTimeout(save, 150);
@@ -289,6 +295,28 @@
     all('form[data-line-form]').forEach(bindLineForm);
   }
   bindForms(document);
+
+  // Save as draft: save what the page holds (notes and terms, and line edits not saved yet, if wanted),
+  // then open the invoice as the client will see it. It stays a draft
+  document.querySelectorAll('[data-save-draft]').forEach(function (button) {
+    button.addEventListener('click', async function (event) {
+      event.preventDefault();
+      const notesForm = document.getElementById('notesTermsForm');
+      const dirty = Array.from(document.querySelectorAll('form[data-line-form][data-dirty]'));
+      const saveLines = dirty.length && (window.ttConfirm
+        ? await window.ttConfirm(texts.unsavedLines, { confirmText: texts.saveButton })
+        : window.confirm(texts.unsavedLines));
+      if (saveLines) {
+        for (const form of dirty) { if (form.ttSaveLine) await form.ttSaveLine(); }
+      }
+      try {
+        const data = await post(notesForm, button.getAttribute('formaction'));
+        window.location.href = data.redirect;
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+  });
 
   // Mark as issued: the same status change as on the invoice page
   document.querySelectorAll('[data-mark-issued]').forEach(function (button) {
