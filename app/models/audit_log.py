@@ -129,6 +129,13 @@ class AuditLog(db.Model):
         full_old_str = cls._encode_value(full_old_state) if full_old_state else None
         full_new_str = cls._encode_value(full_new_state) if full_new_state else None
 
+        # A cached name or a path longer than its column would fail the flush of the change itself
+        # (PostgreSQL refuses it): an invoice line's name is its description, up to 500 characters
+        if entity_name is not None:
+            entity_name = str(entity_name)[:500]
+        if request_path is not None:
+            request_path = str(request_path)[:500]
+
         audit_log = cls(
             user_id=user_id,
             action=action,

@@ -102,7 +102,7 @@ def test_page_offers_the_layouts_with_the_projects_last_one_checked(client, user
     for layout in ("detailed", "task", "person", "task_person", "project", "none"):
         assert f'value="{layout}"' in html
     assert 'value="person" checked' in html
-    assert 'value="{person}: {date}"' in html
+    assert ">{person}: {date}</textarea>" in html
     assert 'name="per_entry_lines"' not in html
 
 

@@ -29,6 +29,7 @@ from app.utils.invoice_time_entry_items import (
     normalize_layout,
     normalize_template,
     round_quantity,
+    template_problem,
 )
 
 UNBILLED = "unbilled"
@@ -143,6 +144,16 @@ class InvalidLineValueError(InvoiceTimeError):
         self.field = field
         self.problem = problem
         super().__init__(f"{field}: {problem}")
+
+
+class InvalidLineTemplateError(InvoiceTimeError):
+    """A line template that cannot be used: ``problem`` is ``unknown_placeholder`` or ``too_long``."""
+
+    code = "invalid_line_template"
+
+    def __init__(self, problem: str):
+        self.problem = problem
+        super().__init__(f"line template: {problem}")
 
 
 class EntryNotOnLineError(InvoiceTimeError):
@@ -762,6 +773,13 @@ class InvoiceTimeService:
         return layout, resolved or default_line_template(layout)
 
     @staticmethod
+    def check_template(template: Optional[str]) -> None:
+        """Raise InvalidLineTemplateError for a typed template with an unknown placeholder or too long."""
+        problem = template_problem(template)
+        if problem is not None:
+            raise InvalidLineTemplateError(problem)
+
+    @staticmethod
     def remember_layout(invoice: Invoice, project, layout: str, template: Optional[str]) -> None:
         """Store the layout and template on the invoice and, when ``project`` is given, on the project.
 
@@ -922,6 +940,7 @@ class InvoiceTimeService:
         The caller commits.
         """
         self._require_draft(invoice)
+        self.check_template(template)
         project = invoice.project
         layout = normalize_layout(invoice.hours_layout)
         if layout in (None, LAYOUT_NONE):

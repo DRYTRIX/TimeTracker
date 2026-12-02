@@ -154,3 +154,13 @@ def test_project_grouping_keeps_one_line_per_project_and_rate(app, rated_project
     (item,) = build_time_entry_lines(1, [e1, e2], group=True, group_by_task=False, date_format="%Y-%m-%d").items
     assert item.description == f"{project.name} (2026-03-10-2026-03-11)"
     assert item.quantity == Decimal("2.00")
+
+
+def test_template_problem_and_line_breaks():
+    from app.utils.invoice_time_entry_items import normalize_template, template_problem
+
+    assert normalize_template("{task} - {person}\r\n{note}\r") == "{task} - {person}\n{note}"
+    assert template_problem("{task} - {person}\r\n{note}") is None
+    assert template_problem("{task} {Note}") == "unknown_placeholder"
+    assert template_problem("{task} " + "x" * 260) == "too_long"
+    assert template_problem("") is None

@@ -165,9 +165,22 @@ def default_line_template(layout: Optional[str]) -> str:
 
 
 def normalize_template(value: Optional[str]) -> Optional[str]:
-    """A template trimmed to what the database keeps, or None when empty."""
-    value = (value or "").strip()
+    """A template trimmed to what the database keeps, or None when empty; line breaks are ``\\n``."""
+    value = (value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     return value[:TEMPLATE_MAX_LENGTH] if value else None
+
+
+_ANY_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def template_problem(value: Optional[str]) -> Optional[str]:
+    """What keeps a typed template from being used: ``unknown_placeholder``, ``too_long``, or None."""
+    value = (value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if any(name not in TEMPLATE_PLACEHOLDERS for name in _ANY_PLACEHOLDER_RE.findall(value)):
+        return "unknown_placeholder"
+    if len(value) > TEMPLATE_MAX_LENGTH:
+        return "too_long"
+    return None
 
 
 def invoice_date_format() -> str:

@@ -23,6 +23,7 @@ from flask import (
 )
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 from app import db, log_event, track_event
@@ -4565,6 +4566,14 @@ def _draft_line(invoice, item_id):
     return item
 
 
+def _draft_db_failure(invoice, action):
+    """A draft action the database refused before the commit: rolled back, logged, a fixed text."""
+    invoice_id = invoice.id
+    db.session.rollback()
+    logger.exception("Draft invoice %s: %s failed in the database", invoice_id, action)
+    return _draft_failed(invoice_id, _("Could not save the invoice due to a database error."), 500, "db_error")
+
+
 def _draft_commit(invoice, action):
     if not safe_commit(f"invoice_draft_{action}", {"invoice_id": invoice.id}):
         return _draft_failed(invoice.id, _("Could not save the invoice due to a database error."), 500, "db_error")
@@ -4610,11 +4619,18 @@ def _draft_error_answer(exc):
     from app.services.invoice_time_service import (
         EntryNotOnLineError,
         InvalidHoursLayoutError,
+        InvalidLineTemplateError,
         InvalidLineValueError,
         InvoiceNotDraftError,
         TimeEntryAlreadyInvoicedError,
     )
 
+    if isinstance(exc, InvalidLineTemplateError):
+        if exc.problem == "too_long":
+            return "invalid_line_template", _("The line description is too long: up to 255 characters.")
+        return "invalid_line_template", _(
+            "The line description has an unknown placeholder. Use {date}, {project}, {task}, {person} or {note}."
+        )
     if isinstance(exc, EntryNotOnLineError):
         return "not_on_line", _("This time entry is not on this line.")
     if isinstance(exc, InvoiceNotDraftError):
@@ -4752,13 +4768,19 @@ def draft_regroup(invoice_id):
     layout = normalize_layout(request.form.get("hours_layout"))
     if layout is None:
         return _draft_failed(invoice.id, _("Choose how to show the hours."), 400, "invalid_hours_layout")
-    template = normalize_template(_form_template())
     try:
+        InvoiceTimeService.check_template(_form_template())
         lines = InvoiceTimeService().rebuild_lines(
-            invoice, layout, template, keep_edited=_keep_edited(), created_by=current_user.id
+            invoice,
+            layout,
+            normalize_template(_form_template()),
+            keep_edited=_keep_edited(),
+            created_by=current_user.id,
         )
     except InvoiceTimeError as exc:
         return _draft_error(invoice, exc)
+    except SQLAlchemyError:
+        return _draft_db_failure(invoice, "regroup")
     failed = _draft_commit(invoice, "regroup")
     if failed is not None:
         return failed
@@ -4781,6 +4803,8 @@ def draft_apply_template(invoice_id):
         count = InvoiceTimeService().apply_template(invoice, _form_template(), keep_edited=_keep_edited())
     except InvoiceTimeError as exc:
         return _draft_error(invoice, exc)
+    except SQLAlchemyError:
+        return _draft_db_failure(invoice, "apply_template")
     failed = _draft_commit(invoice, "apply_template")
     if failed is not None:
         return failed

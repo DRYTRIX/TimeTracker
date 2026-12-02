@@ -1027,3 +1027,77 @@ def test_a_bad_value_is_answered_with_a_fixed_message(client, user, draft):
         f"/invoices/{invoice.id}/discount", data={"discount_type": "percent", "discount_value": "150"}, headers=JSON
     )
     assert resp.get_json()["message"] == "Discount cannot be above 100%."
+
+
+def test_two_line_template_with_notes_by_task_and_person(client, user, draft):
+    """``{task} - {person}`` and the notes under it; a line whose entries have no notes is the first line only."""
+    _login(client, user)
+    invoice = draft["invoice"]
+    quiet = draft["entry"](draft["user"], draft["meetings"], 12, 1)  # no notes
+    InvoiceTimeService().add_entries(invoice, [quiet], "task_person", "{task} - {person}", created_by=user.id)
+    db.session.commit()
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template",
+        data={"line_template": "{task} - {person}\r\n{note}", "keep_edited": "rebuild"},
+        headers=JSON,
+    )
+    assert resp.status_code == 200 and resp.get_json()["success"] is True
+    descriptions = sorted(item.description for item in _lines(invoice.id))
+    assert descriptions == [
+        "Design - Colleague\nLayout",
+        "Design - testuser\nWireframes",
+        "Meetings - Colleague\nCall\nWeekly sync",
+        "Meetings - testuser",
+    ]
+
+
+def test_template_with_many_long_notes_is_applied(client, user, draft):
+    """Notes that fill a description to its 500 characters: the lines are rewritten and the change is logged."""
+    from app.models.audit_log import AuditLog
+
+    _login(client, user)
+    invoice = draft["invoice"]
+    note = "Webhook review: retries, signatures, timeouts and the sync of tasks with the tracker, day "
+    more = [draft["entry"](draft["colleague"], draft["meetings"], day, 1, note + str(day)) for day in range(10, 20)]
+    InvoiceTimeService().add_entries(invoice, more, "task_person", "{task} - {person}", created_by=user.id)
+    db.session.commit()
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task} - {person}\n{note}"}, headers=JSON
+    )
+    assert resp.status_code == 200 and resp.get_json()["success"] is True
+    longest = max(len(item.description) for item in _lines(invoice.id))
+    assert longest == 500
+    names = [row.entity_name or "" for row in AuditLog.query.filter_by(entity_type="InvoiceItem").all()]
+    assert names and max(len(name) for name in names) <= 500
+
+
+def test_template_with_an_unknown_placeholder_answers_a_fixed_text(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    before = sorted(item.description for item in _lines(invoice.id))
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task}\n{notes}"}, headers=JSON
+    )
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert body["error"] == "invalid_line_template"
+    assert body["message"] == (
+        "The line description has an unknown placeholder. Use {date}, {project}, {task}, {person} or {note}."
+    )
+    assert sorted(item.description for item in _lines(invoice.id)) == before
+    resp = client.post(
+        f"/invoices/{invoice.id}/regroup", data={"hours_layout": "task", "line_template": "{who}"}, headers=JSON
+    )
+    assert resp.status_code == 400 and resp.get_json()["error"] == "invalid_line_template"
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task} " + "x" * 300}, headers=JSON
+    )
+    assert resp.get_json()["message"] == "The line description is too long: up to 255 characters."
+
+
+def test_template_fields_take_several_lines_on_every_page(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    for url in (f"/invoices/new?client_id={invoice.client_id}", f"/invoices/{invoice.id}/generate-from-time"):
+        page = client.get(url).get_data(as_text=True)
+        assert '<textarea id="line_template" name="line_template"' in page, url
