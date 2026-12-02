@@ -775,6 +775,13 @@ def _step_one_warning_texts(summary, currency):
     return out
 
 
+def _flash_time_entries_error(exc):
+    """Step 1 and Generate from Time could not bill the hours: a fixed text, the exception to the log."""
+    logger.warning("Could not add the time entries", exc_info=exc)
+    _code, text = _draft_error_answer(exc)
+    flash(_("Could not add the time entries: %(error)s", error=text), "error")
+
+
 def _short_entries_text(count):
     from flask_babel import ngettext
 
@@ -1140,7 +1147,7 @@ def new_invoice():
         service.add_expenses_and_costs(invoice, extra)
     except InvoiceTimeError as exc:
         db.session.rollback()
-        flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
+        _flash_time_entries_error(exc)
         return _render_step_one(form=form, selection=selection, status=409)
     invoice.calculate_totals()
     if not safe_commit("new_invoice_step_one", {"invoice_number": invoice.invoice_number, "client_id": client.id}):
@@ -1337,7 +1344,7 @@ def edit_step_one(invoice_id):
         synced = service.sync_expenses_and_costs(invoice, extra)
     except InvoiceTimeError as exc:
         db.session.rollback()
-        flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
+        _flash_time_entries_error(exc)
         return _render_step_one(invoice, selection=selection, form=form, status=409)
     if not safe_commit("edit_step_one", {"invoice_id": invoice.id}):
         flash(_("Could not update invoice due to a database error. Please check server logs."), "error")
@@ -2867,7 +2874,7 @@ def generate_from_time(invoice_id):
                 )
             except InvoiceTimeError as exc:
                 db.session.rollback()
-                flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
+                _flash_time_entries_error(exc)
                 return redirect(url_for("invoices.generate_from_time", invoice_id=invoice.id))
 
         # Costs and expenses: only those this invoice may bill (its client's projects, on no other

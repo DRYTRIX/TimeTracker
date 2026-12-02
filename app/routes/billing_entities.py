@@ -49,7 +49,6 @@ def _fill_entity(entity):
     entity.default_vat_exemption_code = _clean("default_vat_exemption_code", 50)
     entity.default_vat_exemption_reason = _clean("default_vat_exemption_reason")
     entity.default_terms = _clean("default_terms")
-    entity.default_notes = _clean("default_notes")
     if "pdf_template" in request.form:
         from app.utils.invoice_templates import ref_exists
 

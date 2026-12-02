@@ -543,3 +543,16 @@ def test_notes_have_no_default(app, authenticated_client, project, entity):
     assert "notes" not in billing.entity_defaults(entity)
     html = authenticated_client.get(f"/invoices/new?project_id={project.id}").get_data(as_text=True)
     assert "Thank you for your business!" not in html
+
+
+def test_entity_page_has_no_notes_field_and_keeps_the_column(app, admin_authenticated_client, entity):
+    entity.default_notes = "Kept as it was"
+    db.session.commit()
+    page = admin_authenticated_client.get(f"/admin/legal-entities/{entity.id}").get_data(as_text=True)
+    assert 'name="default_notes"' not in page
+    resp = admin_authenticated_client.post(
+        f"/admin/legal-entities/{entity.id}", data={"short_name": entity.short_name, "legal_name": entity.legal_name}
+    )
+    assert resp.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(type(entity), entity.id).default_notes == "Kept as it was"

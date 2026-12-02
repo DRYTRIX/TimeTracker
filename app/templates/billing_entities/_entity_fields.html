@@ -144,10 +144,6 @@
             <label for="default_terms" class="form-label">{{ _('Terms, at the bottom of the invoice') }}</label>
             <textarea name="default_terms" id="default_terms" rows="2" class="form-input">{{ entity.default_terms or '' if entity else '' }}</textarea>
         </div>
-        <div class="md:col-span-6">
-            <label for="default_notes" class="form-label">{{ _('Notes') }}</label>
-            <textarea name="default_notes" id="default_notes" rows="2" class="form-input">{{ entity.default_notes or '' if entity else '' }}</textarea>
-        </div>
     </div>
 </section>
 {% endmacro %}

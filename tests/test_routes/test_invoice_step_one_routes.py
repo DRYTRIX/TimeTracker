@@ -992,3 +992,20 @@ def test_taken_number_on_a_drafts_step_one_offers_this_months_next_free(client, 
     db.session.expire_all()
     assert Invoice.query.get(first.id).invoice_number == f"EX-{month}-7"
     assert BillingEntity.query.get(entity.id).number_counter == 7
+
+
+def test_step_one_says_a_fixed_text_when_the_hours_cannot_be_added(client, user, setup, monkeypatch):
+    """The exception's own text stays in the log: the page says what the draft page says."""
+    from app.services.invoice_step_one_service import InvoiceStepOneService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    def refuse(*_args, **_kwargs):
+        raise InvoiceTimeError("internal detail: entry 42 in table invoice_time_links")
+
+    monkeypatch.setattr(InvoiceStepOneService, "add_hours", refuse)
+    _login(client, user)
+    resp = client.post("/invoices/new", data=_form(setup))
+    assert resp.status_code == 409
+    page = resp.get_data(as_text=True)
+    assert "Could not add the time entries: This change could not be made to the draft." in page
+    assert "internal detail" not in page
