@@ -13,11 +13,11 @@
             <div class="grid grid-cols-2 gap-3">
                 <div class="rounded-lg bg-background-light dark:bg-background-dark p-3">
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Lines') }}</p>
-                    <p class="text-xl font-semibold" id="tileLines">{{ line_count }}</p>
+                    <p class="text-xl font-semibold" id="tileLines" data-live>{{ line_count }}</p>
                 </div>
                 <div class="rounded-lg bg-background-light dark:bg-background-dark p-3">
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Hours billed') }}</p>
-                    <p class="text-xl font-semibold" id="tileHours">{{ hours_billed_text }} h</p>
+                    <p class="text-xl font-semibold" id="tileHours" data-live>{{ hours_billed_text }} h</p>
                 </div>
             </div>
             <form method="POST" action="{{ url_for('invoices.draft_notes_terms', invoice_id=invoice.id) }}" class="grid grid-cols-1 md:grid-cols-2 gap-3" data-draft-form data-autosave id="notesTermsForm">
@@ -44,17 +44,17 @@
 
         <div class="text-sm">
             <dl class="divide-y divide-border-light dark:divide-border-dark">
-                <div class="flex justify-between py-2" data-total-block="hours"><dt><a href="#hours" class="hover:underline">{{ _('Hours') }}</a> <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ ngettext('%(num)d line', '%(num)d lines', hours_line_count) }}</span></dt><dd>{{ money(hours_total) }} {{ invoice.currency_code }}</dd></div>
+                <div class="flex justify-between py-2" data-total-block="hours" id="totalHoursRow" data-live><dt><a href="#hours" class="hover:underline">{{ _('Hours') }}</a> <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ ngettext('%(num)d line', '%(num)d lines', hours_line_count) }}</span></dt><dd>{{ money(hours_total) }} {{ invoice.currency_code }}</dd></div>
                 <div class="flex justify-between py-2" data-total-block="expenses"><dt><a href="#expenses" class="hover:underline">{{ _('Expenses') }}</a> <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ ngettext('%(num)d row', '%(num)d rows', expense_rows|length) }}</span></dt><dd>{{ money(expenses_total) }} {{ invoice.currency_code }}</dd></div>
                 <div class="flex justify-between py-2" data-total-block="costs"><dt><a href="#costs" class="hover:underline">{{ _('Project costs') }}</a> <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ ngettext('%(num)d line', '%(num)d lines', cost_lines|length) }}</span></dt><dd>{{ money(costs_total) }} {{ invoice.currency_code }}</dd></div>
                 <div class="flex justify-between py-2" data-total-block="other"><dt><a href="#other-items" class="hover:underline">{{ _('Other items') }}</a> <span class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ ngettext('%(num)d line', '%(num)d lines', other_line_count) }}</span></dt><dd>{{ money(other_total) }} {{ invoice.currency_code }}</dd></div>
                 {% if discount_value %}
-                <div class="flex justify-between py-2" id="discountRow">
+                <div class="flex justify-between py-2" id="discountRow" data-live>
                     <dt>{{ _('Discount') }}{% if invoice.discount_percent and not invoice.discount_amount %} ({{ money(invoice.discount_percent) }}%){% endif %}</dt>
                     <dd>−{{ money(discount_value) }} {{ invoice.currency_code }}</dd>
                 </div>
                 {% endif %}
-                <div class="flex justify-between py-2 font-semibold"><dt>{{ _('Subtotal') }}</dt><dd id="draftSubtotal">{{ money(invoice.subtotal) }} {{ invoice.currency_code }}</dd></div>
+                <div class="flex justify-between py-2 font-semibold"><dt>{{ _('Subtotal') }}</dt><dd id="draftSubtotal" data-live>{{ money(invoice.subtotal) }} {{ invoice.currency_code }}</dd></div>
                 <div class="py-2">
                     <div class="flex justify-between">
                         <button type="button" class="text-primary underline" data-toggle="discountForm" aria-controls="discountForm">{{ _('Change discount') if discount_value else '+ ' ~ _('Add discount') }}</button>
@@ -74,12 +74,12 @@
                     <dt>{{ _('VAT %(rate)s%%', rate=money(invoice.tax_rate)) }}
                         <span class="block text-xs text-text-muted-light dark:text-text-muted-dark">{{ (invoice.vat_category or 'S')|upper }}{% if invoice.vat_exemption_reason %} · {{ invoice.vat_exemption_reason }}{% endif %}</span>
                     </dt>
-                    <dd id="draftTax">{{ money(invoice.tax_amount) }} {{ invoice.currency_code }}</dd>
+                    <dd id="draftTax" data-live>{{ money(invoice.tax_amount) }} {{ invoice.currency_code }}</dd>
                 </div>
             </dl>
             <div class="mt-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-4 flex justify-between items-center">
                 <span class="font-semibold">{{ _('Amount Due') }}</span>
-                <span class="text-2xl font-bold" id="draftAmountDue">{{ money(invoice.total_amount) }} {{ invoice.currency_code }}</span>
+                <span class="text-2xl font-bold" id="draftAmountDue" data-live>{{ money(invoice.total_amount) }} {{ invoice.currency_code }}</span>
             </div>
         </div>
     </div>

@@ -274,6 +274,43 @@ def test_the_last_entry_removes_the_line_or_leaves_an_edited_one_as_a_hand_line(
     assert kept.description == "Design work"
 
 
+def test_remove_and_non_billable_answer_the_parts_of_the_page_they_change(client, user, draft):
+    """With the page's request the answer carries the line, the new entries block and the totals: no reload."""
+    import re
+
+    _login(client, user)
+    invoice = draft["invoice"]
+    call, sync = draft["entries"][2], draft["entries"][3]
+    line = _line_of(invoice.id, call)
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{call.id}/remove", headers=JSON)
+    body = resp.get_json()
+    assert resp.status_code == 200 and body["success"] is True and body["reload"] is False
+    fragments = body["fragments"]
+    assert fragments["line"]["id"] == f"line-{line.id}"
+    html = fragments["line"]["html"]
+    assert f'data-entry-id="{sync.id}"' in html and f'data-entry-id="{call.id}"' not in html
+    assert 'id="newEntriesBox"' in fragments["new_entries"]
+    # the total sent back is the total the page shows after a reload
+    sent = re.search(r'id="draftAmountDue" data-live>([^<]+)<', fragments["live"]).group(1).strip()
+    page = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    shown = re.search(r'id="draftAmountDue" data-live>([^<]+)<', page).group(1).strip()
+    assert sent == shown == "220.00 EUR"
+
+    # Non-billable on the last entry of a line: the line goes from the page
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{sync.id}/non-billable", headers=JSON)
+    body = resp.get_json()
+    assert body["line"] == "deleted" and body["fragments"]["line"] == {"id": f"line-{line.id}", "html": ""}
+
+
+def test_remove_without_javascript_still_redirects(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    call = draft["entries"][2]
+    line = _line_of(invoice.id, call)
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{call.id}/remove")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/invoices/{invoice.id}#hours")
+
+
 def test_an_entry_on_another_line_is_refused(client, user, draft):
     _login(client, user)
     invoice = draft["invoice"]

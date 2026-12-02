@@ -136,8 +136,44 @@
     put('draftAmountDue', totals.total);
   }
 
-  // Actions that change the lines: the page reloads with the new state
-  document.querySelectorAll('form[data-draft-form]').forEach(function (form) {
+  // × and Non-billable on an entry answer with the parts of the page they change: the line, the new
+  // entries block and the hours and total figures. The rest of the page (scroll, other lines, notes) stays.
+  function fragmentNode(html) {
+    const holder = document.createElement('template');
+    holder.innerHTML = (html || '').trim();
+    return holder.content.firstElementChild;
+  }
+  function applyFragments(fragments) {
+    if (!fragments) return false;
+    if (fragments.line) {
+      const old = document.getElementById(fragments.line.id);
+      const node = fragments.line.html ? fragmentNode(fragments.line.html) : null;
+      if (old && node) {
+        old.replaceWith(node);
+        bindForms(node);
+        openPanels().forEach(function (id) { if (node.querySelector('#' + CSS.escape(id))) setPanel(id, true); });
+      } else if (old) {
+        old.remove();
+      }
+    }
+    if (fragments.new_entries !== undefined) {
+      const box = document.getElementById('newEntriesBox');
+      const node = fragmentNode(fragments.new_entries);
+      if (box && node) { box.replaceWith(node); bindForms(node); }
+    }
+    if (fragments.live) {
+      const holder = document.createElement('template');
+      holder.innerHTML = fragments.live;
+      holder.content.querySelectorAll('[data-live][id]').forEach(function (part) {
+        const current = document.getElementById(part.id);
+        if (current) current.replaceWith(part);
+      });
+    }
+    return true;
+  }
+
+  // Actions that change the lines: the page reloads with the new state, or swaps in the parts sent back
+  function bindDraftForm(form) {
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       const submitter = event.submitter;
@@ -163,6 +199,7 @@
         if (data.reload === false) {
           if (status) status.textContent = texts.saved;
           showTotals(data.totals);
+          if (applyFragments(data.fragments)) toast(data.message);
           settle();
           return;
         }
@@ -173,25 +210,25 @@
         toast(error.message, 'error');
       }
     });
-  });
+  }
 
   // A receipt or a bill is uploaded as soon as a file is chosen; a setting is saved when ticked
-  document.querySelectorAll('form[data-autoupload]').forEach(function (form) {
+  function bindAutoupload(form) {
     const input = form.querySelector('input[type="file"], input[type="checkbox"]');
     if (input) input.addEventListener('change', function () {
       if (input.type !== 'file' || input.files.length) form.requestSubmit();
     });
-  });
+  }
 
   // Notes and Terms save themselves when you leave the field
-  document.querySelectorAll('form[data-autosave]').forEach(function (form) {
+  function bindAutosave(form) {
     form.querySelectorAll('textarea').forEach(function (field) {
       field.addEventListener('change', function () { form.requestSubmit(); });
     });
-  });
+  }
 
   // A line saves itself when a field changes; × on the line removes it
-  document.querySelectorAll('form[data-line-form]').forEach(function (form) {
+  function bindLineForm(form) {
     const line = form.closest('[data-line-id]');
     const saveButton = form.querySelector('[data-line-save]');
     if (saveButton) saveButton.style.display = 'none';
@@ -238,7 +275,20 @@
       clearTimeout(pending);
       save();
     });
-  });
+  }
+
+  function bindForms(scope) {
+    const all = function (selector) {
+      const found = Array.from(scope.querySelectorAll(selector));
+      if (scope.matches && scope.matches(selector)) found.unshift(scope);
+      return found;
+    };
+    all('form[data-draft-form]').forEach(bindDraftForm);
+    all('form[data-autoupload]').forEach(bindAutoupload);
+    all('form[data-autosave]').forEach(bindAutosave);
+    all('form[data-line-form]').forEach(bindLineForm);
+  }
+  bindForms(document);
 
   // Mark as issued: the same status change as on the invoice page
   document.querySelectorAll('[data-mark-issued]').forEach(function (button) {

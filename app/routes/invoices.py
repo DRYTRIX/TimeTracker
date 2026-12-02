@@ -4727,7 +4727,33 @@ def _remove_entry_action(invoice_id, item_id, entry_id, non_billable):
     elif result["line"] == "manual":
         message += " " + _("The line had no entries left; it was edited by hand, so it stays as a line added by hand.")
     warnings = [_(PREPAID_FREED_WARNING)] if result["prepaid_freed"] else []
-    return _draft_done(invoice, message, data={"line": result["line"]}, anchor="hours", warnings=warnings)
+    data = {"line": result["line"]}
+    fragments = _entry_action_fragments(invoice, item_id) if _wants_json() else None
+    if fragments is not None:
+        data.update(fragments=fragments)
+    return _draft_done(invoice, message, data=data, anchor="hours", warnings=warnings, reload=fragments is None)
+
+
+def _entry_action_fragments(invoice, item_id):
+    """The parts of the draft page × and Non-billable change, for the page to swap in without a reload.
+
+    ``line``: the line again (``html`` empty when it went); ``new_entries``: the block of new entries of
+    the period; ``live``: the hours and total blocks, of which the page takes the elements marked
+    ``data-live``. None when the page must reload: the last hours line went (the block then says so).
+    """
+    context = _draft_page_context(invoice)
+    line = next((view for view in context["hours_lines"] if view["item"].id == item_id), None)
+    if line is None and not context["hours_lines"]:
+        return None
+    return {
+        "line": {
+            "id": f"line-{item_id}",
+            "html": render_template("invoices/_draft_line.html", line=line, **context) if line is not None else "",
+        },
+        "new_entries": render_template("invoices/_draft_new_entries_box.html", **context),
+        "live": render_template("invoices/_draft_hours.html", **context)
+        + render_template("invoices/_draft_total.html", **context),
+    }
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/lines/<int:item_id>/entries/<int:entry_id>/remove", methods=["POST"])
