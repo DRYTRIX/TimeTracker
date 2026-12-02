@@ -4,19 +4,16 @@
 
 1. Official release images embed a `CENSUS_URL` at build time (`CENSUS_URL` GitHub secret).
 2. During setup (or later in **Admin → Usage statistics** / Settings), enable **Share anonymous usage statistics**.
-3. The server sends `first_seen` once and a daily `heartbeat` to `{CENSUS_URL}/v1/ping` (`schema_version` 2).
+3. The server sends `first_seen` once and a daily `heartbeat` to `{CENSUS_URL}/v1/ping` (`schema_version` 3). Optional: `upgraded` when the version changes, `goodbye` when you turn sharing off.
 
 Nothing is sent while sharing is off. Source builds without a census URL never phone home.
 
 ## What is sent
 
-Fixed allowlisted JSON only — no PII. In addition to install ID, version, platform, architecture, deployment type, channel, and locale, schema v2 includes:
+Fixed allowlisted JSON only — no PII. Undeclared keys are dropped on the client before send. Schema 3 includes:
 
-- **User-count bucket** of *active* local accounts (e.g. `6-20`) — never an exact headcount
-- **Auth mode** enum (never issuer URL / LDAP host)
-- **Database backend** (`sqlite` / `postgres` / `mysql` / …)
-- **Deploy target** (`docker` / `compose` / `k8s` / `native`)
-- **Python runtime** major.minor
+- **Top level:** install ID, `app` (`timetracker`), version, `install_method` (`compose` / `k8s` / `docker` / `native`), platform, architecture, channel, locale
+- **`dims`:** user-count bucket of *active* local accounts (e.g. `6-20`) — never an exact headcount; auth mode enum; database backend; deploy target; Python runtime major.minor; **features** — subset of `invoicing`, `kanban`, `api`, `webhooks`, `reports`, `integrations`
 
 See [telemetry-architecture.md](telemetry-architecture.md) and [admin/monitoring/README_TELEMETRY_POLICY.md](admin/monitoring/README_TELEMETRY_POLICY.md).
 

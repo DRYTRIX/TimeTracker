@@ -1535,6 +1535,15 @@ def toggle_telemetry():
     current_state = installation_config.get_telemetry_preference()
     new_state = not current_state
 
+    # goodbye must be sent while census is still enabled (before clearing preference)
+    if current_state and not new_state:
+        try:
+            from app.telemetry.service import send_base_goodbye
+
+            send_base_goodbye()
+        except Exception as e:
+            safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
+
     installation_config.set_telemetry_preference(new_state)
 
     if new_state:
@@ -2111,6 +2120,15 @@ def settings():
         old_analytics_state = settings_obj.allow_analytics
         settings_obj.allow_analytics = allow_analytics
         settings_obj.portal_allowed_custom_domains = request.form.get("portal_allowed_custom_domains") == "on"
+
+        # goodbye while census is still enabled (before clearing preference)
+        if is_telemetry_enabled() and not allow_analytics:
+            try:
+                from app.telemetry.service import send_base_goodbye
+
+                send_base_goodbye()
+            except Exception as e:
+                safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
 
         # Also update the installation config (used by the census client)
         installation_config.set_telemetry_preference(allow_analytics)

@@ -104,8 +104,23 @@ def send_install_ping() -> bool:
 
 
 def send_update_ping(old_version: str, new_version: str) -> bool:
-    """Send a heartbeat after an update (versions are not in the fixed schema)."""
-    return send_telemetry_ping(event_type="update", extra_data={"old_version": old_version, "new_version": new_version})
+    """Send an upgraded census event when the app version changes (opt-in)."""
+    if not is_telemetry_enabled():
+        return False
+    try:
+        from app.config.analytics_defaults import has_census_configured
+        from app.telemetry.service import send_base_upgraded_if_needed
+        from app.utils.installation import get_installation_config
+
+        if not has_census_configured():
+            return False
+        # Ensure previous version is stored so upgraded can fire (compat with callers)
+        inst = get_installation_config()
+        if old_version and not inst.get_last_reported_version():
+            inst.set_last_reported_version(str(old_version)[:64])
+        return bool(send_base_upgraded_if_needed())
+    except Exception:
+        return False
 
 
 def send_health_ping() -> bool:

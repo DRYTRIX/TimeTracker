@@ -15,28 +15,32 @@ TimeTracker uses an **opt-in install census** (Home Assistant style). There is *
 
 ## Install census (opt-in)
 
-- **Schema version:** `2` (receiver also accepts legacy `1` during rollout).
-- **Base fields:** `install_id`, `event` (`first_seen` \| `heartbeat`), `app_version`, `deployment_type` (`docker` \| `native`), `platform`, `architecture`, `release_channel`, `locale`, `schema_version`.
-- **Schema v2 dims (enums / buckets only):**
+- **Schema version:** `3` (receiver should also accept legacy `1`/`2` during rollout).
+- **Top-level fields:** `schema_version`, `app` (`timetracker`), `install_id`, `event` (`first_seen` \| `heartbeat` \| `upgraded` \| `goodbye`), `app_version`, `install_method` (`compose` \| `k8s` \| `docker` \| `native` \| `unknown`), `platform`, `architecture`, `release_channel`, `locale`, and (on `upgraded` only) `previous_version`.
+- **`dims` (enums / buckets / allowlisted features only):**
   - `user_count_bucket` — active account seats on this instance: `0`, `1`, `2-5`, `6-20`, `21-50`, `51-100`, `101+`, or `unknown` (never an exact integer)
   - `auth_mode` — `local`, `oidc`, `ldap`, `saml`, `none`, `local+oidc`, `local+ldap`, `oidc+ldap`, `all`, `unknown` (from `AUTH_METHOD`; `both` → `local+oidc`)
   - `db_backend` — `sqlite`, `postgres`, `mysql`, `other`, `unknown`
-  - `deploy_target` — `docker`, `compose`, `k8s`, `native`, `unknown` (finer than `deployment_type`)
+  - `deploy_target` — same enum as `install_method`
   - `runtime` — Python `major.minor` (e.g. `3.12`) or `unknown`
+  - `features` — sorted subset of `invoicing`, `kanban`, `api`, `webhooks`, `reports`, `integrations` (module enabled and/or existence of an active token/webhook/integration; never counts). Empty list when nothing is detected.
+- **Undeclared keys are dropped** on the client before POST (top-level and inside `dims`; unknown feature strings filtered).
+- **Events:** `first_seen` once; daily `heartbeat`; `upgraded` when the reported version changes; `goodbye` when sharing is turned off (best-effort, while still opted in).
 - **Sink:** Baked-in `CENSUS_URL` at release build → `{CENSUS_URL}/v1/ping`.
-- **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by opt-in; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error).
+- **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by opt-in; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error; feature checks omit on failure).
 - **Receiver:** project-hosted census service — upsert one row per install, 60-day idle TTL, auth-gated aggregates.
 - **No PII:** No emails, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, or project/time content. Country (if any) is derived server-side from edge headers; raw IP is not stored on the install record.
 
 ### Release order
 
-Deploy a census receiver that accepts **schema 1 and 2** **before** shipping a TimeTracker release that sends `schema_version: 2`. Older images keep sending v1 until upgraded.
+Deploy a census receiver that accepts **schema 3** (and preferably still accepts `1`/`2`) **before** shipping a TimeTracker release that sends `schema_version: 3`. Older images keep sending earlier schemas until upgraded.
 
 ## What was removed
 
 - Baked-in Grafana Cloud OTLP endpoint/token
 - Always-on “base telemetry” to a vendor sink
 - Detailed product event streaming over OTLP (census-only)
+- Flat schema v2 fields at the top level (`deployment_type`, product dims without a `dims` object)
 
 ## Implementation map
 

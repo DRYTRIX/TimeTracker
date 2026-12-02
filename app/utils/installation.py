@@ -145,6 +145,19 @@ class InstallationConfig:
         self._config["base_first_seen_at"] = iso_timestamp
         self._save_config()
 
+    def get_last_reported_version(self) -> Optional[str]:
+        """Return the last app_version successfully reported to the census, or None."""
+        value = self._config.get("last_reported_version")
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    def set_last_reported_version(self, version: str) -> None:
+        """Persist the last successfully reported census app_version."""
+        self._config["last_reported_version"] = str(version)[:64]
+        self._save_config()
+
 
 # Global instance
 _installation_config = None

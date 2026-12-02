@@ -323,8 +323,10 @@
                                         <p class="font-semibold text-green-600 dark:text-green-400">✓ {{ _('Sent when enabled:') }}</p>
                                         <ul class="list-disc list-inside space-y-1 ml-2 text-text-muted-light dark:text-text-muted-dark">
                                             <li>{{ _('Random install ID (UUID)') }}</li>
-                                            <li>{{ _('Application version, platform, architecture') }}</li>
-                                            <li>{{ _('Deployment type (docker/native) and locale') }}</li>
+                                            <li>{{ _('Application version, platform, architecture (schema 3)') }}</li>
+                                            <li>{{ _('Install method (compose/k8s/docker/native) and locale') }}</li>
+                                            <li>{{ _('Coarse stack dims and a fixed feature list; undeclared fields are dropped') }}</li>
+                                            <li>{{ _('A one-time notice when you upgrade or turn sharing off') }}</li>
                                         </ul>
                                     </div>
                                     <div>

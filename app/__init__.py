@@ -492,12 +492,14 @@ def create_app(config=None):
                 with app.app_context():
                     register_scheduled_tasks(scheduler, app=app)
                     # Base telemetry: send first_seen once per install (idempotent)
+                    # and upgraded when the app version changed since last census report
                     try:
-                        from app.telemetry.service import send_base_first_seen
+                        from app.telemetry.service import send_base_first_seen, send_base_upgraded_if_needed
 
                         send_base_first_seen()
+                        send_base_upgraded_if_needed()
                     except Exception:
-                        logger.debug("send_base_first_seen failed", exc_info=True)
+                        logger.debug("send_base_first_seen / upgraded failed", exc_info=True)
             else:
                 app.logger.info("BackgroundScheduler not started (SCHEDULER_ENABLED but leadership lock not acquired)")
         elif not scheduler_enabled:

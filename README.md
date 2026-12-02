@@ -582,8 +582,9 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 - **Opt-in:** Set `SENTRY_DSN` environment variable
 
 #### 4. **Install census** (Optional, anonymous)
-- Opt-in daily phone-home to the project’s first-party census (`POST /v1/ping`)
-- Fixed schema: install UUID, app version, platform, architecture, deployment type, locale
+- Opt-in daily phone-home to the project’s first-party census (`POST /v1/ping`, `schema_version` 3)
+- Fixed allowlisted schema: install UUID, app (`timetracker`), version, install method, locale; product fields under `dims` (seat bucket, auth/db/runtime enums, feature allowlist). Undeclared keys are dropped.
+- Optional events: `upgraded` / `goodbye` in addition to `first_seen` / `heartbeat`
 - **No Grafana / vendor OTLP phone-home**
 - **No PII:** no emails, hostnames, project/time content
 - **Opt-in:** setup wizard or Admin → Usage statistics / `ENABLE_TELEMETRY=true`

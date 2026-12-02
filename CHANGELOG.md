@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Invoices: line descriptions without a 500-character limit** — `invoice_items.description` is TEXT (migration 225), so a line built with `{note}` keeps all its notes instead of being cut with an ellipsis; the description fields have no 500-character cap any more.
 - **Invoices: HTML invoice rows know their kind** — `rows` carry `row.kind` and `row.is_hours`, and `show_hours` is true when any row bills hours (a 1-hour time line is still hours).
 
+### Changed
+
+- **Install census schema 3** — Opt-in phone-home payloads use `schema_version: 3` with `app: "timetracker"`, `install_method` instead of `deployment_type`, and product fields under `dims` (`user_count_bucket`, `auth_mode`, `db_backend`, `deploy_target`, `runtime`, `features`). `features` is an allowlisted subset of `invoicing`, `kanban`, `api`, `webhooks`, `reports`, `integrations`. Undeclared keys are dropped before send. Optional events: `upgraded` (with `previous_version`) when the version changes, and `goodbye` when sharing is turned off. Docs and Admin/setup consent copy updated.
+
 ## [5.23.0] - 2026-12-01
 ### Added
 
