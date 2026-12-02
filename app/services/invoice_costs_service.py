@@ -353,9 +353,11 @@ class InvoiceCostsService:
         """Bring a cost line in step with its costs after some were taken off. Returns ``updated`` or ``deleted``.
 
         A line left without costs is deleted. Otherwise its price is the sum of its costs; on a line
-        whose price or quantity was changed by hand the amount goes down by exactly ``removed`` instead
-        (price minus ``removed`` / quantity, never below 0). A description not changed by hand is written
-        again. Totals are recalculated; the caller commits.
+        whose price or quantity was changed by hand the amount goes down by ``removed`` instead, never
+        below 0: the price goes down by ``removed`` / quantity. When that is not a whole cent (3 × 50
+        less 50 would be 3 × 33.33 = 99.99), a price typed by hand stays and the quantity goes down by
+        ``removed`` / price instead (2 × 50 = 100), if that is exact. A description not changed by hand
+        is written again. Totals are recalculated; the caller commits.
         """
         db.session.flush()
         costs = (
@@ -370,9 +372,20 @@ class InvoiceCostsService:
             return "deleted"
         if item.price_edited or item.quantity_edited:
             quantity = Decimal(str(item.quantity or 0))
-            step = Decimal(str(removed or 0)) / quantity if quantity > 0 else Decimal("0")
-            price = Decimal(str(item.unit_price or 0)) - step
-            item.unit_price = max(price, Decimal("0")).quantize(MONEY)
+            price = Decimal(str(item.unit_price or 0))
+            removed = Decimal(str(removed or 0))
+            step = removed / quantity if quantity > 0 else Decimal("0")
+            less = removed / price if price > 0 else None
+            if (
+                item.price_edited
+                and step != step.quantize(MONEY)
+                and less is not None
+                and less == less.quantize(MONEY)
+                and less <= quantity
+            ):
+                item.quantity = quantity - less
+            else:
+                item.unit_price = max(price - step, Decimal("0")).quantize(MONEY)
         else:
             item.quantity = Decimal("1")
             item.unit_price = sum((cost_amount(c) for c in costs), Decimal("0"))

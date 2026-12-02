@@ -1159,3 +1159,21 @@ def test_template_fields_take_several_lines_on_every_page(client, user, draft):
     for url in (f"/invoices/new?client_id={invoice.client_id}", f"/invoices/{invoice.id}/generate-from-time"):
         page = client.get(url).get_data(as_text=True)
         assert '<textarea id="line_template" name="line_template"' in page, url
+
+
+def test_draft_error_texts_are_literals_babel_extracts():
+    """Texts the draft answers with are literals in _(), so they reach the translation catalogues."""
+    from pathlib import Path
+
+    from babel.messages.extract import extract_from_file
+
+    source = Path(__file__).resolve().parents[2] / "app" / "routes" / "invoices.py"
+    found = {message for _line, message, _comments, _context in extract_from_file("python", str(source))}
+    for text in (
+        "%(field)s is required.",
+        "%(field)s cannot be above 100%%.",
+        "Line discount amount",
+        "Receipts and bills can be PNG, JPG, GIF or PDF files.",
+        "Prepaid hours were freed. Rebuild from step 1 to apply them.",
+    ):
+        assert text in found, text

@@ -2077,7 +2077,7 @@ def edit_invoice(invoice_id):
         InvoiceCostsService().carry_cost_lines(invoice, cost_lines, new_items, new_item_ids)
         # Entries no line keeps any more give back the prepaid hours they used on this draft
         if time_links.release_dropped_prepaid(invoice, previous_hours.keys()):
-            flash(_(PREPAID_FREED_WARNING), "warning")
+            flash(_prepaid_freed_warning(), "warning")
 
         # Update expenses (only when the expenses section was submitted)
         if request.form.get("expenses_sync"):
@@ -4534,7 +4534,8 @@ def _draft_totals(invoice):
     }
 
 
-PREPAID_FREED_WARNING = "Prepaid hours were freed. Rebuild from step 1 to apply them."
+def _prepaid_freed_warning():
+    return _("Prepaid hours were freed. Rebuild from step 1 to apply them.")
 
 
 def _user_project_ids():
@@ -4618,37 +4619,45 @@ def _draft_commit(invoice, action):
 
 
 # What a draft action says when a value cannot be used: by form field and by problem.
-# The answer is built from these texts only; the exception's own text goes to the log.
-DRAFT_FIELD_LABELS = {
-    "description": "Description",
-    "quantity": "Quantity",
-    "unit_price": "Unit price",
-    "tax_rate": "Line VAT rate",
-    "vat_category": "VAT category",
-    "discount_percent": "Line discount",
-    "discount_amount": "Line discount amount",
-    "position": "Position",
-    "discount": "Discount",
-    "title": "Description",
-    "category": "Category",
-    "amount": "Amount",
-    "date": "Date",
-}
-DRAFT_VALUE_PROBLEMS = {
-    "required": "%(field)s is required.",
-    "not_a_number": "%(field)s must be a number.",
-    "too_low": "%(field)s cannot be below 0.",
-    "too_high": "%(field)s cannot be above 100%%.",
-    "unknown": "%(field)s is not one of the allowed values.",
-    "not_positive": "%(field)s must be above 0.",
-    "not_a_date": "%(field)s must be a date.",
-}
-RECEIPT_PROBLEMS = {
-    "no_file": "Choose a file.",
-    "file_type": "Receipts and bills can be PNG, JPG, GIF or PDF files.",
-    "file_name": "The file name cannot be used; rename the file and try again.",
-    "not_saved": "The file could not be saved. Try again.",
-}
+# The answer is built from these texts only; the exception's own text goes to the log. Each text is a
+# literal in _() so it is extracted for translation.
+def _draft_field_labels():
+    return {
+        "description": _("Description"),
+        "quantity": _("Quantity"),
+        "unit_price": _("Unit price"),
+        "tax_rate": _("Line VAT rate"),
+        "vat_category": _("VAT category"),
+        "discount_percent": _("Line discount"),
+        "discount_amount": _("Line discount amount"),
+        "position": _("Position"),
+        "discount": _("Discount"),
+        "title": _("Description"),
+        "category": _("Category"),
+        "amount": _("Amount"),
+        "date": _("Date"),
+    }
+
+
+def _draft_value_problems(field):
+    return {
+        "required": _("%(field)s is required.", field=field),
+        "not_a_number": _("%(field)s must be a number.", field=field),
+        "too_low": _("%(field)s cannot be below 0.", field=field),
+        "too_high": _("%(field)s cannot be above 100%%.", field=field),
+        "unknown": _("%(field)s is not one of the allowed values.", field=field),
+        "not_positive": _("%(field)s must be above 0.", field=field),
+        "not_a_date": _("%(field)s must be a date.", field=field),
+    }
+
+
+def _receipt_problems():
+    return {
+        "no_file": _("Choose a file."),
+        "file_type": _("Receipts and bills can be PNG, JPG, GIF or PDF files."),
+        "file_name": _("The file name cannot be used; rename the file and try again."),
+        "not_saved": _("The file could not be saved. Try again."),
+    }
 
 
 def _draft_error_answer(exc):
@@ -4677,12 +4686,12 @@ def _draft_error_answer(exc):
     if isinstance(exc, TimeEntryAlreadyInvoicedError):
         return "already_invoiced", _("A time entry is already on another invoice.")
     if isinstance(exc, InvalidLineValueError):
-        for field, label in DRAFT_FIELD_LABELS.items():
+        for field, label in _draft_field_labels().items():
             if exc.field != field:
                 continue
-            for problem, text in DRAFT_VALUE_PROBLEMS.items():
+            for problem, text in _draft_value_problems(label).items():
                 if exc.problem == problem:
-                    return "invalid_value", _(text, field=_(label))
+                    return "invalid_value", text
         return "invalid_value", _("A value is not valid.")
     answer = _costs_error_answer(exc)
     if answer is not None:
@@ -4725,9 +4734,9 @@ def _costs_error_answer(exc):
             return exc.code, _("The date is before the invoice's period.")
         return exc.code, _("The date is after the invoice's period.")
     if isinstance(exc, ReceiptUploadError):
-        for problem, text in RECEIPT_PROBLEMS.items():
+        for problem, text in _receipt_problems().items():
             if exc.problem == problem:
-                return exc.code, _(text)
+                return exc.code, text
         return exc.code, _("The file could not be saved. Try again.")
     return None
 
@@ -4763,7 +4772,7 @@ def _remove_entry_action(invoice_id, item_id, entry_id, non_billable):
         message += " " + _("The line had no entries left and was removed.")
     elif result["line"] == "manual":
         message += " " + _("The line had no entries left; it was edited by hand, so it stays as a line added by hand.")
-    warnings = [_(PREPAID_FREED_WARNING)] if result["prepaid_freed"] else []
+    warnings = [_prepaid_freed_warning()] if result["prepaid_freed"] else []
     data = {"line": result["line"]}
     fragments = _entry_action_fragments(invoice, item_id) if _wants_json() else None
     if fragments is not None:
@@ -4971,7 +4980,7 @@ def draft_delete_line(invoice_id, item_id):
     message = _("Line removed.")
     if result["entries"]:
         message += " " + _("Its %(num)d time entries are back in Unbilled.", num=result["entries"])
-    warnings = [_(PREPAID_FREED_WARNING)] if result["prepaid_freed"] else []
+    warnings = [_prepaid_freed_warning()] if result["prepaid_freed"] else []
     return _draft_done(invoice, message, warnings=warnings)
 
 
@@ -5457,6 +5466,8 @@ def draft_log_missing_cost(invoice_id):
         if invoice.period_end is None:
             raise InvoiceHasNoPeriodError()
         row = _not_logged_row(invoice)
+        # Two "+" at once (two tabs): the second waits for the first, then finds the cost logged
+        Invoice.query.filter_by(id=invoice.id).with_for_update().first()
         if not _still_not_logged(invoice, row):
             raise CostAlreadyLoggedError()
         cost = InvoiceCostsService().log_cost(
