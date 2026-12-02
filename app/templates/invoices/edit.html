@@ -193,7 +193,7 @@
                             {% endif %}
                             <div class="md:col-span-3 min-w-0 flex flex-col">
                                 <span class="md:hidden text-xs font-semibold uppercase text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Description') }}</span>
-                                <textarea name="description[]" rows="{{ [(item.description or '').count('\n') + 1, 6]|min }}" maxlength="500" placeholder="{{ _('e.g., Web Development Services') }}" class="form-input item-description text-base min-h-[44px] md:min-h-0 resize-y" data-calc-trigger>{{ item.description }}</textarea>
+                                <textarea name="description[]" rows="{{ [(item.description or '').count('\n') + 1, 6]|min }}" placeholder="{{ _('e.g., Web Development Services') }}" class="form-input item-description text-base min-h-[44px] md:min-h-0 resize-y" data-calc-trigger>{{ item.description }}</textarea>
                             </div>
                             <div class="md:col-span-2 min-w-0 flex flex-col">
                                 <span class="md:hidden text-xs font-semibold uppercase text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Quantity') }}</span>
@@ -672,7 +672,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 </select>
             </div>
             <div class="md:col-span-3 min-w-0 flex flex-col">
-                <textarea name="description[]" rows="1" maxlength="500" placeholder="{{ _('e.g., Web Development Services') }}" class="form-input item-description resize-y" data-calc-trigger></textarea>
+                <textarea name="description[]" rows="1" placeholder="{{ _('e.g., Web Development Services') }}" class="form-input item-description resize-y" data-calc-trigger></textarea>
             </div>
             <div class="md:col-span-2 min-w-0 flex flex-col">
                 <input type="number" name="quantity[]" placeholder="{{ _('Quantity') }}" value="1" step="0.01" min="0" class="form-input item-quantity" data-calc-trigger>

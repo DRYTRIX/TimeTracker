@@ -1110,7 +1110,7 @@ def test_two_line_template_with_notes_by_task_and_person(client, user, draft):
 
 
 def test_template_with_many_long_notes_is_applied(client, user, draft):
-    """Notes that fill a description to its 500 characters: the lines are rewritten and the change is logged."""
+    """Notes longer than 500 characters: the line keeps them all, and the change is logged."""
     from app.models.audit_log import AuditLog
 
     _login(client, user)
@@ -1123,8 +1123,11 @@ def test_template_with_many_long_notes_is_applied(client, user, draft):
         f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task} - {person}\n{note}"}, headers=JSON
     )
     assert resp.status_code == 200 and resp.get_json()["success"] is True
-    longest = max(len(item.description) for item in _lines(invoice.id))
-    assert longest == 500
+    longest = max(_lines(invoice.id), key=lambda item: len(item.description))
+    assert len(longest.description) > 500 and not longest.description.endswith("…")
+    assert longest.description.count("Webhook review") == 10
+    db.session.expire_all()
+    assert len(InvoiceItem.query.get(longest.id).description) == len(longest.description)
     names = [row.entity_name or "" for row in AuditLog.query.filter_by(entity_type="InvoiceItem").all()]
     assert names and max(len(name) for name in names) <= 500
 

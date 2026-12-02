@@ -299,7 +299,7 @@ class InvoiceCostsService:
             amount = sum((cost_amount(c) for c in group), Decimal("0"))
             item = InvoiceItem(
                 invoice_id=invoice.id,
-                description=description[:500],
+                description=description,
                 quantity=Decimal("1"),
                 unit_price=amount,
                 position=next_position,
@@ -390,7 +390,7 @@ class InvoiceCostsService:
             item.quantity = Decimal("1")
             item.unit_price = sum((cost_amount(c) for c in costs), Decimal("0"))
         if not item.description_edited:
-            item.description = self.describe(costs, self.invoice_layout(invoice))[:500]
+            item.description = self.describe(costs, self.invoice_layout(invoice))
         item.total_amount = item.line_net
         db.session.flush()
         invoice.calculate_totals()

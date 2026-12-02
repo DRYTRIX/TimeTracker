@@ -46,7 +46,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="line_type" value="item">
             <label class="col-span-12 md:col-span-6 text-sm">{{ _('Description') }}
-                <textarea name="description" rows="2" maxlength="500" required class="form-input w-full" placeholder="{{ _('e.g. Support retainer, December') }}"></textarea>
+                <textarea name="description" rows="2" required class="form-input w-full" placeholder="{{ _('e.g. Support retainer, December') }}"></textarea>
             </label>
             <label class="col-span-4 md:col-span-2 text-sm">{{ _('Quantity') }}
                 <input type="text" inputmode="decimal" name="quantity" value="1.00" required class="form-input w-full text-right">

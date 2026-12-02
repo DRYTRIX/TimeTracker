@@ -1185,7 +1185,7 @@ class InvoiceTimeService:
             price = self.default_hours_rate(invoice) if hours else Decimal("0")
         item = InvoiceItem(
             invoice_id=invoice.id,
-            description=description[:500],
+            description=description,
             quantity=quantity.quantize(MONEY_PLACES),
             unit_price=price.quantize(MONEY_PLACES),
             position=self._next_position(invoice),

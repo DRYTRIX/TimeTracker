@@ -9,7 +9,6 @@ from factories import ClientFactory, ProjectFactory, TimeEntryFactory, UserFacto
 from app import db
 from app.models import RateOverride, Task
 from app.utils.invoice_time_entry_items import (
-    DESCRIPTION_MAX_LENGTH,
     HOURS_LAYOUTS,
     build_time_entry_lines,
     layout_examples,
@@ -208,16 +207,15 @@ def test_an_empty_description_falls_back_to_the_project(october):
     assert item.description == "Layout Project"
 
 
-def test_description_is_cut_to_the_column_with_an_ellipsis(october):
+def test_a_long_description_is_kept_whole(october):
     entry = october["entries"][0]
     entry.notes = "x" * 600
     db.session.commit()
     (item,) = build_time_entry_lines(1, [entry], layout="detailed", template="{note}").items
-    assert len(item.description) == DESCRIPTION_MAX_LENGTH
-    assert item.description.endswith("x…")
+    assert item.description == "x" * 600
 
 
-def test_a_cut_description_keeps_its_rate(october):
+def test_a_long_description_keeps_its_rate(october):
     ben = [october["entries"][2], october["entries"][3]]
     for entry in ben:
         entry.notes = "y" * 600
@@ -225,8 +223,7 @@ def test_a_cut_description_keeps_its_rate(october):
     lines = build_time_entry_lines(1, ben, layout="task", template="{note}", currency="EUR")
     assert len(lines.items) == 2
     for item in lines.items:
-        assert len(item.description) == DESCRIPTION_MAX_LENGTH
-        assert item.description.endswith(f"… – {item.unit_price} EUR/h")
+        assert item.description == "y" * 600 + f" – {item.unit_price} EUR/h"
 
 
 def test_layout_examples_give_the_first_line_and_the_count(october):

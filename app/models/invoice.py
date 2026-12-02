@@ -595,7 +595,7 @@ class InvoiceItem(db.Model):
     invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id"), nullable=False, index=True)
 
     # Item details
-    description = db.Column(db.String(500), nullable=False)
+    description = db.Column(db.Text, nullable=False)
     quantity = db.Column(db.Numeric(10, 2), nullable=False, default=1)  # Hours
     unit_price = db.Column(db.Numeric(10, 2), nullable=False)  # Hourly rate
     total_amount = db.Column(db.Numeric(10, 2), nullable=False)

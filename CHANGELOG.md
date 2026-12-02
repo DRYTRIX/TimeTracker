@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Invoices: no 0.00 h lines; period reads "first – last"** — An entry of a few seconds that would be alone in a 0.00 h line gets no line and stays unbilled, and step 1, Generate from Time and the API say so. A line's period (`{date}`) is joined by a spaced dash, so ISO dates read well.
 - **Invoices: fixed texts for time entry errors; no Notes on legal entities** — Step 1, Generate from Time, a status change and Invoice unbilled no longer show the exception text when the time entries refuse (CodeQL); the legal entity's unused Notes default is gone from its page (the column stays).
 - **Invoices: draft page fixes** — × on a cost of a line with a price typed by hand no longer loses a cent; the draft's error texts are translatable literals; two "+" on a Not logged yet row at once log the cost once.
+- **Invoices: line descriptions without a 500-character limit** — `invoice_items.description` is TEXT (migration 225), so a line built with `{note}` keeps all its notes instead of being cut with an ellipsis; the description fields have no 500-character cap any more.
 - **Invoices: HTML invoice rows know their kind** — `rows` carry `row.kind` and `row.is_hours`, and `show_hours` is true when any row bills hours (a 1-hour time line is still hours).
 
 ## [5.23.0] - 2026-12-01

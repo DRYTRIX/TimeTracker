@@ -135,9 +135,7 @@ DEFAULT_LINE_TEMPLATES = {
 }
 
 TEMPLATE_PLACEHOLDERS = ("date", "project", "task", "person", "note")
-DESCRIPTION_MAX_LENGTH = 500  # invoice_items.description
 TEMPLATE_MAX_LENGTH = 255  # invoices.line_template, projects.last_line_template
-ELLIPSIS = "…"
 DEFAULT_DATE_FORMAT = "%Y-%m-%d"
 
 _PLACEHOLDER_RE = re.compile(r"\{(" + "|".join(TEMPLATE_PLACEHOLDERS) + r")\}")
@@ -312,14 +310,6 @@ def render_line_template(template: str, values: Dict[str, str]) -> str:
     return re.sub(r"[ \t]{2,}", " ", "".join(out)).strip()
 
 
-def fit_description(text: str, suffix: str = "") -> str:
-    """Cut a description to the column size with an ellipsis, keeping ``suffix`` whole."""
-    if len(text) + len(suffix) <= DESCRIPTION_MAX_LENGTH:
-        return text + suffix
-    room = max(DESCRIPTION_MAX_LENGTH - len(suffix) - len(ELLIPSIS), 0)
-    return text[:room].rstrip() + ELLIPSIS + suffix
-
-
 def line_description(
     template: Optional[str],
     entries: Sequence[TimeEntry],
@@ -334,7 +324,7 @@ def line_description(
     text = render_line_template(template or default_line_template(layout), values)
     if not text:
         text = values["project"] or values["task"] or "Time entry"
-    return fit_description(text, rate_suffix)
+    return text + rate_suffix
 
 
 # ----------------------------------------------------------------------
