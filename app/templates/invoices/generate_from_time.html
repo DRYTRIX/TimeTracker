@@ -209,7 +209,7 @@
                     <div class="mt-4" id="line-template-field">
                         <label for="line_template" class="block text-sm font-medium mb-1">{{ _('Line description') }}</label>
                         <div class="flex gap-2">
-                            <input type="text" id="line_template" name="line_template" maxlength="255" value="{{ line_template or '' }}" class="form-input flex-1 text-sm">
+                            <textarea id="line_template" name="line_template" rows="2" maxlength="255" class="form-input flex-1 font-mono text-sm">{{ line_template or '' }}</textarea>
                             <button type="button" class="btn btn-secondary text-sm" id="line-template-reset">{{ _('Reset') }}</button>
                         </div>
                         <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">

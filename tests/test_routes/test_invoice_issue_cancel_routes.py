@@ -751,3 +751,21 @@ def test_one_place_to_cancel_an_issued_invoice(client, user, billing):
     page = client.get(f"/invoices/{inv.id}").get_data(as_text=True)
     assert f"cancelInvoice({inv.id})" not in page
     assert 'id="correctMenu"' in page and 'id="cancelReissueModal"' in page
+
+
+def test_status_change_refused_by_time_entries_answers_a_fixed_text(client, user, billing, monkeypatch):
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    def refuse(*_args, **_kwargs):
+        raise InvoiceTimeError("internal detail: link 7 of entry 42")
+
+    monkeypatch.setattr(InvoiceTimeService, "on_status_change", refuse)
+    _login(client, user)
+    inv = _draft(client, user, billing)
+    resp = client.post(f"/invoices/{inv.id}/status", data={"new_status": "issued"})
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert body == {
+        "error": "invoice_time_error",
+        "message": "Could not update linked time entries for this status change",
+    }

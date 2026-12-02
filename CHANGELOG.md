@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+
+- **Invoices: step 1 keeps a Printed as typed by hand** — Going back to step 1 of a draft no longer replaces a Printed as typed for that invoice with the series' printed number; the field shows what the invoice prints.
+- **Invoices: a two-line template with `{note}`** — Apply to lines no longer fails with a server error when the notes make a line long (the audit log cuts its cached name and request path to their columns); an unknown placeholder or a template over 255 characters, and a database error, answer a fixed text. Step 1 and Generate from Time take the line template in a multi-line field, so a line break is kept; line breaks are stored as `\n` everywhere.
+- **Legal entities: Save changes saves the invoice numbering too** — The numbering block is part of the entity form: details and the default series are checked and saved together, an error in either saves nothing and shows the typed values with the error at its field. The separate Save numbering button is gone.
+- **Invoices: default due date** — Cancelled invoices and invoices due on their issue date (0 days) no longer give a client's payment period; the latest invoice that does gives it, else 30 days. Terms are not taken from a cancelled invoice. A due date set by hand shows its own period ("Due on the issue date").
+- **Invoices: × and Non-billable on a draft entry without a reload** — The draft page swaps in the line, the new entries block and the hours and total figures; scroll and unsaved edits stay. Without JavaScript the forms post and redirect as before.
+- **Invoices: Save as draft** — The draft page has Save as draft next to Mark as issued: it saves notes and terms (and, if wanted, line edits not saved yet) and opens the invoice view; the invoice stays a draft.
+- **Invoices: no 0.00 h lines; period reads "first – last"** — An entry of a few seconds that would be alone in a 0.00 h line gets no line and stays unbilled, and step 1, Generate from Time and the API say so. A line's period (`{date}`) is joined by a spaced dash, so ISO dates read well.
+- **Invoices: fixed texts for time entry errors; no Notes on legal entities** — Step 1, Generate from Time, a status change and Invoice unbilled no longer show the exception text when the time entries refuse (CodeQL); the legal entity's unused Notes default is gone from its page (the column stays).
+- **Invoices: draft page fixes** — × on a cost of a line with a price typed by hand no longer loses a cent; the draft's error texts are translatable literals; two "+" on a Not logged yet row at once log the cost once.
+- **Invoices: line descriptions without a 500-character limit** — `invoice_items.description` is TEXT (migration 225), so a line built with `{note}` keeps all its notes instead of being cut with an ellipsis; the description fields have no 500-character cap any more.
+- **Invoices: HTML invoice rows know their kind** — `rows` carry `row.kind` and `row.is_hours`, and `show_hours` is true when any row bills hours (a 1-hour time line is still hours).
 
 ## [5.23.0] - 2026-12-01
 ### Added

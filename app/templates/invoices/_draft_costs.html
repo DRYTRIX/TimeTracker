@@ -83,7 +83,7 @@
                        {% if invoice.period_start %}min="{{ invoice.period_start.isoformat() }}"{% endif %} {% if invoice.period_end %}max="{{ invoice.period_end.isoformat() }}"{% endif %}>
             </label>
             <label class="col-span-12 md:col-span-4 text-sm">{{ _('Description') }}
-                <input type="text" name="description" maxlength="500" required class="form-input w-full" placeholder="{{ _('e.g. Hosting') }}">
+                <input type="text" name="description" required class="form-input w-full" placeholder="{{ _('e.g. Hosting') }}">
             </label>
             <label class="col-span-6 md:col-span-3 text-sm">{{ _('Category') }}
                 <select name="category_id" required class="form-input w-full">

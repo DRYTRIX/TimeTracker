@@ -13,7 +13,9 @@
     issueConfirm: {{ issue_confirm|tojson }},
     issueButton: {{ _('Mark as issued')|tojson }},
     issueFailed: {{ _('Could not mark the invoice as issued')|tojson }},
-    confirmButton: {{ _('Continue')|tojson }}
+    confirmButton: {{ _('Continue')|tojson }},
+    unsavedLines: {{ _('Some lines have changes that are not saved yet. Save them too?')|tojson }},
+    saveButton: {{ _('Save them')|tojson }}
   };
 
   function toast(message, type) {
@@ -136,8 +138,44 @@
     put('draftAmountDue', totals.total);
   }
 
-  // Actions that change the lines: the page reloads with the new state
-  document.querySelectorAll('form[data-draft-form]').forEach(function (form) {
+  // × and Non-billable on an entry answer with the parts of the page they change: the line, the new
+  // entries block and the hours and total figures. The rest of the page (scroll, other lines, notes) stays.
+  function fragmentNode(html) {
+    const holder = document.createElement('template');
+    holder.innerHTML = (html || '').trim();
+    return holder.content.firstElementChild;
+  }
+  function applyFragments(fragments) {
+    if (!fragments) return false;
+    if (fragments.line) {
+      const old = document.getElementById(fragments.line.id);
+      const node = fragments.line.html ? fragmentNode(fragments.line.html) : null;
+      if (old && node) {
+        old.replaceWith(node);
+        bindForms(node);
+        openPanels().forEach(function (id) { if (node.querySelector('#' + CSS.escape(id))) setPanel(id, true); });
+      } else if (old) {
+        old.remove();
+      }
+    }
+    if (fragments.new_entries !== undefined) {
+      const box = document.getElementById('newEntriesBox');
+      const node = fragmentNode(fragments.new_entries);
+      if (box && node) { box.replaceWith(node); bindForms(node); }
+    }
+    if (fragments.live) {
+      const holder = document.createElement('template');
+      holder.innerHTML = fragments.live;
+      holder.content.querySelectorAll('[data-live][id]').forEach(function (part) {
+        const current = document.getElementById(part.id);
+        if (current) current.replaceWith(part);
+      });
+    }
+    return true;
+  }
+
+  // Actions that change the lines: the page reloads with the new state, or swaps in the parts sent back
+  function bindDraftForm(form) {
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       const submitter = event.submitter;
@@ -163,6 +201,7 @@
         if (data.reload === false) {
           if (status) status.textContent = texts.saved;
           showTotals(data.totals);
+          if (applyFragments(data.fragments)) toast(data.message);
           settle();
           return;
         }
@@ -173,31 +212,33 @@
         toast(error.message, 'error');
       }
     });
-  });
+  }
 
   // A receipt or a bill is uploaded as soon as a file is chosen; a setting is saved when ticked
-  document.querySelectorAll('form[data-autoupload]').forEach(function (form) {
+  function bindAutoupload(form) {
     const input = form.querySelector('input[type="file"], input[type="checkbox"]');
     if (input) input.addEventListener('change', function () {
       if (input.type !== 'file' || input.files.length) form.requestSubmit();
     });
-  });
+  }
 
   // Notes and Terms save themselves when you leave the field
-  document.querySelectorAll('form[data-autosave]').forEach(function (form) {
+  function bindAutosave(form) {
     form.querySelectorAll('textarea').forEach(function (field) {
       field.addEventListener('change', function () { form.requestSubmit(); });
     });
-  });
+  }
 
   // A line saves itself when a field changes; × on the line removes it
-  document.querySelectorAll('form[data-line-form]').forEach(function (form) {
+  function bindLineForm(form) {
     const line = form.closest('[data-line-id]');
     const saveButton = form.querySelector('[data-line-save]');
     if (saveButton) saveButton.style.display = 'none';
     let pending = null;
+    form.addEventListener('input', function () { form.dataset.dirty = '1'; });
     async function save() {
       try {
+        delete form.dataset.dirty;
         const data = await post(form);
         if (data.line) {
           const set = function (field, value) {
@@ -214,9 +255,11 @@
         }
         showTotals(data.totals);
       } catch (error) {
+        form.dataset.dirty = '1';
         toast(error.message, 'error');
       }
     }
+    form.ttSaveLine = save;
     form.addEventListener('change', function () {
       clearTimeout(pending);
       pending = setTimeout(save, 150);
@@ -237,6 +280,41 @@
       }
       clearTimeout(pending);
       save();
+    });
+  }
+
+  function bindForms(scope) {
+    const all = function (selector) {
+      const found = Array.from(scope.querySelectorAll(selector));
+      if (scope.matches && scope.matches(selector)) found.unshift(scope);
+      return found;
+    };
+    all('form[data-draft-form]').forEach(bindDraftForm);
+    all('form[data-autoupload]').forEach(bindAutoupload);
+    all('form[data-autosave]').forEach(bindAutosave);
+    all('form[data-line-form]').forEach(bindLineForm);
+  }
+  bindForms(document);
+
+  // Save as draft: save what the page holds (notes and terms, and line edits not saved yet, if wanted),
+  // then open the invoice as the client will see it. It stays a draft
+  document.querySelectorAll('[data-save-draft]').forEach(function (button) {
+    button.addEventListener('click', async function (event) {
+      event.preventDefault();
+      const notesForm = document.getElementById('notesTermsForm');
+      const dirty = Array.from(document.querySelectorAll('form[data-line-form][data-dirty]'));
+      const saveLines = dirty.length && (window.ttConfirm
+        ? await window.ttConfirm(texts.unsavedLines, { confirmText: texts.saveButton })
+        : window.confirm(texts.unsavedLines));
+      if (saveLines) {
+        for (const form of dirty) { if (form.ttSaveLine) await form.ttSaveLine(); }
+      }
+      try {
+        const data = await post(notesForm, button.getAttribute('formaction'));
+        window.location.href = data.redirect;
+      } catch (error) {
+        toast(error.message, 'error');
+      }
     });
   });
 

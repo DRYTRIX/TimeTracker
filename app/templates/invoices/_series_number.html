@@ -4,10 +4,15 @@
    Elements marked data-legacy-number next to it are the entity-format Number field, shown when the From has no series. #}
 {% set sd = series_draft %}
 {% set setnow_value = (request.form.get('invoice_number') if request.method == 'POST' and request.form.get('number_set_now') else '') or ((series_invoice.invoice_number if series_invoice and sd and not sd.placeholder else '')) %}
-<div id="seriesNumberBox" class="hidden space-y-2" data-url="{{ url_for('invoices.number_preview') }}" data-mode="{{ series_mode }}" data-invoice-id="{{ series_invoice.id if series_invoice else '' }}" data-draft-number="{{ series_invoice.invoice_number if series_invoice else '' }}" data-has-number="{{ '1' if sd and not sd.placeholder else '' }}" data-admin="{{ '1' if current_user.is_admin else '' }}" data-entity-url="{{ url_for('billing_entities.index') }}">
+{# Printed as typed for this invoice (saved, or posted and shown again) stays as typed: the series preview does not replace it #}
+{% set posted_printed = (request.form.get('printed_number', '') or '').strip() if request.method == 'POST' else '' %}
+{% set printed_typed = posted_printed and posted_printed != (request.form.get('printed_number_preview', '') or '').strip() %}
+{% set printed_value = posted_printed if printed_typed else (sd.printed if sd else '') %}
+{% set printed_edited = printed_typed or (sd and sd.printed_edited) %}
+<div id="seriesNumberBox" class="hidden space-y-2" data-url="{{ url_for('invoices.number_preview') }}" data-mode="{{ series_mode }}" data-invoice-id="{{ series_invoice.id if series_invoice else '' }}" data-draft-number="{{ series_invoice.invoice_number if series_invoice else '' }}" data-has-number="{{ '1' if sd and not sd.placeholder else '' }}" data-printed-edited="{{ '1' if printed_edited else '' }}" data-admin="{{ '1' if current_user.is_admin else '' }}" data-entity-url="{{ url_for('billing_entities.index') }}">
     <input type="hidden" name="number_set_now" id="number_set_now" value="{{ '1' if setnow_value else '' }}">
     <input type="hidden" name="number_from_series" id="number_from_series" value="">
-    <input type="hidden" name="printed_number_preview" id="printed_number_preview" value="{{ sd.printed if sd else '' }}">
+    <input type="hidden" name="printed_number_preview" id="printed_number_preview" value="{{ (request.form.get('printed_number_preview', '') if printed_typed else (sd.printed if sd else '')) }}">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="min-w-0">
             <span class="form-label" id="seriesNumberLabel">{{ _('Number') }}</span>
@@ -30,7 +35,7 @@
         </div>
         <div class="min-w-0">
             <label for="printed_number" class="form-label">{{ _('Printed as') }}</label>
-            <input type="text" name="printed_number" id="printed_number" value="{{ sd.printed if sd else '' }}" maxlength="50" class="form-input text-base min-h-[44px] font-mono" disabled>
+            <input type="text" name="printed_number" id="printed_number" value="{{ printed_value }}" maxlength="50" class="form-input text-base min-h-[44px] font-mono" disabled>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1" id="printedHint">{{ _('From the series. Change only for this invoice.') }}</p>
             <div class="hidden mt-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-sm text-amber-800 dark:text-amber-200" id="seriesRepeat"></div>
         </div>
@@ -60,7 +65,8 @@
     var fromSeries = document.getElementById('number_from_series');
     var printedInput = document.getElementById('printed_number');
     var printedShown = document.getElementById('printed_number_preview');
-    var printedTouched = false;
+    // A Printed as typed for this invoice is kept: the preview fills the field only while it follows the series
+    var printedTouched = !!box.dataset.printedEdited;
     var timer = null, seq = 0, last = null;
     var hasNumber = !!box.dataset.hasNumber;
 

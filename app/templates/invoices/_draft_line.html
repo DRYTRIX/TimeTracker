@@ -8,7 +8,7 @@
         <div class="grid grid-cols-12 gap-3 items-start">
             <div class="col-span-12 md:col-span-6">
                 <label class="sr-only" for="line-description-{{ item.id }}">{{ _('Description') }}</label>
-                <textarea id="line-description-{{ item.id }}" name="description" rows="{{ [item.description.count('\n') + 1, 2]|max }}" maxlength="500"
+                <textarea id="line-description-{{ item.id }}" name="description" rows="{{ [item.description.count('\n') + 1, 2]|max }}"
                           class="form-input w-full font-normal" required>{{ item.description }}</textarea>
                 <div class="flex flex-wrap gap-2 items-center mt-1 text-xs">
                     {% if (line.is_time or line.kind == 'cost') and item.description_edited %}<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" data-badge="text-edited">{{ _('text edited') }}</span>{% endif %}

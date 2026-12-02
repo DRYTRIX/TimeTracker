@@ -446,6 +446,69 @@ def test_draft_step_one_assign_from_series_and_gap_warning(
     assert db.session.get(Invoice, inv.id).invoice_number == f"DRAFT-{inv.id}"
 
 
+def _printed_field(page):
+    """(Printed as value, value shown when the page opened, kept as typed?) of a step 1 page."""
+    import re
+
+    value = re.search(r'name="printed_number" id="printed_number" value="([^"]*)"', page).group(1)
+    shown = re.search(r'id="printed_number_preview" value="([^"]*)"', page).group(1)
+    edited = re.search(r'data-printed-edited="([^"]*)"', page).group(1)
+    return value, shown, edited == "1"
+
+
+def test_step_one_shows_printed_as_typed_when_reopened(app, authenticated_client, project, test_client, user, series):
+    inv = _draft(project, test_client, user, series.billing_entity)
+    data = _step_one(
+        project, test_client, series.billing_entity, printed_number="20, of 30 November", printed_number_preview="20"
+    )
+    resp = authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    assert resp.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 30 November"
+
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    # the field shows what the invoice prints, and the series preview does not write over it
+    assert _printed_field(page) == ("20, of 30 November", "20, of 30 November", True)
+
+    # saved again unchanged: the invoice still prints the number typed by hand
+    data = _step_one(
+        project,
+        test_client,
+        series.billing_entity,
+        printed_number="20, of 30 November",
+        printed_number_preview="20, of 30 November",
+    )
+    authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 30 November"
+
+
+def test_step_one_shows_the_series_printed_number_when_not_typed(
+    app, authenticated_client, project, test_client, user, series
+):
+    inv = _draft(project, test_client, user, series.billing_entity)
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    assert _printed_field(page) == ("20", "20", False)
+
+
+def test_step_one_changing_printed_as_changes_what_is_printed(
+    app, authenticated_client, project, test_client, user, series
+):
+    inv = _draft(project, test_client, user, series.billing_entity, printed="20, of 30 November")
+    data = _step_one(
+        project,
+        test_client,
+        series.billing_entity,
+        printed_number="20, of 1 December",
+        printed_number_preview="20, of 30 November",
+    )
+    authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 1 December"
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    assert _printed_field(page)[0] == "20, of 1 December"
+
+
 def test_delete_held_draft_warns_about_the_gap(app, authenticated_client, project, test_client, user, series):
     billing.set_last_seq(series, 0, 24)
     db.session.commit()
@@ -586,25 +649,76 @@ def test_entity_page_with_client_legal_entities_off(app, admin_authenticated_cli
     assert BillingEntityNumberSeries.query.get(held.id).client_entity_id == bill_to.id
 
 
+def _entity_page(entity, **numbering):
+    """What Save changes posts from the entity page: the details and the numbering block."""
+    data = {"short_name": entity.short_name, "legal_name": entity.legal_name, "country": entity.country or ""}
+    if numbering:
+        data["numbering_posted"] = "1"
+        data.update(numbering)
+    return data
+
+
 def test_default_series_is_saved_and_checked(app, admin_authenticated_client, entity):
-    url = f"/admin/legal-entities/{entity.id}/numbering"
+    url = f"/admin/legal-entities/{entity.id}"
+    year = f"next_seq_{date.today().year}"
     resp = admin_authenticated_client.post(
-        url,
-        data={"number_format": "ACME-{MM}-{SEQ}", "reset_yearly": "1", f"next_seq_{date.today().year}": "1"},
-        follow_redirects=True,
+        url, data=_entity_page(entity, number_format="ACME-{MM}-{SEQ}", reset_yearly="1", **{year: "1"})
     )
+    assert resp.status_code == 400
     assert "{MM} is not allowed" in resp.get_data(as_text=True)
     resp = admin_authenticated_client.post(
-        url,
-        data={"number_format": "ACME-{SEQ}", "reset_yearly": "1", f"next_seq_{date.today().year}": "1"},
-        follow_redirects=True,
+        url, data=_entity_page(entity, number_format="ACME-{SEQ}", reset_yearly="1", **{year: "1"})
     )
     assert "needs {YYYY} or {YY}" in resp.get_data(as_text=True)
-    admin_authenticated_client.post(
-        url, data={"number_format": "ACME-{YYYY}-{SEQ}", "printed_format": "{SEQ}", "next_seq_0": "7"}
+    resp = admin_authenticated_client.post(
+        url, data=_entity_page(entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="7")
     )
+    assert resp.status_code == 302
     s = BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one()
     assert (s.number_format, s.printed_format, billing.last_seq(s, 0)) == ("ACME-{YYYY}-{SEQ}", "{SEQ}", 6)
+
+
+def test_save_changes_saves_details_and_numbering_together(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="12")
+    data["vat_number"] = "GB123456789"
+    resp = admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data)
+    assert resp.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB123456789"
+    s = BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one()
+    assert (s.number_format, s.printed_format, billing.last_seq(s, 0)) == ("ACME-{YYYY}-{SEQ}", "{SEQ}", 11)
+
+    # the page as it opens, saved with only the details changed, leaves the numbering as it is
+    page = admin_authenticated_client.get(f"/admin/legal-entities/{entity.id}").get_data(as_text=True)
+    assert 'name="numbering_posted"' in page and "Save numbering" not in page
+    data = _entity_page(
+        entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="12", vat_number="GB1"
+    )
+    assert admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data).status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB1"
+    assert billing.last_seq(BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one(), 0) == 11
+
+
+def test_numbering_error_saves_nothing_and_shows_what_was_typed(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="ACME-{SEQ}-{WEEK}", printed_format="{SEQ}", next_seq_0="3")
+    data["vat_number"] = "GB999"
+    resp = admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data)
+    assert resp.status_code == 400
+    page = resp.get_data(as_text=True)
+    assert "Unknown token(s): {WEEK}" in page
+    assert 'value="ACME-{SEQ}-{WEEK}"' in page and 'value="GB999"' in page
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number is None
+    assert BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).count() == 0
+
+
+def test_entity_without_a_series_saves_details_without_a_format(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="", printed_format="{NUMBER}", next_seq_0="1", vat_number="GB2")
+    assert admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data).status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB2"
+    assert BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).count() == 0
 
 
 def test_series_form_errors(app, admin_authenticated_client, project, test_client, user, series):

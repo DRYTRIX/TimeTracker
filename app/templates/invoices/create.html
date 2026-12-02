@@ -205,7 +205,10 @@ document.addEventListener('DOMContentLoaded', function() {
     var dueTouched = keep;
     var T = {
         dueOne: {{ _('%(num)s day after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__') | tojson }},
-        dueMany: {{ _('%(num)s days after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__') | tojson }}
+        dueMany: {{ _('%(num)s days after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__') | tojson }},
+        dueSame: {{ _('Due on the issue date') | tojson }},
+        dueOwnOne: {{ _('%(num)s day after the issue date', num='__DAYS__') | tojson }},
+        dueOwnMany: {{ _('%(num)s days after the issue date', num='__DAYS__') | tojson }}
     };
     if (termsEl) termsEl.addEventListener('input', function() { termsTouched = true; });
     if (dueEl) dueEl.addEventListener('change', function() { dueTouched = true; });
@@ -235,14 +238,23 @@ document.addEventListener('DOMContentLoaded', function() {
         var entityTerms = e && e.defaults ? e.defaults.terms : '';
         termsEl.value = (cd && cd.terms) || entityTerms || defaults.settingsTerms || '';
     }
+    function ownDueHint() {
+        var issue = parseDay(issueEl && issueEl.value), due = parseDay(dueEl && dueEl.value);
+        if (!issue || !due || due < issue) return '';
+        var days = Math.round((due - issue) / 86400000);
+        return days === 0 ? T.dueSame : (days === 1 ? T.dueOwnOne : T.dueOwnMany).replace('__DAYS__', days);
+    }
+    if (dueEl) dueEl.addEventListener('change', function () { setTimeout(applyDue, 0); });
     function applyDue() {
         var cd = clientDefaults();
         var fromClient = cd && cd.days != null;
         if (dueHint) {
-            dueHint.textContent = fromClient
+            // A due date set by hand: its own period; else the client's, like their last invoice
+            var hint = dueTouched ? ownDueHint() : (fromClient
                 ? (cd.days === 1 ? T.dueOne : T.dueMany).replace('__DAYS__', cd.days).replace('__CLIENT__', cd.client)
-                : '';
-            dueHint.classList.toggle('hidden', !fromClient);
+                : '');
+            dueHint.textContent = hint;
+            dueHint.classList.toggle('hidden', !hint);
         }
         if (!dueTouched) setDue(addDays(issueDate(), fromClient ? cd.days : defaults.defaultDays));
     }

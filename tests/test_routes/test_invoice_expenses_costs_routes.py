@@ -869,6 +869,19 @@ def test_x_on_a_cost_of_a_line_with_edited_quantity_and_price(client, user, setu
     assert Decimal(_reload(invoice).subtotal) == Decimal("80") + 160
 
 
+def test_x_on_a_cost_of_a_line_with_an_edited_price_keeps_the_price(client, user, setup):
+    """3 × 50 less a cost of 40 is 2.2 × 50 = 110, not 3 × 36.67 = 110.01: the price typed by hand stays."""
+    _login(client, user)
+    invoice = _create(client, setup, expenses=(), costs=("metabase", "photos"), layout="one_line")
+    line = _cost_lines(invoice)[0]  # 100 + 40
+    _edit_line(client, invoice, line, quantity="3", unit_price="50")
+    client.post(f"/invoices/{invoice.id}/costs/{setup['costs']['photos'].id}/remove", headers=JSON)
+    line = _reload(line)
+    assert (Decimal(line.quantity), Decimal(line.unit_price)) == (Decimal("2.20"), Decimal("50.00"))
+    assert Decimal(line.total_amount) == Decimal("110.00")  # 150 - 40
+    assert Decimal(_reload(invoice).subtotal) == Decimal("80") + 110
+
+
 def test_regroup_asks_about_a_line_with_an_edited_quantity(client, user, setup):
     _login(client, user)
     invoice = _create(client, setup, expenses=(), costs=("metabase", "looker"), layout="cost")
@@ -1395,6 +1408,25 @@ def test_a_second_plus_on_the_same_row_is_refused(client, user, earlier):
     }
     assert ProjectCost.query.filter_by(description="BigQuery", cost_date=LAST.end).count() == 1
     assert Decimal(_reload(invoice).subtotal) == before + 120
+
+
+def test_plus_locks_the_draft_before_it_checks_the_row(client, user, earlier, monkeypatch):
+    """Two "+" at once from two tabs: the draft row is locked first, so the second finds the cost logged."""
+    from sqlalchemy.orm import Query
+
+    locked = []
+    original = Query.with_for_update
+
+    def spy(query, *args, **kwargs):
+        locked.append(query.column_descriptions[0]["entity"])
+        return original(query, *args, **kwargs)
+
+    _login(client, user)
+    invoice = _create(client, earlier, expenses=(), costs=())
+    monkeypatch.setattr(Query, "with_for_update", spy)
+    resp = client.post(f"/invoices/{invoice.id}/costs/not-logged", data=_bigquery(earlier), headers=JSON)
+    assert resp.status_code == 200
+    assert Invoice in locked
 
 
 def test_make_it_recurring_twice_is_refused(client, user, earlier):

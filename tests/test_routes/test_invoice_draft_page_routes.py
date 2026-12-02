@@ -274,6 +274,63 @@ def test_the_last_entry_removes_the_line_or_leaves_an_edited_one_as_a_hand_line(
     assert kept.description == "Design work"
 
 
+def test_remove_and_non_billable_answer_the_parts_of_the_page_they_change(client, user, draft):
+    """With the page's request the answer carries the line, the new entries block and the totals: no reload."""
+    import re
+
+    _login(client, user)
+    invoice = draft["invoice"]
+    call, sync = draft["entries"][2], draft["entries"][3]
+    line = _line_of(invoice.id, call)
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{call.id}/remove", headers=JSON)
+    body = resp.get_json()
+    assert resp.status_code == 200 and body["success"] is True and body["reload"] is False
+    fragments = body["fragments"]
+    assert fragments["line"]["id"] == f"line-{line.id}"
+    html = fragments["line"]["html"]
+    assert f'data-entry-id="{sync.id}"' in html and f'data-entry-id="{call.id}"' not in html
+    assert 'id="newEntriesBox"' in fragments["new_entries"]
+    # the total sent back is the total the page shows after a reload
+    sent = re.search(r'id="draftAmountDue" data-live>([^<]+)<', fragments["live"]).group(1).strip()
+    page = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    shown = re.search(r'id="draftAmountDue" data-live>([^<]+)<', page).group(1).strip()
+    assert sent == shown == "220.00 EUR"
+
+    # Non-billable on the last entry of a line: the line goes from the page
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{sync.id}/non-billable", headers=JSON)
+    body = resp.get_json()
+    assert body["line"] == "deleted" and body["fragments"]["line"] == {"id": f"line-{line.id}", "html": ""}
+
+
+def test_remove_without_javascript_still_redirects(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    call = draft["entries"][2]
+    line = _line_of(invoice.id, call)
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}/entries/{call.id}/remove")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/invoices/{invoice.id}#hours")
+
+
+def test_save_as_draft_saves_notes_and_opens_the_invoice(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    page = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert "Save as draft" in page and f"/invoices/{invoice.id}/save-draft" in page
+
+    resp = client.post(f"/invoices/{invoice.id}/save-draft", data={"notes": "PO 4711", "terms": "Net 14"}, headers=JSON)
+    body = resp.get_json()
+    assert resp.status_code == 200 and body["success"] is True
+    assert body["redirect"].endswith(f"/invoices/{invoice.id}?view=full")
+    db.session.expire_all()
+    saved = Invoice.query.get(invoice.id)
+    assert (saved.notes, saved.terms, saved.status) == ("PO 4711", "Net 14", "draft")
+
+    # without changes (and without JavaScript): straight to the invoice, with the banner
+    resp = client.post(f"/invoices/{invoice.id}/save-draft", data={"notes": "PO 4711", "terms": "Net 14"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/invoices/{invoice.id}?view=full")
+    assert "Draft saved" in client.get(resp.headers["Location"]).get_data(as_text=True)
+
+
 def test_an_entry_on_another_line_is_refused(client, user, draft):
     _login(client, user)
     invoice = draft["invoice"]
@@ -562,6 +619,7 @@ def _action_urls(invoice, line, entry):
         (f"{base}/lines/{line.id}/delete", {}),
         (f"{base}/new-entries/add", {}),
         (f"{base}/notes-terms", {"notes": "N"}),
+        (f"{base}/save-draft", {"notes": "N"}),
         (f"{base}/discount", {"discount_value": "5"}),
     ]
 
@@ -1027,3 +1085,98 @@ def test_a_bad_value_is_answered_with_a_fixed_message(client, user, draft):
         f"/invoices/{invoice.id}/discount", data={"discount_type": "percent", "discount_value": "150"}, headers=JSON
     )
     assert resp.get_json()["message"] == "Discount cannot be above 100%."
+
+
+def test_two_line_template_with_notes_by_task_and_person(client, user, draft):
+    """``{task} - {person}`` and the notes under it; a line whose entries have no notes is the first line only."""
+    _login(client, user)
+    invoice = draft["invoice"]
+    quiet = draft["entry"](draft["user"], draft["meetings"], 12, 1)  # no notes
+    InvoiceTimeService().add_entries(invoice, [quiet], "task_person", "{task} - {person}", created_by=user.id)
+    db.session.commit()
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template",
+        data={"line_template": "{task} - {person}\r\n{note}", "keep_edited": "rebuild"},
+        headers=JSON,
+    )
+    assert resp.status_code == 200 and resp.get_json()["success"] is True
+    descriptions = sorted(item.description for item in _lines(invoice.id))
+    assert descriptions == [
+        "Design - Colleague\nLayout",
+        "Design - testuser\nWireframes",
+        "Meetings - Colleague\nCall\nWeekly sync",
+        "Meetings - testuser",
+    ]
+
+
+def test_template_with_many_long_notes_is_applied(client, user, draft):
+    """Notes longer than 500 characters: the line keeps them all, and the change is logged."""
+    from app.models.audit_log import AuditLog
+
+    _login(client, user)
+    invoice = draft["invoice"]
+    note = "Webhook review: retries, signatures, timeouts and the sync of tasks with the tracker, day "
+    more = [draft["entry"](draft["colleague"], draft["meetings"], day, 1, note + str(day)) for day in range(10, 20)]
+    InvoiceTimeService().add_entries(invoice, more, "task_person", "{task} - {person}", created_by=user.id)
+    db.session.commit()
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task} - {person}\n{note}"}, headers=JSON
+    )
+    assert resp.status_code == 200 and resp.get_json()["success"] is True
+    longest = max(_lines(invoice.id), key=lambda item: len(item.description))
+    assert len(longest.description) > 500 and not longest.description.endswith("…")
+    assert longest.description.count("Webhook review") == 10
+    db.session.expire_all()
+    assert len(InvoiceItem.query.get(longest.id).description) == len(longest.description)
+    names = [row.entity_name or "" for row in AuditLog.query.filter_by(entity_type="InvoiceItem").all()]
+    assert names and max(len(name) for name in names) <= 500
+
+
+def test_template_with_an_unknown_placeholder_answers_a_fixed_text(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    before = sorted(item.description for item in _lines(invoice.id))
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task}\n{notes}"}, headers=JSON
+    )
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert body["error"] == "invalid_line_template"
+    assert body["message"] == (
+        "The line description has an unknown placeholder. Use {date}, {project}, {task}, {person} or {note}."
+    )
+    assert sorted(item.description for item in _lines(invoice.id)) == before
+    resp = client.post(
+        f"/invoices/{invoice.id}/regroup", data={"hours_layout": "task", "line_template": "{who}"}, headers=JSON
+    )
+    assert resp.status_code == 400 and resp.get_json()["error"] == "invalid_line_template"
+    resp = client.post(
+        f"/invoices/{invoice.id}/apply-template", data={"line_template": "{task} " + "x" * 300}, headers=JSON
+    )
+    assert resp.get_json()["message"] == "The line description is too long: up to 255 characters."
+
+
+def test_template_fields_take_several_lines_on_every_page(client, user, draft):
+    _login(client, user)
+    invoice = draft["invoice"]
+    for url in (f"/invoices/new?client_id={invoice.client_id}", f"/invoices/{invoice.id}/generate-from-time"):
+        page = client.get(url).get_data(as_text=True)
+        assert '<textarea id="line_template" name="line_template"' in page, url
+
+
+def test_draft_error_texts_are_literals_babel_extracts():
+    """Texts the draft answers with are literals in _(), so they reach the translation catalogues."""
+    from pathlib import Path
+
+    from babel.messages.extract import extract_from_file
+
+    source = Path(__file__).resolve().parents[2] / "app" / "routes" / "invoices.py"
+    found = {message for _line, message, _comments, _context in extract_from_file("python", str(source))}
+    for text in (
+        "%(field)s is required.",
+        "%(field)s cannot be above 100%%.",
+        "Line discount amount",
+        "Receipts and bills can be PNG, JPG, GIF or PDF files.",
+        "Prepaid hours were freed. Rebuild from step 1 to apply them.",
+    ):
+        assert text in found, text

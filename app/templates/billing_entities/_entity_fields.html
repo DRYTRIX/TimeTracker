@@ -53,6 +53,7 @@
                 <input type="file" name="logo" id="logo" accept="image/png,image/jpeg,image/gif,image/webp" class="text-sm">
             </div>
             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Printed on invoices from this entity: seller.logo in HTML templates. PNG, JPG, GIF or WebP.') }}</p>
+            {% if field_errors is defined and field_errors and field_errors.get('logo') %}<p class="text-xs text-red-600 dark:text-red-400 mt-1" role="alert">{{ field_errors.get('logo') }}</p>{% endif %}
         </div>
     </div>
 </section>
@@ -142,10 +143,6 @@
         <div class="md:col-span-6">
             <label for="default_terms" class="form-label">{{ _('Terms, at the bottom of the invoice') }}</label>
             <textarea name="default_terms" id="default_terms" rows="2" class="form-input">{{ entity.default_terms or '' if entity else '' }}</textarea>
-        </div>
-        <div class="md:col-span-6">
-            <label for="default_notes" class="form-label">{{ _('Notes') }}</label>
-            <textarea name="default_notes" id="default_notes" rows="2" class="form-input">{{ entity.default_notes or '' if entity else '' }}</textarea>
         </div>
     </div>
 </section>

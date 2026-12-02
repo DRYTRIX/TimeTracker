@@ -2,6 +2,7 @@
 Service for invoice business logic.
 """
 
+import logging
 import time
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -487,10 +488,12 @@ class InvoiceService:
         except InvoiceTimeError as exc:
             # Roll back the in-memory status so the session stays consistent for the caller.
             invoice.status = previous_status
+            # The answer carries a code and a fixed text; the exception's own text goes to the log
+            logging.getLogger(__name__).warning(
+                "Invoice %s: time entries refused the status change to %s", invoice.id, new_status, exc_info=True
+            )
             return {
-                "success": False,
-                "error": getattr(exc, "code", "invoice_time_error"),
-                "message": str(exc),
+                **self._invoice_time_error_payload(exc),
                 "previous_status": previous_status,
                 "status": previous_status,
             }
@@ -1548,7 +1551,8 @@ class InvoiceService:
                 warnings.extend(lines.warnings)
         except InvoiceTimeError as exc:
             db.session.rollback()
-            return {"success": False, "error": exc.code, "message": str(exc)}
+            logging.getLogger(__name__).warning("Invoice unbilled for client %s failed", client_id, exc_info=True)
+            return self._invoice_time_error_payload(exc)
 
         invoice.calculate_totals()
 
