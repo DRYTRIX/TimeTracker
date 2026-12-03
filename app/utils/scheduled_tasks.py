@@ -20,11 +20,7 @@ from app.models import (
 from app.services.integration_service import IntegrationService
 from app.services.scheduled_report_service import ScheduledReportService
 from app.utils.budget_forecasting import check_budget_alerts
-from app.utils.email import (
-    send_overdue_invoice_notification,
-    send_quote_expired_notification,
-    send_weekly_summary,
-)
+from app.utils.email import send_overdue_invoice_notification, send_quote_expired_notification, send_weekly_summary
 from app.utils.scheduled_tasks_reminders import process_missed_clock_in, process_remind_to_log
 from app.utils.urls import external_url_context
 

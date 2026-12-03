@@ -116,11 +116,7 @@ def send_census_on_opt_in() -> bool:
 
     try:
         from app.config.analytics_defaults import has_census_configured
-        from app.telemetry.service import (
-            send_base_first_seen,
-            send_base_heartbeat,
-            send_base_upgraded_if_needed,
-        )
+        from app.telemetry.service import send_base_first_seen, send_base_heartbeat, send_base_upgraded_if_needed
 
         if not has_census_configured():
             return False
