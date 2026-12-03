@@ -38348,4 +38348,3 @@ msgstr "Tuotteet:"
 #: app/utils/permissions.py:32 app/utils/permissions.py:67
 msgid "Please log in to access this page"
 msgstr "Kirjaudu sisään päästäksesi tälle sivulle"
-

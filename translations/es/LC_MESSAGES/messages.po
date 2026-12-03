@@ -38499,4 +38499,3 @@ msgstr "Elementos:"
 #: app/utils/permissions.py:32 app/utils/permissions.py:67
 msgid "Please log in to access this page"
 msgstr "Por favor inicia sesión para acceder a esta página"
-

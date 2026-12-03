@@ -38240,4 +38240,3 @@ msgstr "أغراض:"
 #: app/utils/permissions.py:32 app/utils/permissions.py:67
 msgid "Please log in to access this page"
 msgstr "الرجاء تسجيل الدخول للوصول إلى هذه الصفحة"
-
