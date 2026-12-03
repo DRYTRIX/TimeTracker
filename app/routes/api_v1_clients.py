@@ -137,9 +137,7 @@ def _resolve_actor_for_invoice_unbilled():
         except Exception as e:
             flask_env = (current_app.config.get("FLASK_ENV") or "production").strip().lower()
             if flask_env == "production" and not current_app.config.get("TESTING"):
-                current_app.logger.error(
-                    "API token rate limit check failed (rejecting request): %s", e, exc_info=True
-                )
+                current_app.logger.error("API token rate limit check failed (rejecting request): %s", e, exc_info=True)
                 resp = jsonify(
                     {
                         "error": "Service Unavailable",

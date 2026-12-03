@@ -1373,12 +1373,7 @@ def bulk_delete_projects():
     # Show appropriate messages
     if deleted_count > 0:
         flash(
-            ngettext(
-                "Successfully deleted %(num)d project",
-                "Successfully deleted %(num)d projects",
-                deleted_count,
-                num=deleted_count,
-            ),
+            ngettext("Successfully deleted %(num)d project", "Successfully deleted %(num)d projects", deleted_count),
             "success",
         )
 
@@ -1388,7 +1383,6 @@ def bulk_delete_projects():
                 "Skipped %(num)d project: %(details)s%(suffix)s",
                 "Skipped %(num)d projects: %(details)s%(suffix)s",
                 skipped_count,
-                num=skipped_count,
                 details=", ".join(errors[:3]),
                 suffix="..." if len(errors) > 3 else "",
             ),
@@ -1507,7 +1501,6 @@ def bulk_status_change():
                 "Successfully marked %(num)d project as %(status)s",
                 "Successfully marked %(num)d projects as %(status)s",
                 updated_count,
-                num=updated_count,
                 status=status_labels.get(new_status, new_status),
             ),
             "success",
@@ -1515,7 +1508,11 @@ def bulk_status_change():
 
     if errors:
         flash(
-            _("Some projects could not be updated: %(details)s%(suffix)s", details=", ".join(errors[:3]), suffix="..." if len(errors) > 3 else ""),
+            _(
+                "Some projects could not be updated: %(details)s%(suffix)s",
+                details=", ".join(errors[:3]),
+                suffix="..." if len(errors) > 3 else "",
+            ),
             "warning",
         )
 
@@ -1926,12 +1923,7 @@ def list_rates(project_id):
         .all()
     )
     can_edit = user_can_edit_project(current_user, project)
-    return render_template(
-        "projects/rates.html",
-        project=project,
-        overrides=overrides,
-        can_edit=can_edit,
-    )
+    return render_template("projects/rates.html", project=project, overrides=overrides, can_edit=can_edit)
 
 
 @projects_bp.route("/projects/<int:project_id>/rates/add", methods=["GET", "POST"])
@@ -2177,11 +2169,7 @@ def list_recurring_costs(project_id):
     from app.services.recurring_project_cost_service import RecurringProjectCostService
 
     recurring_costs = RecurringProjectCostService().list_for_project(project_id)
-    return render_template(
-        "projects/recurring_costs.html",
-        project=project,
-        recurring_costs=recurring_costs,
-    )
+    return render_template("projects/recurring_costs.html", project=project, recurring_costs=recurring_costs)
 
 
 @projects_bp.route("/projects/<int:project_id>/costs/recurring/add", methods=["GET", "POST"])

@@ -2264,12 +2264,20 @@ def bulk_entry():
                     )
                 else:
                     flash(
-                        _("Successfully created %(count)d time entries for %(project)s", count=len(created_entries), project=project.name),
+                        _(
+                            "Successfully created %(count)d time entries for %(project)s",
+                            count=len(created_entries),
+                            project=project.name,
+                        ),
                         "success",
                     )
             else:
                 flash(
-                    _("Successfully created %(count)d time entries for %(project)s", count=len(created_entries), project=project.name),
+                    _(
+                        "Successfully created %(count)d time entries for %(project)s",
+                        count=len(created_entries),
+                        project=project.name,
+                    ),
                     "success",
                 )
             return redirect(url_for("main.dashboard"))

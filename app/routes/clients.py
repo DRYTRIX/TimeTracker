@@ -1096,12 +1096,7 @@ def bulk_delete_clients():
     # Show appropriate messages
     if deleted_count > 0:
         flash(
-            ngettext(
-                "Successfully deleted %(num)d client",
-                "Successfully deleted %(num)d clients",
-                deleted_count,
-                num=deleted_count,
-            ),
+            ngettext("Successfully deleted %(num)d client", "Successfully deleted %(num)d clients", deleted_count),
             "success",
         )
         try:
@@ -1117,7 +1112,6 @@ def bulk_delete_clients():
                 "Skipped %(num)d client: %(details)s%(suffix)s",
                 "Skipped %(num)d clients: %(details)s%(suffix)s",
                 skipped_count,
-                num=skipped_count,
                 details=", ".join(errors[:3]),
                 suffix="..." if len(errors) > 3 else "",
             ),
@@ -1194,7 +1188,6 @@ def bulk_status_change():
                 "Successfully marked %(num)d client as %(status)s",
                 "Successfully marked %(num)d clients as %(status)s",
                 updated_count,
-                num=updated_count,
                 status=status_labels.get(new_status, new_status),
             ),
             "success",
@@ -1202,7 +1195,11 @@ def bulk_status_change():
 
     if errors:
         flash(
-            _("Some clients could not be updated: %(details)s%(suffix)s", details=", ".join(errors[:3]), suffix="..." if len(errors) > 3 else ""),
+            _(
+                "Some clients could not be updated: %(details)s%(suffix)s",
+                details=", ".join(errors[:3]),
+                suffix="..." if len(errors) > 3 else "",
+            ),
             "warning",
         )
 
@@ -1594,12 +1591,7 @@ def client_messages(client_id):
     messages = service.list_messages(client_id)
     service.mark_thread_read(client_id, for_sender_type="team")
     unread = service.unread_count(client_id, for_sender_type="team")
-    return render_template(
-        "clients/messages.html",
-        client=client,
-        messages=messages,
-        unread_count=unread,
-    )
+    return render_template("clients/messages.html", client=client, messages=messages, unread_count=unread)
 
 
 @clients_bp.route("/clients/<int:client_id>/messages", methods=["POST"])
@@ -1617,11 +1609,7 @@ def send_client_message(client_id):
     body = request.form.get("body") or (request.get_json(silent=True) or {}).get("body")
     service = ClientMessageService()
     msg = service.send(
-        client_id,
-        sender_type="team",
-        body=body or "",
-        sender_id=current_user.id,
-        sender_name=current_user.username,
+        client_id, sender_type="team", body=body or "", sender_id=current_user.id, sender_name=current_user.username
     )
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         if not msg:

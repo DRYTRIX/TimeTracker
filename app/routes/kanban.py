@@ -295,9 +295,7 @@ def edit_column(column_id):
         # Notify all connected clients to refresh kanban boards
         try:
             print(f"[KANBAN] Emitting kanban_columns_updated event: updated column ID {column_id}")
-            _emit_kanban_columns_updated(
-                {"action": "updated", "column_id": column_id, "project_id": column.project_id}
-            )
+            _emit_kanban_columns_updated({"action": "updated", "column_id": column_id, "project_id": column.project_id})
             print(f"[KANBAN] Event emitted successfully")
         except Exception as e:
             print(f"[KANBAN] Failed to emit event: {e}")
@@ -414,9 +412,7 @@ def toggle_column(column_id):
     # Notify all connected clients to refresh kanban boards
     try:
         print(f"[KANBAN] Emitting kanban_columns_updated event: toggled column ID {column_id}")
-        _emit_kanban_columns_updated(
-            {"action": "toggled", "column_id": column_id, "project_id": column.project_id}
-        )
+        _emit_kanban_columns_updated({"action": "toggled", "column_id": column_id, "project_id": column.project_id})
         print(f"[KANBAN] Event emitted successfully")
     except Exception as e:
         print(f"[KANBAN] Failed to emit event: {e}")

@@ -15,7 +15,6 @@ from pathlib import Path
 from babel.messages.catalog import Catalog
 from babel.messages.pofile import read_po, write_po
 
-
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ("ar", "de", "en", "es", "fi", "fr", "he", "it", "nb", "nl", "no", "pt")
 

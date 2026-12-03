@@ -46,9 +46,7 @@ def main() -> int:
                 "Re-run scripts/extract_translations.py with Babel keywords and Jinja2 installed."
             )
         if obsolete > active:
-            errors.append(
-                f"English catalog looks wiped: {obsolete} obsolete > {active} active msgids."
-            )
+            errors.append(f"English catalog looks wiped: {obsolete} obsolete > {active} active msgids.")
 
     for po in sorted(TRANSLATIONS.glob("*/LC_MESSAGES/messages.po")):
         if po == en_path:
