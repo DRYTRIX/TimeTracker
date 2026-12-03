@@ -685,4 +685,3 @@ class TestCensusConsentPromptVisibility:
         response = admin_authenticated_client.get("/")
         assert response.status_code == 200
         assert b"censusConsentRoot" not in response.data
-
