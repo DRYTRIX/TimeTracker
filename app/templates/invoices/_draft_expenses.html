@@ -18,9 +18,9 @@
                     {% set e = row.expense %}
                     <tr class="border-t border-border-light dark:border-border-dark align-top" id="expense-{{ e.id }}" data-expense-id="{{ e.id }}">
                         <td class="p-1 whitespace-nowrap">{{ e.expense_date|format_date }}</td>
-                        <td class="p-1">{{ e.title }}</td>
+                        <td class="p-1">{{ e.title }}{% if e.description %}<span class="block text-xs text-text-muted-light dark:text-text-muted-dark" data-field="description">{{ e.description }}</span>{% endif %}</td>
                         <td class="p-1">{{ row.person }}</td>
-                        <td class="p-1">{{ e.category }}</td>
+                        <td class="p-1" data-field="category">{{ row.category }}</td>
                         <td class="p-1 text-right whitespace-nowrap">{{ money(row.amount) }} {{ e.currency_code }}{% if row.other_currency %}{{ other_currency(e.currency_code, invoice.currency_code) }}{% endif %}</td>
                         <td class="p-1">
                             {{ status_badges(row.statuses) }}

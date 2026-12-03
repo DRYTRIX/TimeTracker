@@ -19,7 +19,10 @@ pytestmark = [pytest.mark.routes]
 def billing(app, user):
     cl = ClientFactory(name="Route Links Client", email="route-links@example.com")
     db.session.flush()
-    project = ProjectFactory(name="Route Links Project", client_id=cl.id, hourly_rate=Decimal("100.00"))
+    # The user's own project: step 1 lets a user bill the projects they see
+    project = ProjectFactory(
+        name="Route Links Project", client_id=cl.id, hourly_rate=Decimal("100.00"), created_by=user.id
+    )
     db.session.flush()
     start = datetime(2026, 10, 5, 9, 0)
     entries = [
@@ -56,6 +59,28 @@ def _login(client, user):
         sess["_fresh"] = True
 
 
+def _step_one(client, billing, user):
+    """Step 1 of a new invoice for the billing project and October 2026; the new draft."""
+    _login(client, user)
+    resp = client.post(
+        "/invoices/new",
+        data={
+            "client_id": billing["client"].id,
+            "period": "custom",
+            "period_start": "2026-10-01",
+            "period_end": "2026-10-31",
+            "project_ids": [billing["project"].id],
+            "projects_touched": "1",
+            "hours_layout": "task",
+            "currency_code": "EUR",
+            "tax_rate": "0",
+        },
+    )
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
+    db.session.expire_all()
+    return Invoice.query.order_by(Invoice.id.desc()).first()
+
+
 def _token(user, scopes="read:invoices,write:invoices,read:time_entries,write:time_entries"):
     token, plain = ApiToken.create_token(user_id=user.id, name="Links token", scopes=scopes)
     db.session.add(token)
@@ -87,15 +112,10 @@ def _snapshot(invoice_id):
     return items, links, inv.subtotal
 
 
-def test_generate_from_time_on_a_draft_links_entries_and_writes_the_cache(client, user, billing):
-    _login(client, user)
-    inv = _invoice(billing, user, "INV-LINK-GEN")
+def test_step_one_links_entries_and_writes_the_cache(client, user, billing):
+    inv = _step_one(client, billing, user)
     ids = [e.id for e in billing["entries"]]
 
-    resp = client.post(f"/invoices/{inv.id}/generate-from-time", data={"time_entries[]": [str(i) for i in ids]})
-    assert resp.status_code == 302
-
-    db.session.expire_all()
     service = InvoiceTimeService()
     links = InvoiceTimeLink.query.filter_by(invoice_id=inv.id).all()
     assert sorted(link.time_entry_id for link in links) == sorted(ids)
@@ -113,7 +133,7 @@ def test_generate_from_time_on_a_draft_links_entries_and_writes_the_cache(client
     assert {service.billing_state(e) for e in TimeEntry.query.filter(TimeEntry.id.in_(ids))} == {ON_DRAFT}
 
 
-def test_generate_from_time_refuses_a_sent_invoice(client, user, billing):
+def test_old_generate_from_time_address_changes_nothing_on_a_sent_invoice(client, user, billing):
     _login(client, user)
     inv = _invoice(billing, user, "INV-LINK-SENT", status="sent")
     before = _snapshot(inv.id)
@@ -121,10 +141,11 @@ def test_generate_from_time_refuses_a_sent_invoice(client, user, billing):
     resp = client.post(
         f"/invoices/{inv.id}/generate-from-time",
         data={"time_entries[]": [str(e.id) for e in billing["entries"]]},
-        follow_redirects=True,
     )
-    assert resp.status_code == 200
-    assert b"can only be added to a draft invoice" in resp.data
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith(f"/invoices/{inv.id}")
+    with client.session_transaction() as sess:
+        assert ("info", "Add hours, costs and goods on the draft page") in sess.get("_flashes", [])
     assert _snapshot(inv.id) == before
     assert InvoiceTimeLink.query.count() == 0
 
@@ -200,24 +221,17 @@ def test_api_cancel_releases_links(client, user, billing):
     assert InvoiceTimeService().billing_state(TimeEntry.query.get(entry.id)) == UNBILLED
 
 
-def test_edit_form_keeps_links_of_the_lines_it_saves(client, user, billing):
+def test_renaming_a_line_on_the_draft_page_keeps_its_links(client, user, billing):
     _login(client, user)
     inv = _bill(billing, user, "INV-LINK-EDIT")
     item = Invoice.query.get(inv.id).items.first()
 
     resp = client.post(
-        f"/invoices/{inv.id}/edit",
-        data={
-            "client_name": billing["client"].name,
-            "due_date": inv.due_date.strftime("%Y-%m-%d"),
-            "tax_rate": "0",
-            "description[]": ["Renamed hours"],
-            "quantity[]": [str(item.quantity)],
-            "unit_price[]": [str(item.unit_price)],
-            "item_time_entry_ids[]": [item.time_entry_ids],
-        },
+        f"/invoices/{inv.id}/lines/{item.id}",
+        data={"description": "Renamed hours", "quantity": str(item.quantity), "unit_price": str(item.unit_price)},
+        headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
     )
-    assert resp.status_code == 302
+    assert resp.status_code == 200, resp.get_data(as_text=True)
 
     db.session.expire_all()
     new_item = InvoiceItem.query.filter_by(invoice_id=inv.id).one()
@@ -228,7 +242,10 @@ def test_edit_form_keeps_links_of_the_lines_it_saves(client, user, billing):
 
 
 def test_the_same_entry_cannot_get_a_second_line_on_its_invoice(client, user, billing):
-    """Adding hours again (API, replace_existing=false) or listing an entry on two lines is refused."""
+    """Adding hours again (API, replace_existing=false) is refused; rebuilding from the same entries is fine.
+
+    Listing an entry on two lines: ``test_put_items_refuses_entries_the_invoice_may_not_bill[two lines]``.
+    """
     inv = _bill(billing, user, "INV-LINK-TWICE")
     before = _snapshot(inv.id)
     headers = _token(user)
@@ -251,26 +268,6 @@ def test_the_same_entry_cannot_get_a_second_line_on_its_invoice(client, user, bi
     )
     assert resp.status_code == 200
     assert sorted(link.time_entry_id for link in InvoiceTimeLink.query.filter_by(invoice_id=inv.id)) == sorted(ids)
-
-    # The edit form cannot list one entry on two lines
-    _login(client, user)
-    item = Invoice.query.get(inv.id).items.first()
-    before = _snapshot(inv.id)
-    resp = client.post(
-        f"/invoices/{inv.id}/edit",
-        data={
-            "client_name": billing["client"].name,
-            "due_date": inv.due_date.strftime("%Y-%m-%d"),
-            "tax_rate": "0",
-            "description[]": ["Hours", "Same hours again"],
-            "quantity[]": [str(item.quantity), str(item.quantity)],
-            "unit_price[]": [str(item.unit_price), str(item.unit_price)],
-            "item_time_entry_ids[]": [item.time_entry_ids, item.time_entry_ids],
-        },
-        follow_redirects=True,
-    )
-    assert b"listed on two lines" in resp.data
-    assert _snapshot(inv.id) == before
 
 
 @pytest.mark.parametrize("as_admin", [False, True])
@@ -463,45 +460,9 @@ def test_put_items_refuses_entries_the_invoice_may_not_bill(client, user, billin
     assert _snapshot(inv.id) == before
 
 
-@pytest.mark.parametrize("reason", ["other client", "non-billable", "timer running", "marked paid outside an invoice"])
-def test_edit_form_refuses_entries_the_invoice_may_not_bill(client, user, billing, reason):
-    _login(client, user)
-    inv = _bill(billing, user, "INV-LINK-FORM")
-    item = Invoice.query.get(inv.id).items.first()
-    extra = _ineligible_entries(billing, user)[reason]
-    before = _snapshot(inv.id)
-
-    resp = client.post(
-        f"/invoices/{inv.id}/edit",
-        data={
-            "client_name": billing["client"].name,
-            "due_date": inv.due_date.strftime("%Y-%m-%d"),
-            "tax_rate": "0",
-            "description[]": ["Hours", "More"],
-            "quantity[]": [str(item.quantity), "1"],
-            "unit_price[]": [str(item.unit_price), "100"],
-            "item_time_entry_ids[]": [item.time_entry_ids, str(extra.id)],
-        },
-        follow_redirects=True,
-    )
-    assert b"cannot be billed on this invoice" in resp.data
-    assert _snapshot(inv.id) == before
-
-
-def test_generate_from_time_leaves_out_running_and_billed_outside_entries(client, user, billing):
+def test_running_and_billed_outside_entries_are_left_out(client, user, billing):
     bad = _ineligible_entries(billing, user)
     running, outside = bad["timer running"], bad["marked paid outside an invoice"]
-    good = billing["entries"][0]
-
-    _login(client, user)
-    inv = _invoice(billing, user, "INV-LINK-PICK")
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
-        data={"time_entries[]": [str(good.id), str(running.id), str(outside.id)]},
-        follow_redirects=True,
-    )
-    assert b"2 selected time entry/entries were not added" in resp.data
-    assert InvoiceTimeService().invoice_entry_ids(Invoice.query.get(inv.id)) == [good.id]
 
     headers = _token(user)
     api_inv = _invoice(billing, user, "INV-LINK-PICK-API")
@@ -519,6 +480,10 @@ def test_generate_from_time_leaves_out_running_and_billed_outside_entries(client
         headers=headers,
     )
     assert resp.status_code == 400
+
+    # Step 1 of the month bills what is left: not the running timer, not the entry billed outside
+    inv = _step_one(client, billing, user)
+    assert InvoiceTimeService().invoice_entry_ids(inv) == [billing["entries"][0].id]
     assert InvoiceTimeLink.query.filter(InvoiceTimeLink.time_entry_id.in_([running.id, outside.id])).count() == 0
 
 
@@ -703,14 +668,8 @@ def prepaid_draft(client, user, billing):
 
     billing["client"].prepaid_hours_monthly = Decimal("2")
     db.session.commit()
-    _login(client, user)
-    inv = _invoice(billing, user, "INV-LINK-PREPAID")
     covered, billed = billing["entries"]
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time", data={"time_entries[]": [str(covered.id), str(billed.id)]}
-    )
-    assert resp.status_code == 302
-    db.session.expire_all()
+    inv = _step_one(client, billing, user)
     links = {
         (link.time_entry_id, link.invoice_item_id is None)
         for link in InvoiceTimeLink.query.filter_by(invoice_id=inv.id, released_at=None)
@@ -725,20 +684,23 @@ def test_a_prepaid_entry_cannot_be_written_into_a_line(client, user, billing, pr
     item = inv.items.first()
     before = _snapshot(inv.id)
 
-    resp = client.post(
-        f"/invoices/{inv.id}/edit",
-        data={
-            "client_name": billing["client"].name,
-            "due_date": inv.due_date.strftime("%Y-%m-%d"),
-            "tax_rate": "0",
-            "description[]": [item.description],
-            "quantity[]": [str(item.quantity)],
-            "unit_price[]": [str(item.unit_price)],
-            "item_time_entry_ids[]": [f"{item.time_entry_ids},{covered.id}"],
+    resp = client.put(
+        f"/api/v1/invoices/{inv.id}/items",
+        json={
+            "items": [
+                {
+                    "id": item.id,
+                    "description": item.description,
+                    "quantity": float(item.quantity),
+                    "unit_price": float(item.unit_price),
+                    "time_entry_ids": f"{item.time_entry_ids},{covered.id}",
+                }
+            ]
         },
-        follow_redirects=True,
+        headers=_token(user),
     )
-    assert b"covered by prepaid hours on this invoice" in resp.data
+    assert resp.status_code == 409, resp.get_json()
+    assert "covered by prepaid hours on this invoice" in resp.get_json()["message"]
     assert _snapshot(inv.id) == before
 
 

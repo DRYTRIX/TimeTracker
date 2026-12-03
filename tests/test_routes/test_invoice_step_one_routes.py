@@ -390,6 +390,7 @@ def test_each_warning_on_its_own_data_and_none_blocks(client, user, setup):
     html = data["html"]["warnings"]
     assert "Before you create" in html
     assert 'data-warning="no_rate"' in html and f"/projects/{setup['norate'].id}/rates" in html
+    assert "h will be billed at 0." in html
     assert 'data-warning="timer_running"' in html
     assert 'data-warning="before_period"' in html
     assert f'data-include-from="{setup["entries"]["before"].start_time.date().isoformat()}"' in html
@@ -421,7 +422,7 @@ def test_an_entry_of_a_few_seconds_is_left_out_and_said(client, user, setup):
         flashes = [text for _, text in flask_session.get("_flashes", [])]
     assert "1 very short entry (under a minute) was left out: it stays unbilled." in flashes
     invoice = _newest()
-    assert blip.id not in _linked_ids(invoice)
+    assert blip.id not in _linked_ids(invoice) and _linked_ids(invoice)  # the other entries are billed
     assert all(Decimal(str(item.quantity)) > 0 for item in invoice.items.all())
     assert InvoiceTimeService().billing_state(TimeEntry.query.get(blip.id)) == "unbilled"
 
@@ -493,6 +494,15 @@ def test_prepaid_plan_shows_whats_left_and_creation_bills_as_before(client, user
     assert sum(Decimal(i.quantity) for i in invoice.items.all()) == Decimal("2.00")
     e = setup["entries"]
     assert _linked_ids(invoice) == {e["a1"].id, e["a2"].id}
+    # The plan's hours are recorded per entry; a fully covered entry is not billed again later
+    from app.models import ClientPrepaidConsumption
+
+    consumptions = ClientPrepaidConsumption.query.filter_by(invoice_id=invoice.id).all()
+    assert len(consumptions) == 2
+    assert sum(c.seconds_consumed for c in consumptions) == 3 * 3600
+    db.session.expire_all()
+    assert TimeEntry.query.get(e["a1"].id).billable is False
+    assert TimeEntry.query.get(e["a2"].id).billable is True
     data = _summary(
         client,
         client_id=cl.id,

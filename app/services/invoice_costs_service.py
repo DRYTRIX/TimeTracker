@@ -21,6 +21,7 @@ from app import db
 from app.models import Expense, Invoice, InvoiceItem, ProjectCost, RecurringProjectCost
 from app.services.invoice_time_service import (
     LINE_KIND_COST,
+    LINE_KIND_MANUAL,
     InvalidLineValueError,
     InvoiceTimeError,
     InvoiceTimeService,
@@ -420,6 +421,42 @@ class InvoiceCostsService:
         if cost.invoice_id != invoice.id:
             raise CostNotOnInvoiceError()
         self.release_costs(invoice, [cost])
+
+    @staticmethod
+    def old_costs(invoice: Invoice) -> List[ProjectCost]:
+        """Costs on the invoice without a line: billed by a line typed in before cost lines existed."""
+        if invoice is None or invoice.id is None:
+            return []
+        return (
+            ProjectCost.query.filter(ProjectCost.invoice_id == invoice.id, ProjectCost.invoice_item_id.is_(None))
+            .order_by(ProjectCost.cost_date.asc(), ProjectCost.id.asc())
+            .all()
+        )
+
+    def link_old_costs(self, invoice: Invoice, line_by_cost: Dict[int, int]) -> int:
+        """Link costs without a line to the line that bills them. Returns how many were linked.
+
+        The line (a line of Other items or a cost line, never an hours line) becomes a cost line whose
+        price and text count as edited by hand, so its amount and text stay as they are and a cost
+        taken off it later lowers it by that cost's amount. The caller commits.
+        """
+        self.times._require_draft(invoice)
+        linked = 0
+        for cost_id, item_id in line_by_cost.items():
+            cost = db.session.get(ProjectCost, cost_id)
+            if cost is None or cost.invoice_id != invoice.id or cost.invoice_item_id is not None:
+                raise CostNotOnInvoiceError()
+            item = db.session.get(InvoiceItem, item_id)
+            if item is None or item.invoice_id != invoice.id or item.kind not in (LINE_KIND_MANUAL, LINE_KIND_COST):
+                raise InvalidLineValueError("line", "unknown")
+            cost.invoice_item_id = item.id
+            item.kind = LINE_KIND_COST
+            item.price_edited = True
+            item.description_edited = True
+            linked += 1
+        db.session.flush()
+        invoice.calculate_totals()
+        return linked
 
     def release_line_costs(self, invoice: Invoice, item: InvoiceItem) -> int:
         """The line is being deleted: its costs are unbilled again. The caller deletes the line."""

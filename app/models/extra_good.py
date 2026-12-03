@@ -92,6 +92,31 @@ class ExtraGood(db.Model):
     def __repr__(self):
         return f"<ExtraGood {self.name} ({self.quantity} x {self.unit_price} {self.currency_code})>"
 
+    def hand_back(self, invoice_id=None):
+        """Leave this good, as it is, on the invoice it is on and give its project a copy of it.
+
+        Used when an invoice is cancelled: the cancelled invoice keeps this very row (now without a
+        project), so its lines and PDF do not change, and the returned copy (``project_id`` set, on
+        ``invoice_id``, None by default) is the project's good again, free for another invoice.
+        """
+        copy = ExtraGood(
+            name=self.name,
+            unit_price=self.unit_price,
+            quantity=self.quantity,
+            created_by=self.created_by,
+            project_id=self.project_id,
+            invoice_id=invoice_id,
+            description=self.description,
+            category=self.category,
+            billable=self.billable,
+            sku=self.sku,
+            currency_code=self.currency_code,
+            stock_item_id=self.stock_item_id,
+        )
+        copy.total_amount = self.total_amount
+        self.project_id = None
+        return copy
+
     def update_total(self):
         """Recalculate total amount based on quantity and unit price"""
         self.total_amount = self.quantity * self.unit_price

@@ -53,9 +53,13 @@ def account(app, entity):
 
 
 def _create_form(project, test_client, **extra):
+    """Step 1 of a new invoice for the project, this month, without hours."""
     data = {
-        "project_id": project.id,
-        "client_name": test_client.name,
+        "client_id": test_client.id,
+        "period": "this_month",
+        "project_ids": [project.id],
+        "projects_touched": "1",
+        "hours_layout": "none",
         "due_date": (date.today() + timedelta(days=30)).strftime("%Y-%m-%d"),
         "tax_rate": "0",
         "currency_code": "USD",
@@ -193,10 +197,13 @@ def test_draft_save_takes_current_entity_details(app, admin_authenticated_client
     entity.legal_name = "Renamed"
     account.details_text = "New text {IBAN}"
     db.session.commit()
-    admin_authenticated_client.post(
-        f"/invoices/{invoice.id}/edit",
+    # Saving step 1 of the draft
+    resp = admin_authenticated_client.post(
+        f"/invoices/{invoice.id}/step-1",
         data={
-            "client_name": invoice.client_name,
+            "period": "this_month",
+            "project_ids": [invoice.project_id],
+            "hours_layout": "none",
             "due_date": invoice.due_date.strftime("%Y-%m-%d"),
             "tax_rate": "0",
             "currency_code": "USD",
@@ -204,6 +211,7 @@ def test_draft_save_takes_current_entity_details(app, admin_authenticated_client
             "payment_account_id": account.id,
         },
     )
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
     db.session.refresh(invoice)
     assert invoice.seller_snapshot["legal_name"] == "Renamed"
     assert invoice.payment_details_text == f"New text {IBAN}"
@@ -227,7 +235,7 @@ def test_create_form_hidden_when_module_off(app, authenticated_client, project, 
 
 def test_create_invoice_with_entity(app, authenticated_client, project, test_client, entity, account):
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(project, test_client, billing_entity_id=entity.id, payment_account_id=account.id),
     )
     assert resp.status_code in (200, 302)
@@ -236,12 +244,13 @@ def test_create_invoice_with_entity(app, authenticated_client, project, test_cli
     assert inv.payment_account_id == account.id
     assert inv.seller_snapshot["legal_name"] == "EXAMPLE CONSULTING GMBH"
     assert IBAN in inv.payment_details_text
-    assert inv.invoice_number == billing.format_invoice_number(entity, inv.issue_date)
+    # {YYYY}/{MM}: the month the invoice bills (step 1's period)
+    assert inv.invoice_number == billing.format_invoice_number(entity, inv.issue_date, period=inv.period_end)
 
 
 def test_create_invoice_keeps_typed_number(app, authenticated_client, project, test_client, entity, account):
     authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
@@ -259,7 +268,7 @@ def test_create_invoice_rejects_account_in_other_currency(
 ):
     before = Invoice.query.count()
     authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project, test_client, currency_code="EUR", billing_entity_id=entity.id, payment_account_id=account.id
         ),
@@ -268,7 +277,7 @@ def test_create_invoice_rejects_account_in_other_currency(
 
 
 def test_create_invoice_without_entity_is_unchanged(app, authenticated_client, project, test_client, entity):
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client))
     inv = _newest_invoice()
     assert inv.billing_entity_id is None
     assert inv.seller_snapshot is None
@@ -277,7 +286,7 @@ def test_create_invoice_without_entity_is_unchanged(app, authenticated_client, p
 def test_create_ignores_entity_when_module_off(app, authenticated_client, project, test_client, entity, account):
     _disable_module()
     authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(project, test_client, billing_entity_id=entity.id, payment_account_id=account.id),
     )
     assert _newest_invoice().billing_entity_id is None
@@ -410,7 +419,7 @@ def test_create_with_taken_typed_number_is_rejected(app, authenticated_client, p
     db.session.commit()
     before = Invoice.query.count()
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
@@ -432,7 +441,7 @@ def test_use_next_free_creates_invoice(app, authenticated_client, project, test_
     invoice.invoice_number = "EC-2026-11-manual"
     db.session.commit()
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
@@ -455,7 +464,7 @@ def test_taken_format_number_is_rejected_and_counter_stays(
     before = Invoice.query.count()
     preview = billing.preview_invoice_number(entity)
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
@@ -473,7 +482,7 @@ def test_taken_format_number_is_rejected_and_counter_stays(
 
     # "Use next free" posts it as typed: saved, and the counter moves up to it
     resp = authenticated_client.post(
-        "/invoices/create",
+        "/invoices/new",
         data=_create_form(
             project,
             test_client,
@@ -493,7 +502,7 @@ def test_format_number_moves_counter_once_on_save(app, authenticated_client, pro
     entity.number_counter = 3
     db.session.commit()
     resp = authenticated_client.post(
-        "/invoices/create", data=_create_form(project, test_client, billing_entity_id=entity.id)
+        "/invoices/new", data=_create_form(project, test_client, billing_entity_id=entity.id)
     )
     assert resp.status_code == 302
     db.session.refresh(entity)
@@ -504,8 +513,8 @@ def test_format_number_moves_counter_once_on_save(app, authenticated_client, pro
 def test_module_off_keeps_global_numbering(app, authenticated_client, project, test_client, entity, invoice):
     """Without the module the author's series numbers the invoice: never a taken number."""
     _disable_module()
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client))
-    authenticated_client.post("/invoices/create", data=_create_form(project, test_client))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client))
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client))
     numbers = [i.invoice_number for i in Invoice.query.all()]
     assert len(numbers) == 3
     assert len(set(numbers)) == 3

@@ -2,6 +2,33 @@
 <section id="costs" class="space-y-2">
     <h2 class="text-lg font-semibold">{{ _('Project costs') }} <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('lines from project costs') }}</span></h2>
     <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+        {% if old_costs %}
+        <form method="POST" action="{{ url_for('invoices.draft_link_costs', invoice_id=invoice.id) }}" id="oldCosts"
+              class="p-4 text-sm bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 rounded-t-xl space-y-3" data-draft-form data-once>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="text-amber-900 dark:text-amber-100">{{ ngettext('%(num)d project cost (%(amount)s) is on this invoice but not linked to a line: a draft made before cost lines existed. Pick the line that bills it, or take it off the invoice.', '%(num)d project costs (%(amount)s) are on this invoice but not linked to a line: a draft made before cost lines existed. Pick the line that bills each, or take it off the invoice.', old_costs|length, amount=money(old_costs_total) ~ ' ' ~ invoice.currency_code) }}</p>
+            {% for row in old_costs %}
+            {% set cost = row.cost %}
+            <div class="grid grid-cols-12 gap-3 items-center" data-old-cost="{{ cost.id }}">
+                <span class="col-span-12 md:col-span-4">{{ cost.description }} &middot; {{ cost.cost_date|format_date if cost.cost_date else '' }}</span>
+                <span class="col-span-4 md:col-span-2 text-right">{{ money(row.amount) }} {{ cost.currency_code or invoice.currency_code }}</span>
+                <label class="col-span-8 md:col-span-4 flex items-center gap-2">{{ _('Billed by') }}
+                    <select name="line_for_{{ cost.id }}" class="form-input flex-1" aria-describedby="oldCostsLinkHint">
+                        <option value="">{{ _('Choose a line') }}</option>
+                        {% for item in link_lines %}<option value="{{ item.id }}">{{ item.description|truncate(60) }}</option>{% endfor %}
+                    </select>
+                </label>
+                <div class="col-span-12 md:col-span-2 text-right">
+                    <button type="submit" formaction="{{ url_for('invoices.draft_remove_cost', invoice_id=invoice.id, cost_id=cost.id) }}" class="btn btn-secondary btn-sm"
+                            data-confirm="{{ _('Take this cost off the invoice? Lower the line that billed it by hand.') }}" aria-describedby="oldCostsRemoveHint">{{ _('Remove from invoice') }}</button>
+                </div>
+            </div>
+            {% endfor %}
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark" id="oldCostsLinkHint">{{ _('The line becomes a cost line: removing the cost lowers it.') }}</p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark" id="oldCostsRemoveHint">{{ _('Remove from invoice leaves the line as it is: lower the line that billed it by hand.') }}</p>
+            <div class="flex justify-end"><button type="submit" class="btn btn-secondary" id="linkOldCosts">{{ _('Link') }}</button></div>
+        </form>
+        {% endif %}
         {% if cost_lines %}
         <form method="POST" action="{{ url_for('invoices.draft_regroup_costs', invoice_id=invoice.id) }}" class="p-4 flex flex-wrap items-end gap-3" data-draft-form id="costsLayoutForm">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
