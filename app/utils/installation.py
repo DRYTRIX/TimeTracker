@@ -10,8 +10,13 @@ import json
 import os
 import secrets
 import uuid as uuid_module
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
+
+# Bump when the meaning of census/telemetry consent changes and existing
+# installs should be asked again (e.g. always-on base telemetry -> opt-in census).
+CENSUS_CONSENT_VERSION = 1
 
 
 class InstallationConfig:
@@ -92,10 +97,12 @@ class InstallationConfig:
         return self._config.get("setup_complete", False)
 
     def mark_setup_complete(self, telemetry_enabled: bool = False):
-        """Mark initial setup as complete"""
+        """Mark initial setup as complete and stamp current census consent version."""
         self._config["setup_complete"] = True
         self._config["telemetry_enabled"] = telemetry_enabled
         self._config["setup_completed_at"] = str(datetime.now())
+        self._config["census_consent_version"] = CENSUS_CONSENT_VERSION
+        self._config["census_consent_at"] = datetime.now(timezone.utc).isoformat()
         self._save_config()
 
     def is_initial_data_seeded(self) -> bool:
@@ -127,9 +134,47 @@ class InstallationConfig:
         return data.get("telemetry_enabled", False)
 
     def set_telemetry_preference(self, enabled: bool):
-        """Set user's telemetry preference"""
+        """Set user's telemetry preference (legacy; prefer set_census_consent)."""
         self._config["telemetry_enabled"] = enabled
         self._save_config()
+
+    def get_census_consent_version(self) -> int:
+        """Return stored census consent version, or 0 if never stamped."""
+        data = self._load_config()
+        raw = data.get("census_consent_version", 0)
+        try:
+            return int(raw or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def set_census_consent(self, enabled: bool) -> None:
+        """
+        Record census opt-in/out and stamp the current consent version.
+
+        Writes telemetry_enabled, census_consent_version, and census_consent_at.
+        """
+        self._config["telemetry_enabled"] = bool(enabled)
+        self._config["census_consent_version"] = CENSUS_CONSENT_VERSION
+        self._config["census_consent_at"] = datetime.now(timezone.utc).isoformat()
+        self._save_config()
+
+    def needs_census_consent(self) -> bool:
+        """
+        True when this install completed setup under an older consent model
+        and has not yet answered the current census opt-in prompt.
+
+        Suppressed when ENABLE_TELEMETRY is set in the environment (tests/ops override).
+        """
+        if os.getenv("ENABLE_TELEMETRY") is not None:
+            return False
+        data = self._load_config()
+        if not data.get("setup_complete", False):
+            return False
+        try:
+            version = int(data.get("census_consent_version", 0) or 0)
+        except (TypeError, ValueError):
+            version = 0
+        return version < CENSUS_CONSENT_VERSION
 
     def get_all_config(self) -> Dict:
         """Get all configuration (for admin dashboard)"""
@@ -174,7 +219,3 @@ def get_installation_config() -> InstallationConfig:
         _installation_config = tmp
         _installation_config_path = current_path
     return _installation_config
-
-
-# Add missing datetime import
-from datetime import datetime

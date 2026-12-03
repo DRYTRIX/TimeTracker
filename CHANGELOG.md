@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+
+- **Census re-consent for legacy installs** — After the switch from always-on base telemetry to an opt-in census, upgrades that still had `telemetry_enabled: false` stopped reporting. Admins on those installs see a one-time card to share anonymous usage statistics (or decline). Consent is stamped with `census_consent_version` so the prompt does not return. Opting in (or enabling under Admin → Usage statistics) sends a census ping immediately; startups that already sent `first_seen` also send a heartbeat so installs appear without waiting for the daily job.
+
 ### Fixed
 
 - **Invoices: step 1 keeps a Printed as typed by hand** — Going back to step 1 of a draft no longer replaces a Printed as typed for that invoice with the series' printed number; the field shows what the invoice prints.

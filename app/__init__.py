@@ -227,7 +227,10 @@ def create_app(config=None):
         )
 
     # Production safety: AUTH_METHOD=none is passwordless login — refuse unless break-glass flag set
-    if not app.config.get("TESTING") and (app.config.get("FLASK_ENV") or os.getenv("FLASK_ENV", "production")) == "production":
+    if (
+        not app.config.get("TESTING")
+        and (app.config.get("FLASK_ENV") or os.getenv("FLASK_ENV", "production")) == "production"
+    ):
         from app.utils.auth_method import allows_passwordless_login, normalize_auth_method
 
         auth_method = normalize_auth_method(app.config.get("AUTH_METHOD") or os.getenv("AUTH_METHOD", "local"))
@@ -503,15 +506,22 @@ def create_app(config=None):
                 # Register tasks after app context is available, passing app instance
                 with app.app_context():
                     register_scheduled_tasks(scheduler, app=app)
-                    # Base telemetry: send first_seen once per install (idempotent)
-                    # and upgraded when the app version changed since last census report
+                    # Census: first_seen once per install (idempotent), upgraded when
+                    # version changed, and a heartbeat when first_seen was already sent
+                    # so restarts/upgrades register without waiting for the 03:00 job.
                     try:
-                        from app.telemetry.service import send_base_first_seen, send_base_upgraded_if_needed
+                        from app.telemetry.service import (
+                            send_base_first_seen,
+                            send_base_heartbeat,
+                            send_base_upgraded_if_needed,
+                        )
 
-                        send_base_first_seen()
+                        first_seen_sent = send_base_first_seen()
                         send_base_upgraded_if_needed()
+                        if not first_seen_sent:
+                            send_base_heartbeat()
                     except Exception:
-                        logger.debug("send_base_first_seen / upgraded failed", exc_info=True)
+                        logger.debug("send_base_first_seen / upgraded / heartbeat failed", exc_info=True)
             else:
                 app.logger.info("BackgroundScheduler not started (SCHEDULER_ENABLED but leadership lock not acquired)")
         elif not scheduler_enabled:

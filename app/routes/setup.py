@@ -141,15 +141,16 @@ def initial_setup():
 
         if telemetry_enabled:
             try:
-                from app.utils.telemetry import check_and_send_telemetry
+                from app.utils.telemetry import send_census_on_opt_in
 
-                check_and_send_telemetry()
+                send_census_on_opt_in()
             except Exception:
                 pass
             flash(_("Setup complete! Thank you for helping us improve TimeTracker."), "success")
         else:
             flash(
-                _("Setup complete! Detailed analytics is disabled; anonymous base telemetry remains active."), "success"
+                _("Setup complete! Anonymous usage statistics are off. You can enable them later under Admin."),
+                "success",
             )
         if google_client_id:
             flash(_("Google Calendar OAuth credentials have been configured."), "success")
