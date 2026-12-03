@@ -85,11 +85,14 @@ class TestInstallationConfig:
         installation_config.mark_setup_complete(telemetry_enabled=True)
         assert installation_config.is_setup_complete()
         assert installation_config.get_telemetry_preference() is True
+        assert installation_config.get_census_consent_version() == 1
+        assert not installation_config.needs_census_consent()
 
         # Verify persistence
         config2 = InstallationConfig()
         assert config2.is_setup_complete()
         assert config2.get_telemetry_preference() is True
+        assert config2.get_census_consent_version() == 1
 
     def test_telemetry_preference(self, installation_config):
         """Test telemetry preference management"""
@@ -184,6 +187,51 @@ class TestInstallationConfig:
         with open(config_path, "r") as f:
             data = json.load(f)
         assert data.get("setup_complete") is True
+
+    def test_legacy_install_needs_census_consent(self, installation_config, temp_config_dir, monkeypatch):
+        """Setup complete + telemetry_enabled false + no consent version => needs re-consent."""
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        config_path = os.path.join(temp_config_dir, "installation.json")
+        with open(config_path, "w") as f:
+            json.dump({"setup_complete": True, "telemetry_enabled": False}, f)
+        # Reload from disk
+        fresh = InstallationConfig()
+        assert fresh.needs_census_consent() is True
+        assert fresh.get_census_consent_version() == 0
+
+    def test_new_setup_does_not_need_census_consent(self, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config.mark_setup_complete(telemetry_enabled=False)
+        assert installation_config.needs_census_consent() is False
+
+    def test_enable_telemetry_env_suppresses_needs_census_consent(
+        self, installation_config, temp_config_dir, monkeypatch
+    ):
+        config_path = os.path.join(temp_config_dir, "installation.json")
+        with open(config_path, "w") as f:
+            json.dump({"setup_complete": True, "telemetry_enabled": False}, f)
+        monkeypatch.setenv("ENABLE_TELEMETRY", "true")
+        fresh = InstallationConfig()
+        assert fresh.needs_census_consent() is False
+
+    def test_set_census_consent_stamps_version(self, installation_config, temp_config_dir, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        config_path = os.path.join(temp_config_dir, "installation.json")
+        with open(config_path, "w") as f:
+            json.dump({"setup_complete": True, "telemetry_enabled": False}, f)
+        fresh = InstallationConfig()
+        assert fresh.needs_census_consent() is True
+
+        fresh.set_census_consent(True)
+        assert fresh.get_telemetry_preference() is True
+        assert fresh.get_census_consent_version() == 1
+        assert fresh.needs_census_consent() is False
+
+        with open(config_path, "r") as f:
+            data = json.load(f)
+        assert data["telemetry_enabled"] is True
+        assert data["census_consent_version"] == 1
+        assert "census_consent_at" in data
 
     def test_get_telemetry_bad_load_does_not_poison_then_wipe_setup_complete(
         self, installation_config, temp_config_dir

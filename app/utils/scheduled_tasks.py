@@ -980,7 +980,7 @@ def register_scheduled_tasks(scheduler, app=None):
         )
         logger.info("Registered working time limits check task")
 
-        # Base telemetry heartbeat (daily) – always-on minimal install footprint
+        # Install census heartbeat (daily) – only when admin opted in
         def send_base_telemetry_heartbeat_with_app():
             app_instance = app
             if app_instance is None:
