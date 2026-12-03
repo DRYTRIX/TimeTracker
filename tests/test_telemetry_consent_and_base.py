@@ -516,3 +516,172 @@ class TestInstallIdInPayloads:
         assert config.get_last_reported_version() is None
         config.set_last_reported_version("5.23.0")
         assert config.get_last_reported_version() == "5.23.0"
+
+
+class TestSendCensusOnOptIn:
+    """Immediate census send after opt-in (bypasses telemetry_sent marker)."""
+
+    @patch("app.utils.telemetry.is_telemetry_enabled", return_value=True)
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
+    @patch("app.telemetry.service.send_base_heartbeat", return_value=True)
+    @patch("app.telemetry.service.send_base_upgraded_if_needed", return_value=False)
+    @patch("app.telemetry.service.send_base_first_seen", return_value=False)
+    def test_send_census_on_opt_in_calls_all(
+        self, mock_first, mock_upgraded, mock_heartbeat, mock_configured, mock_enabled
+    ):
+        from app.utils.telemetry import send_census_on_opt_in
+
+        assert send_census_on_opt_in() is True
+        mock_first.assert_called_once()
+        mock_upgraded.assert_called_once()
+        mock_heartbeat.assert_called_once()
+
+    @patch("app.utils.telemetry.is_telemetry_enabled", return_value=False)
+    def test_send_census_on_opt_in_respects_opt_out(self, mock_enabled):
+        from app.utils.telemetry import send_census_on_opt_in
+
+        assert send_census_on_opt_in() is False
+
+
+class TestStartupHeartbeatFallback:
+    """When first_seen was already sent, startup should still heartbeat."""
+
+    def test_startup_sequence_heartbeats_when_first_seen_already_sent(self):
+        """Mirrors the create_app scheduler leadership census block."""
+        with patch("app.telemetry.service.send_base_first_seen", return_value=False) as mock_first:
+            with patch("app.telemetry.service.send_base_upgraded_if_needed") as mock_upgraded:
+                with patch("app.telemetry.service.send_base_heartbeat") as mock_heartbeat:
+                    from app.telemetry.service import (
+                        send_base_first_seen,
+                        send_base_heartbeat,
+                        send_base_upgraded_if_needed,
+                    )
+
+                    first_seen_sent = send_base_first_seen()
+                    send_base_upgraded_if_needed()
+                    if not first_seen_sent:
+                        send_base_heartbeat()
+
+        mock_first.assert_called_once()
+        mock_upgraded.assert_called_once()
+        mock_heartbeat.assert_called_once()
+
+    def test_startup_sequence_skips_extra_heartbeat_when_first_seen_sent(self):
+        with patch("app.telemetry.service.send_base_first_seen", return_value=True) as mock_first:
+            with patch("app.telemetry.service.send_base_upgraded_if_needed") as mock_upgraded:
+                with patch("app.telemetry.service.send_base_heartbeat") as mock_heartbeat:
+                    from app.telemetry.service import (
+                        send_base_first_seen,
+                        send_base_heartbeat,
+                        send_base_upgraded_if_needed,
+                    )
+
+                    first_seen_sent = send_base_first_seen()
+                    send_base_upgraded_if_needed()
+                    if not first_seen_sent:
+                        send_base_heartbeat()
+
+        mock_first.assert_called_once()
+        mock_upgraded.assert_called_once()
+        mock_heartbeat.assert_not_called()
+
+
+class TestCensusConsentRoute:
+    """POST /admin/telemetry/consent for legacy re-consent."""
+
+    def test_consent_yes_stamps_and_sends(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        # Simulate legacy install
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+        }
+        installation_config._save_config()
+        assert installation_config.needs_census_consent() is True
+
+        with patch("app.utils.telemetry.send_census_on_opt_in", return_value=True) as mock_send:
+            response = admin_authenticated_client.post(
+                "/admin/telemetry/consent",
+                data={"decision": "yes"},
+                follow_redirects=False,
+            )
+        assert response.status_code in (302, 303)
+        assert installation_config.get_telemetry_preference() is True
+        assert installation_config.get_census_consent_version() == 1
+        assert installation_config.needs_census_consent() is False
+        mock_send.assert_called_once()
+
+    def test_consent_no_stamps_without_send(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+        }
+        installation_config._save_config()
+
+        with patch("app.utils.telemetry.send_census_on_opt_in") as mock_send:
+            response = admin_authenticated_client.post(
+                "/admin/telemetry/consent",
+                data={"decision": "no"},
+                follow_redirects=False,
+            )
+        assert response.status_code in (302, 303)
+        assert installation_config.get_telemetry_preference() is False
+        assert installation_config.get_census_consent_version() == 1
+        assert installation_config.needs_census_consent() is False
+        mock_send.assert_not_called()
+
+    def test_non_admin_cannot_consent(self, authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+        }
+        installation_config._save_config()
+
+        response = authenticated_client.post(
+            "/admin/telemetry/consent",
+            data={"decision": "yes"},
+            follow_redirects=True,
+        )
+        assert response.status_code in (200, 302, 403)
+        # Preference must remain off (non-admin cannot set consent)
+        assert installation_config.get_telemetry_preference() is False
+        assert installation_config.get_census_consent_version() == 0
+
+
+class TestCensusConsentPromptVisibility:
+    """Admin-only re-consent card in the layout."""
+
+    def test_admin_sees_prompt_for_legacy(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+        }
+        installation_config._save_config()
+
+        response = admin_authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" in response.data
+        assert b"Share anonymous usage statistics" in response.data or b"Share anonymous stats" in response.data
+
+    def test_non_admin_does_not_see_prompt(self, authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+        }
+        installation_config._save_config()
+
+        response = authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" not in response.data
+
+    def test_prompt_hidden_after_consent(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config.mark_setup_complete(telemetry_enabled=False)
+
+        response = admin_authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" not in response.data

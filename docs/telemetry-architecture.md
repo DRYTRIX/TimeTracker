@@ -10,8 +10,18 @@ TimeTracker uses an **opt-in install census** (Home Assistant style). There is *
 | **Operator OTLP** | Only if operator sets `OTEL_EXPORTER_OTLP_*` | Their own traces/metrics | Operator-owned collector |
 | **Prometheus** | Local scrape `/metrics` | Instance health | Stays on the install |
 
-- **Consent:** `installation.json` (`telemetry_enabled`) and Admin → Settings / Usage statistics. Env `ENABLE_TELEMETRY` overrides for tests/ops.
+- **Consent:** `installation.json` (`telemetry_enabled` + `census_consent_version`) and Admin → Settings / Usage statistics. Env `ENABLE_TELEMETRY` overrides for tests/ops.
 - **Identifier:** Random `install_id` UUID in installation config.
+
+### Upgrading from older versions
+
+Before the opt-in census, `telemetry_enabled: false` only meant “no detailed analytics”; the base heartbeat was always sent. After the census change, that flag is treated as opt-out, so most upgrades go silent.
+
+- Legacy installs (setup complete, no `census_consent_version`) get a **one-time admin re-consent card** (Share / No thanks / Ask me later). Answering stamps `census_consent_version` so the prompt does not return.
+- New installs that answer the setup wizard already stamp the consent version and are never prompted again.
+- Opting in (wizard, Admin toggle, Settings, or the re-consent card) sends census events immediately (`first_seen` if needed, `upgraded` if needed, then `heartbeat`), so the install does not wait for the 03:00 job.
+- On scheduler leadership startup, if `first_seen` was already sent, a heartbeat is sent so restarts/upgrades register without waiting until 03:00.
+- `ENABLE_TELEMETRY` in the environment suppresses the re-consent prompt (explicit ops/test override).
 
 ## Install census (opt-in)
 
@@ -48,8 +58,9 @@ Deploy a census receiver that accepts **schema 3** (and preferably still accepts
 |------|------|
 | Census client | `app/telemetry/service.py` |
 | Build-time URL | `app/config/analytics_defaults.py` (`CENSUS_URL`) |
-| Consent helpers | `app/utils/telemetry.py`, `app/utils/installation.py` |
+| Consent helpers | `app/utils/telemetry.py`, `app/utils/installation.py` (`set_census_consent`, `needs_census_consent`) |
 | Daily job | `app/utils/scheduled_tasks.py` (`send_base_telemetry_heartbeat`) |
+| Re-consent UI | `app/templates/partials/_census_consent.html`, `POST /admin/telemetry/consent` |
 | Admin UI | `app/templates/admin/telemetry.html`, Settings → Privacy |
 | Receiver | Project-hosted census service (not part of this repo) |
 

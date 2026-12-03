@@ -1544,15 +1544,15 @@ def toggle_telemetry():
         except Exception as e:
             safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
 
-    installation_config.set_telemetry_preference(new_state)
+    installation_config.set_census_consent(new_state)
 
     if new_state:
         try:
-            from app.utils.telemetry import check_and_send_telemetry
+            from app.utils.telemetry import send_census_on_opt_in
 
-            check_and_send_telemetry()
+            send_census_on_opt_in()
         except Exception as e:
-            safe_log(current_app.logger, "debug", "Telemetry check_and_send failed: %s", e)
+            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
 
     app_module.log_event("admin.telemetry_toggled", user_id=current_user.id, new_state=new_state)
     app_module.track_event(current_user.id, "admin.telemetry_toggled", {"enabled": new_state})
@@ -1563,6 +1563,55 @@ def toggle_telemetry():
         flash(_("Anonymous usage statistics disabled. Nothing further will be sent from this install."), "info")
 
     return redirect(url_for("admin.telemetry_dashboard"))
+
+
+@admin_bp.route("/admin/telemetry/consent", methods=["POST"])
+@login_required
+@admin_or_permission_required("manage_telemetry")
+def census_consent():
+    """
+    One-time re-consent for legacy installs after the switch to opt-in census.
+
+    Expects form field ``decision`` = ``yes`` or ``no``.
+    """
+    installation_config = get_installation_config()
+    decision = (request.form.get("decision") or "").strip().lower()
+    if decision not in ("yes", "no"):
+        flash(_("Invalid consent decision."), "error")
+        return redirect(request.referrer or url_for("main.dashboard"))
+
+    enabled = decision == "yes"
+    installation_config.set_census_consent(enabled)
+
+    # Keep Settings.allow_analytics in sync when the column exists
+    try:
+        settings_obj = Settings.get_settings()
+        if hasattr(settings_obj, "allow_analytics"):
+            settings_obj.allow_analytics = enabled
+            if settings_obj not in db.session:
+                db.session.add(settings_obj)
+            safe_commit("admin_census_consent")
+    except Exception as e:
+        safe_log(current_app.logger, "debug", "Could not sync allow_analytics on consent: %s", e)
+
+    app_module.log_event("admin.census_consent", user_id=current_user.id, enabled=enabled)
+    app_module.track_event(current_user.id, "admin.census_consent", {"enabled": enabled})
+
+    if enabled:
+        try:
+            from app.utils.telemetry import send_census_on_opt_in
+
+            send_census_on_opt_in()
+        except Exception as e:
+            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
+        flash(_("Anonymous usage statistics enabled. Thank you for helping improve TimeTracker!"), "success")
+    else:
+        flash(
+            _("Anonymous usage statistics remain off. You can enable them later under Admin → Usage statistics."),
+            "info",
+        )
+
+    return redirect(request.referrer or url_for("main.dashboard"))
 
 
 @admin_bp.route("/admin/clear-cache")
@@ -2131,7 +2180,7 @@ def settings():
                 safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
 
         # Also update the installation config (used by the census client)
-        installation_config.set_telemetry_preference(allow_analytics)
+        installation_config.set_census_consent(allow_analytics)
 
         # Log analytics preference change if it changed
         if old_analytics_state != allow_analytics:
@@ -2139,11 +2188,11 @@ def settings():
             app_module.track_event(current_user.id, "admin.analytics_toggled", {"enabled": allow_analytics})
             if allow_analytics:
                 try:
-                    from app.utils.telemetry import check_and_send_telemetry
+                    from app.utils.telemetry import send_census_on_opt_in
 
-                    check_and_send_telemetry()
+                    send_census_on_opt_in()
                 except Exception as e:
-                    safe_log(current_app.logger, "debug", "Census check_and_send failed: %s", e)
+                    safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
 
         # Ensure settings object is in the session (important for new instances)
         if settings_obj not in db.session:

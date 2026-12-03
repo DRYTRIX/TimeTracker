@@ -103,6 +103,31 @@ def send_install_ping() -> bool:
     return send_telemetry_ping(event_type="install")
 
 
+def send_census_on_opt_in() -> bool:
+    """
+    Send census events immediately after the admin opts in.
+
+    Tries first_seen (idempotent), then upgraded-if-needed, then always a
+    heartbeat so the install appears in the census without waiting for the
+    daily job or being blocked by a legacy /data/telemetry_sent marker.
+    """
+    if not is_telemetry_enabled():
+        return False
+
+    try:
+        from app.config.analytics_defaults import has_census_configured
+        from app.telemetry.service import send_base_first_seen, send_base_heartbeat, send_base_upgraded_if_needed
+
+        if not has_census_configured():
+            return False
+
+        send_base_first_seen()
+        send_base_upgraded_if_needed()
+        return bool(send_base_heartbeat())
+    except Exception:
+        return False
+
+
 def send_update_ping(old_version: str, new_version: str) -> bool:
     """Send an upgraded census event when the app version changes (opt-in)."""
     if not is_telemetry_enabled():
