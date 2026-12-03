@@ -217,7 +217,10 @@ mobile/android/*.keystore
 
 # Node.js / Frontend build
 node_modules/
-package-lock.json
+# Root package-lock.json is committed for reproducible Docker `npm ci` builds.
+# Keep ignoring nested locks except desktop (already committed).
+**/package-lock.json
+!/package-lock.json
 !desktop/package-lock.json
 
 # Tailwind CSS build output (keep source in git)

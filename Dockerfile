@@ -1,12 +1,10 @@
 # syntax=docker/dockerfile:1.4
 
 # --- Stage 1: Frontend Build ---
-FROM node:20-slim as frontend
+FROM node:24-slim as frontend
 WORKDIR /app
-COPY package*.json ./
-# `npm install`, not `npm ci`: package-lock.json is intentionally gitignored
-# (see .gitignore "Node.js / Frontend build"), so no lockfile reaches this stage.
-RUN npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 # Copy files needed for the Tailwind, vendor and JS builds
 COPY tailwind.config.js ./
 COPY postcss.config.js ./
@@ -72,8 +70,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     gnupg \
     wget \
     lsb-release \
-    && sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list' \
-    && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add - \
+    && install -d /usr/share/keyrings \
+    && wget --quiet -O /usr/share/keyrings/postgresql.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*

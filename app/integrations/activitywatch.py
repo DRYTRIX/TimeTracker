@@ -48,9 +48,9 @@ def _normalize_server_url(url: str) -> str:
 
     from app.utils.outbound_url import UnsafeOutboundURL, validate_outbound_url
 
-    allow_private = True
+    allow_private = False
     try:
-        allow_private = bool(current_app.config.get("INTEGRATIONS_ALLOW_PRIVATE_URLS", True))
+        allow_private = bool(current_app.config.get("INTEGRATIONS_ALLOW_PRIVATE_URLS", False))
     except RuntimeError:
         pass
     try:

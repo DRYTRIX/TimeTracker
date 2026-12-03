@@ -62,12 +62,14 @@ def register_all_blueprints(app, logger=None):
     import_module("app.routes.api_v1_audit_logs")
     import_module("app.routes.api_v1_exports")
 
+    from app.routes.api_v1_activities import api_v1_activities_bp
     from app.routes.api_v1_ai import api_v1_ai_bp
     from app.routes.api_v1_client_portal import api_v1_client_portal_bp
     from app.routes.api_v1_clients import api_v1_clients_bp
     from app.routes.api_v1_contacts import api_v1_contacts_bp
     from app.routes.api_v1_deals import api_v1_deals_bp
     from app.routes.api_v1_expenses import api_v1_expenses_bp
+    from app.routes.api_v1_favorites import api_v1_favorites_bp
     from app.routes.api_v1_gantt import api_v1_gantt_bp
     from app.routes.api_v1_invoices import api_v1_invoices_bp
     from app.routes.api_v1_issues import api_v1_issues_bp
@@ -272,6 +274,8 @@ def register_all_blueprints(app, logger=None):
     app.register_blueprint(api_v1_contacts_bp)
     app.register_blueprint(api_v1_issues_bp)
     app.register_blueprint(api_v1_client_portal_bp)
+    app.register_blueprint(api_v1_favorites_bp)
+    app.register_blueprint(api_v1_activities_bp)
     app.register_blueprint(api_docs_bp)
     app.register_blueprint(swaggerui_blueprint)
     app.register_blueprint(analytics_bp)

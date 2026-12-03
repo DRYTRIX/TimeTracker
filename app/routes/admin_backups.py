@@ -26,11 +26,22 @@ RESTORE_PROGRESS = {}
 @admin_or_permission_required("manage_backups")
 def backups_management():
     """Backups management page"""
-    # Get list of existing backups
-    backups_dir = get_backup_root_dir(current_app)
     backups = []
+    backups_dir = None
+    try:
+        backups_dir = get_backup_root_dir(current_app)
+    except OSError as exc:
+        current_app.logger.error("Cannot access backups directory: %s", exc)
+        flash(
+            _(
+                "Backups directory is not writable. Set BACKUP_FOLDER (or BACKUP_DIR) "
+                "to a writable path or fix volume permissions."
+            ),
+            "error",
+        )
+        backups_dir = ""
 
-    if os.path.exists(backups_dir):
+    if backups_dir and os.path.exists(backups_dir):
         for filename in os.listdir(backups_dir):
             if filename.endswith(".zip") and not filename.startswith("restore_"):
                 filepath = os.path.join(backups_dir, filename)

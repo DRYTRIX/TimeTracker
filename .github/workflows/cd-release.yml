@@ -703,7 +703,6 @@ jobs:
     name: Build Mobile - Android
     runs-on: ubuntu-latest
     needs: [determine-version]
-    continue-on-error: true
     timeout-minutes: 45
 
     steps:

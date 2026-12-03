@@ -3,8 +3,8 @@
 
 {% block content %}
 {% set breadcrumbs = [
-    {'text': 'Inventory', 'url': url_for('inventory.list_stock_items')},
-    {'text': 'Purchase Orders', 'url': url_for('inventory.list_purchase_orders')},
+    {'text': _('Inventory'), 'url': url_for('inventory.list_stock_items')},
+    {'text': _('Purchase Orders'), 'url': url_for('inventory.list_purchase_orders')},
     {'text': purchase_order.po_number}
 ] %}
 
@@ -13,13 +13,13 @@
     title_text=purchase_order.po_number,
     subtitle_text=purchase_order.supplier.name,
     breadcrumbs=breadcrumbs,
-    actions_html=('<a href="' + url_for("inventory.list_purchase_orders") + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-arrow-left mr-2"></i>Back</a>' +
-                  '<a href="' + url_for("inventory.purchase_order_pdf", po_id=purchase_order.id) + '" class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors mr-2"><i class="fas fa-file-pdf mr-2"></i>PDF</a>' +
-                  ('<form method="POST" action="' + url_for("inventory.email_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"><i class="fas fa-envelope mr-2"></i>Email PDF</button></form>' if (current_user.is_admin or has_permission('manage_purchase_orders')) else '') +
-                  ('<a href="' + url_for("inventory.edit_purchase_order", po_id=purchase_order.id) + '" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>' if (purchase_order.status != 'received' and purchase_order.status != 'cancelled' and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
-                  ('<form method="POST" action="' + url_for("inventory.send_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="btn btn-secondary"><i class="fas fa-paper-plane mr-2"></i>Send</button></form>' if (purchase_order.status == 'draft' and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
-                  ('<form method="POST" action="' + url_for("inventory.cancel_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors" onclick="return confirm(\'' + _('Are you sure you want to cancel this purchase order?') + '\')"><i class="fas fa-times mr-2"></i>Cancel</button></form>' if (purchase_order.status not in ['received', 'cancelled'] and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
-                  ('<form method="POST" action="' + url_for("inventory.delete_purchase_order", po_id=purchase_order.id) + '" class="inline-block"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors" onclick="return confirm(\'' + _('Are you sure you want to delete this purchase order?') + '\')"><i class="fas fa-trash mr-2"></i>Delete</button></form>' if (purchase_order.status not in ['received', 'cancelled'] and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '')) if (current_user.is_admin or has_permission('view_inventory')) else None
+    actions_html=('<a href="' + url_for("inventory.list_purchase_orders") + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-arrow-left mr-2"></i>' + _('Back') + '</a>' +
+                  '<a href="' + url_for("inventory.purchase_order_pdf", po_id=purchase_order.id) + '" class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors mr-2"><i class="fas fa-file-pdf mr-2"></i>' + _('PDF') + '</a>' +
+                  ('<form method="POST" action="' + url_for("inventory.email_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"><i class="fas fa-envelope mr-2"></i>' + _('Email PDF') + '</button></form>' if (current_user.is_admin or has_permission('manage_purchase_orders')) else '') +
+                  ('<a href="' + url_for("inventory.edit_purchase_order", po_id=purchase_order.id) + '" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>' + _('Edit') + '</a>' if (purchase_order.status != 'received' and purchase_order.status != 'cancelled' and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
+                  ('<form method="POST" action="' + url_for("inventory.send_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="btn btn-secondary"><i class="fas fa-paper-plane mr-2"></i>' + _('Send') + '</button></form>' if (purchase_order.status == 'draft' and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
+                  ('<form method="POST" action="' + url_for("inventory.cancel_purchase_order", po_id=purchase_order.id) + '" class="inline-block mr-2"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors" onclick="return confirm(\'' + _('Are you sure you want to cancel this purchase order?') + '\')"><i class="fas fa-times mr-2"></i>' + _('Cancel') + '</button></form>' if (purchase_order.status not in ['received', 'cancelled'] and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '') +
+                  ('<form method="POST" action="' + url_for("inventory.delete_purchase_order", po_id=purchase_order.id) + '" class="inline-block"><input type="hidden" name="csrf_token" value="' + csrf_token() + '"><button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors" onclick="return confirm(\'' + _('Are you sure you want to delete this purchase order?') + '\')"><i class="fas fa-trash mr-2"></i>' + _('Delete') + '</button></form>' if (purchase_order.status not in ['received', 'cancelled'] and (current_user.is_admin or has_permission('manage_purchase_orders'))) else '')) if (current_user.is_admin or has_permission('view_inventory')) else None
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -159,7 +159,7 @@
                     {% for item in purchase_order.items %}
                     <div class="flex items-center gap-4 p-2 bg-gray-50 dark:bg-gray-800 rounded">
                         <span class="flex-1 text-sm">{{ item.description }}</span>
-                        <span class="text-sm text-gray-500">Ordered: {{ item.quantity_ordered }}</span>
+                        <span class="text-sm text-gray-500">{{ _('Ordered') }}: {{ item.quantity_ordered }}</span>
                         <input type="hidden" name="item_id[]" value="{{ item.id }}">
                         <input type="number" name="quantity_received[]" value="{{ item.quantity_received or item.quantity_ordered }}" step="0.01" min="0" max="{{ item.quantity_ordered }}" class="w-24 form-input text-sm" placeholder="{{ _('Received') }}">
                     </div>

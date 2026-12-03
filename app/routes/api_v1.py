@@ -11,7 +11,6 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app import db, limiter
 from app.models import (
-    Activity,
     ApiToken,
     BudgetAlert,
     CalendarEvent,
@@ -52,7 +51,6 @@ from app.models import (
     TimeEntry,
     TimeEntryTemplate,
     User,
-    UserFavoriteProject,
     Warehouse,
     WarehouseStock,
     Webhook,
@@ -2563,55 +2561,7 @@ def update_exchange_rate(rate_id):
     return jsonify({"message": "Exchange rate updated successfully"})
 
 
-# ==================== Favorites ====================
-
-
-@api_v1_bp.route("/users/me/favorites/projects", methods=["GET"])
-@require_api_token("read:projects")
-def list_favorite_projects():
-    favs = UserFavoriteProject.query.filter_by(user_id=g.api_user.id).all()
-    return jsonify({"favorites": [f.to_dict() for f in favs]})
-
-
-@api_v1_bp.route("/users/me/favorites/projects", methods=["POST"])
-@require_api_token("write:projects")
-def add_favorite_project():
-    data = request.get_json() or {}
-    project_id = data.get("project_id")
-    if not project_id:
-        return jsonify({"error": "project_id is required"}), 400
-    # Prevent duplicates due to unique constraint
-    existing = UserFavoriteProject.query.filter_by(user_id=g.api_user.id, project_id=project_id).first()
-    if existing:
-        return jsonify({"message": "Already favorited", "favorite": existing.to_dict()}), 200
-    fav = UserFavoriteProject(user_id=g.api_user.id, project_id=project_id)
-    db.session.add(fav)
-    db.session.commit()
-    return jsonify({"message": "Project favorited successfully", "favorite": fav.to_dict()}), 201
-
-
-@api_v1_bp.route("/users/me/favorites/projects/<int:project_id>", methods=["DELETE"])
-@require_api_token("write:projects")
-def remove_favorite_project(project_id):
-    fav = UserFavoriteProject.query.filter_by(user_id=g.api_user.id, project_id=project_id).first_or_404()
-    db.session.delete(fav)
-    db.session.commit()
-    return jsonify({"message": "Favorite removed successfully"})
-
-
-# ==================== Activities ====================
-
-
-@api_v1_bp.route("/activities", methods=["GET"])
-@require_api_token("read:reports")
-def list_activities():
-    """List activities"""
-    user_id = request.args.get("user_id", type=int)
-    entity_type = request.args.get("entity_type")
-    limit = request.args.get("limit", type=int) or 50
-    acts = Activity.get_recent(user_id=user_id, limit=limit, entity_type=entity_type)
-    return jsonify({"activities": [a.to_dict() for a in acts]})
-
+# Favorites and activities: see api_v1_favorites.py, api_v1_activities.py
 
 # ==================== Invoice PDF Templates (Admin) ====================
 

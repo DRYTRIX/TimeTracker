@@ -21,7 +21,7 @@ from flask import (
     send_from_directory,
     url_for,
 )
-from flask_babel import gettext as _
+from flask_babel import gettext as _, ngettext
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
@@ -191,7 +191,7 @@ def create_invoice():
             discount_amount = Decimal("0")
 
         # Get project
-        project = Project.query.get(project_id)
+        project = db.session.get(Project, project_id)
         if not project:
             flash(_("Selected project not found"), "error")
             return render_template("invoices/create.html")
@@ -204,7 +204,7 @@ def create_invoice():
         if quote_id:
             from app.models import Quote
 
-            quote = Quote.query.get(quote_id)
+            quote = db.session.get(Quote, quote_id)
             if quote and quote.payment_terms:
                 # Calculate due_date from payment terms
                 calculated_due_date = quote.calculate_due_date_from_payment_terms()
@@ -367,7 +367,7 @@ def create_invoice():
             except Exception as e:
                 logger.error(f"Failed to send client notification for invoice {invoice.id}: {e}", exc_info=True)
 
-        flash(f"Invoice {invoice_number} created successfully", "success")
+        flash(_("Invoice %(number)s created successfully", number=invoice_number), "success")
         return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
 
     # GET request - show form
@@ -506,7 +506,7 @@ def _step_one_client(client_id):
         return None
     if _step_one_projects_query().filter(Project.client_id == client_id).first() is None:
         return None
-    return Client.query.get(client_id)
+    return db.session.get(Client, client_id)
 
 
 def _step_one_selection(data, client, projects, invoice=None):
@@ -944,7 +944,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     else:
         clients = _step_one_clients()
         from_project_id = data.get_int("from_project_id") or data.get_int("project_id")
-        from_project = Project.query.get(from_project_id) if from_project_id else None
+        from_project = db.session.get(Project, from_project_id) if from_project_id else None
         client_id = data.get_int("client_id") or (from_project.client_id if from_project else None)
         client = next((c for c in clients if c.id == client_id), None)
     projects_by_client = _step_one_projects_by_client(clients)
@@ -1252,7 +1252,7 @@ def edit_step_one(invoice_id):
     if billing.module_on() and posted_entity_id and posted_entity_id != invoice.billing_entity_id:
         from app.models import BillingEntity
 
-        number_entity = BillingEntity.query.get(posted_entity_id) or number_entity
+        number_entity = db.session.get(BillingEntity, posted_entity_id) or number_entity
     by_series = billing.numbers_by_series(number_entity)
     gap = billing.gap_warning(invoice) if by_series else None
     if by_series:
@@ -1400,7 +1400,7 @@ def number_preview():
     from app.utils import billing_entities as billing
 
     args = request.args
-    entity = BillingEntity.query.get(args.get("entity_id", type=int) or 0)
+    entity = db.session.get(BillingEntity, args.get("entity_id", type=int) or 0)
     if entity is None or not billing.module_on():
         return jsonify({"series": False})
     invoice = None
@@ -2062,7 +2062,7 @@ def edit_invoice(invoice_id):
                     new_items.append(item)
                     new_item_ids.append(row_item_id)
                 except ValueError:
-                    flash(f"Invalid quantity or price for item {i+1}", "error")
+                    flash(_("Invalid quantity or price for item %(index)d", index=i + 1), "error")
                     continue
 
         try:
@@ -2091,7 +2091,7 @@ def edit_invoice(invoice_id):
             # Link new expenses from the list
             for expense_id in expense_ids:
                 try:
-                    expense = Expense.query.get(int(expense_id))
+                    expense = db.session.get(Expense, int(expense_id))
                     if not expense:
                         continue
                     if expense.invoice_id == invoice.id:
@@ -2145,7 +2145,7 @@ def edit_invoice(invoice_id):
                     )
                     db.session.add(good)
                 except ValueError:
-                    flash(f"Invalid quantity or price for extra good {i+1}", "error")
+                    flash(_("Invalid quantity or price for extra good %(index)d", index=i + 1), "error")
                     continue
 
         # Reserve stock for invoice items with stock items
@@ -2485,7 +2485,7 @@ def delete_invoice(invoice_id):
     except Exception:
         current_app.logger.debug("Failed to emit invoice.deleted for %s", invoice_id_for_event, exc_info=True)
 
-    flash(f"Invoice {invoice_number} deleted successfully", "success")
+    flash(_("Invoice %(number)s deleted successfully", number=invoice_number), "success")
     if gap:
         flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
     return _back_to_invoice_list()
@@ -2508,7 +2508,7 @@ def bulk_delete_invoices():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -2546,10 +2546,27 @@ def bulk_delete_invoices():
 
     # Show appropriate messages
     if deleted_count > 0:
-        flash(f'Successfully deleted {deleted_count} invoice{"s" if deleted_count != 1 else ""}', "success")
+        flash(
+            ngettext(
+                "Successfully deleted %(num)d invoice",
+                "Successfully deleted %(num)d invoices",
+                deleted_count,
+                num=deleted_count,
+            ),
+            "success",
+        )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""}: {"; ".join(errors[:3])}', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice: %(details)s",
+                "Skipped %(num)d invoices: %(details)s",
+                skipped_count,
+                num=skipped_count,
+                details="; ".join(errors[:3]),
+            ),
+            "warning",
+        )
 
     return _back_to_invoice_list()
 
@@ -2585,7 +2602,7 @@ def bulk_update_status():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -2638,12 +2655,26 @@ def bulk_update_status():
             return _back_to_invoice_list()
 
         flash(
-            f'Successfully updated {updated_count} invoice{"s" if updated_count != 1 else ""} to {new_status}',
+            ngettext(
+                "Successfully updated %(num)d invoice to %(status)s",
+                "Successfully updated %(num)d invoices to %(status)s",
+                updated_count,
+                num=updated_count,
+                status=new_status,
+            ),
             "success",
         )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""} (no permission)', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice (no permission)",
+                "Skipped %(num)d invoices (no permission)",
+                skipped_count,
+                num=skipped_count,
+            ),
+            "warning",
+        )
     if not_allowed_count > 0:
         flash(
             _(
@@ -2673,7 +2704,7 @@ def _bulk_series_drafts(ids):
     invoices = []
     for raw in ids:
         try:
-            invoice = Invoice.query.get(int(raw))
+            invoice = db.session.get(Invoice, int(raw))
         except (TypeError, ValueError):
             continue
         if invoice is None or (not current_user.is_admin and invoice.created_by != current_user.id):
@@ -3566,7 +3597,7 @@ def duplicate_invoice(invoice_id):
         flash(_("Could not finalize duplicated invoice due to a database error. Please check server logs."), "error")
         return redirect(url_for("invoices.list_invoices"))
 
-    flash(f"Invoice {new_invoice_number} created as duplicate", "success")
+    flash(_("Invoice %(number)s created as duplicate", number=new_invoice_number), "success")
     return redirect(url_for("invoices.edit_invoice", invoice_id=new_invoice.id))
 
 
@@ -3651,7 +3682,7 @@ def send_invoice_email_route(invoice_id):
         )
 
         if success:
-            flash(f"Invoice email sent successfully to {recipient_email}", "success")
+            flash(_("Invoice email sent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -3699,7 +3730,7 @@ def send_invoice_peppol_route(invoice_id):
         service = PeppolService()
         success, tx, message = service.send_invoice(invoice=invoice, triggered_by_user_id=current_user.id)
         if success:
-            flash("Invoice sent via Peppol", "success")
+            flash(_("Invoice sent via Peppol"), "success")
             return jsonify(
                 {"success": True, "message": "Invoice sent via Peppol", "peppol_tx_id": tx.id if tx else None}
             )
@@ -3824,7 +3855,7 @@ def resend_invoice_email(invoice_id, email_id):
         )
 
         if success:
-            flash(f"Invoice email resent successfully to {recipient_email}", "success")
+            flash(_("Invoice email resent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -5343,7 +5374,7 @@ def draft_log_cost(invoice_id):
     project_id = form.get("project_id", type=int)
     if not any(p.id == project_id for p in projects):
         project_id = invoice.project_id
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     if category is not None and not category.is_active:
         category = None
     repeat = (form.get("repeat") or "once").strip()
@@ -5420,7 +5451,7 @@ def _not_logged_row(invoice):
     project_id = form.get("project_id", type=int)
     if project_id not in projects:
         raise ProjectNotOnInvoiceError()
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     return {
         "description": description,
         "project_id": project_id,

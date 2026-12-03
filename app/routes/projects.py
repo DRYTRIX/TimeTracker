@@ -16,7 +16,7 @@ from flask import (
     request,
     url_for,
 )
-from flask_babel import gettext as _
+from flask_babel import gettext as _, ngettext
 from flask_login import current_user, login_required
 
 from app import db, log_event, track_event
@@ -565,7 +565,7 @@ def create_project():
                 201,
             )
 
-        flash(f'Project "{name}" created successfully', "success")
+        flash(_('Project "%(name)s" created successfully', name=name), "success")
         return redirect(url_for("projects.view_project", project_id=project.id))
 
     from app.services.custom_field_service import CustomFieldService
@@ -1109,7 +1109,7 @@ def edit_project(project_id):
             user_agent=request.headers.get("User-Agent"),
         )
 
-        flash(f'Project "{name}" updated successfully', "success")
+        flash(_('Project "%(name)s" updated successfully', name=name), "success")
         return redirect(url_for("projects.view_project", project_id=project.id))
 
     from app.services.custom_field_service import CustomFieldService
@@ -1162,7 +1162,7 @@ def archive_project(project_id):
             user_agent=request.headers.get("User-Agent"),
         )
 
-        flash(f'Project "{project.name}" archived successfully', "success")
+        flash(_('Project "%(name)s" archived successfully', name=project.name), "success")
 
     return redirect(url_for("projects.list_projects", status="archived"))
 
@@ -1199,7 +1199,7 @@ def unarchive_project(project_id):
             user_agent=request.headers.get("User-Agent"),
         )
 
-        flash(f'Project "{project.name}" unarchived successfully', "success")
+        flash(_('Project "%(name)s" unarchived successfully', name=project.name), "success")
 
     return redirect(url_for("projects.list_projects"))
 
@@ -1229,7 +1229,7 @@ def deactivate_project(project_id):
         # Log project deactivation
         log_event("project.deactivated", user_id=current_user.id, project_id=project.id)
         track_event(current_user.id, "project.deactivated", {"project_id": project.id})
-        flash(f'Project "{project.name}" marked as inactive', "success")
+        flash(_('Project "%(name)s" marked as inactive', name=project.name), "success")
 
     return redirect(url_for("projects.list_projects"))
 
@@ -1259,7 +1259,7 @@ def activate_project(project_id):
         # Log project activation
         log_event("project.activated", user_id=current_user.id, project_id=project.id)
         track_event(current_user.id, "project.activated", {"project_id": project.id})
-        flash(f'Project "{project.name}" activated successfully', "success")
+        flash(_('Project "%(name)s" activated successfully', name=project.name), "success")
 
     return redirect(url_for("projects.list_projects"))
 
@@ -1305,7 +1305,7 @@ def delete_project(project_id):
         flash(_("Could not delete project due to a database error. Please check server logs."), "error")
         return redirect(url_for("projects.view_project", project_id=project_id_copy))
 
-    flash(f'Project "{project_name}" deleted successfully', "success")
+    flash(_('Project "%(name)s" deleted successfully', name=project_name), "success")
     return redirect(url_for("projects.list_projects"))
 
 
@@ -1372,11 +1372,26 @@ def bulk_delete_projects():
 
     # Show appropriate messages
     if deleted_count > 0:
-        flash(f'Successfully deleted {deleted_count} project{"s" if deleted_count != 1 else ""}', "success")
+        flash(
+            ngettext(
+                "Successfully deleted %(num)d project",
+                "Successfully deleted %(num)d projects",
+                deleted_count,
+                num=deleted_count,
+            ),
+            "success",
+        )
 
     if skipped_count > 0:
         flash(
-            f'Skipped {skipped_count} project{"s" if skipped_count != 1 else ""}: {", ".join(errors[:3])}{"..." if len(errors) > 3 else ""}',
+            ngettext(
+                "Skipped %(num)d project: %(details)s%(suffix)s",
+                "Skipped %(num)d projects: %(details)s%(suffix)s",
+                skipped_count,
+                num=skipped_count,
+                details=", ".join(errors[:3]),
+                suffix="..." if len(errors) > 3 else "",
+            ),
             "warning",
         )
 
@@ -1485,16 +1500,23 @@ def bulk_status_change():
             return redirect(url_for("projects.list_projects"))
 
     # Show appropriate messages
-    status_labels = {"active": "active", "inactive": "inactive", "archived": "archived"}
+    status_labels = {"active": _("active"), "inactive": _("inactive"), "archived": _("archived")}
     if updated_count > 0:
         flash(
-            f'Successfully marked {updated_count} project{"s" if updated_count != 1 else ""} as {status_labels.get(new_status, new_status)}',
+            ngettext(
+                "Successfully marked %(num)d project as %(status)s",
+                "Successfully marked %(num)d projects as %(status)s",
+                updated_count,
+                num=updated_count,
+                status=status_labels.get(new_status, new_status),
+            ),
             "success",
         )
 
     if errors:
         flash(
-            f'Some projects could not be updated: {", ".join(errors[:3])}{"..." if len(errors) > 3 else ""}', "warning"
+            _("Some projects could not be updated: %(details)s%(suffix)s", details=", ".join(errors[:3]), suffix="..." if len(errors) > 3 else ""),
+            "warning",
         )
 
     if updated_count == 0:

@@ -1,7 +1,5 @@
 """Admin routes for API token management (registered on admin_bp)."""
 
-from datetime import datetime
-
 from flask import current_app, jsonify, render_template, request
 from flask_login import current_user, login_required
 
@@ -21,7 +19,9 @@ def api_tokens():
     tokens = ApiToken.query.order_by(ApiToken.created_at.desc()).all()
     users = User.query.filter_by(is_active=True).order_by(User.username).all()
 
-    return render_template("admin/api_tokens.html", tokens=tokens, users=users, now=datetime.utcnow())
+    from app.utils.timezone import utc_now_naive
+
+    return render_template("admin/api_tokens.html", tokens=tokens, users=users, now=utc_now_naive())
 
 
 @admin_bp.route("/admin/api-tokens", methods=["POST"])

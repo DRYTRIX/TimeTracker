@@ -24,7 +24,7 @@ help:
 	@echo "  make test-api       - Run API tests"
 	@echo "  make test-security  - Run security tests"
 	@echo "  make test-database  - Run database tests"
-	@echo "  make test-coverage  - Run tests with 50% coverage requirement (CI full suite is 40; ratchet 40→50)"
+	@echo "  make test-coverage  - Run tests with 40% coverage requirement (aligned with CI)"
 	@echo "  make test-coverage-report - Generate coverage report (no minimum)"
 	@echo "  make test-fast      - Run tests in parallel"
 	@echo "  make test-parallel  - Run tests with 4 workers"
@@ -87,9 +87,9 @@ test-models:
 test-api:
 	pytest -m api -v
 
-# Local aspirational gate is 50%. CI full-suite gate is currently 40 (Phase 4 ratchet: 35→40→50).
+# Coverage gate aligned with CI (coverage report --fail-under=40). Ratchet upward together.
 test-coverage:
-	pytest --cov=app --cov-report=html --cov-report=term-missing --cov-report=xml --cov-fail-under=50
+	pytest --cov=app --cov-report=html --cov-report=term-missing --cov-report=xml --cov-fail-under=40
 	@echo "Coverage report: htmlcov/index.html"
 
 test-coverage-report:

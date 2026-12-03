@@ -154,19 +154,19 @@ When you add new translatable strings to the application:
 
 1. Use a virtualenv with project dependencies (at least **Babel** and **Jinja2**) so `pybabel` can scan templates.
 
-2. **Extract messages** (writes `messages.pot` at the repo root; it is gitignored):
+2. **Preferred:** run the maintainer script (extract + update + compile, with Flask-Babel keywords):
    ```bash
-   pybabel extract -F babel.cfg -o messages.pot .
+   python scripts/extract_translations.py
+   ```
+
+   Or extract manually (writes `messages.pot` at the repo root; it is gitignored). **Always** pass ``-k _`` (and related keywords); without them — or without Jinja2 — the `.pot` can be nearly empty and `pybabel update` will obsolete thousands of real strings:
+   ```bash
+   pybabel extract -F babel.cfg -k _ -k gettext -k ngettext -k lazy_gettext -o messages.pot .
    ```
 
    `babel.cfg` defines a `[extractors]` alias so the **jinja2** method resolves to `jinja2.ext:babel_extract` (needed on some Python/setuptools setups where the `babel.extractors` entry point is not visible).
 
-3. **Update all translation files**:
-   ```bash
-   pybabel update -i messages.pot -d translations --no-wrap
-   ```
-
-   To drop obsolete entries after a large refactor:
+3. **Update all translation files** (if not using the script above):
    ```bash
    pybabel update -i messages.pot -d translations --ignore-obsolete --no-wrap
    ```

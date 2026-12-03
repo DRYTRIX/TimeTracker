@@ -4816,7 +4816,7 @@ def remove_logo():
 def upload_template_image():
     """Upload an image for use in PDF templates"""
     import os
-    from datetime import datetime
+    import uuid as _uuid
 
     from flask import url_for
     from werkzeug.utils import secure_filename
@@ -4847,10 +4847,12 @@ def upload_template_image():
     if file_size > MAX_FILE_SIZE:
         return jsonify({"error": f"File size exceeds maximum allowed size ({MAX_FILE_SIZE / (1024*1024):.0f} MB)"}), 400
 
-    # Save file (basename-only; directory jail)
+    # Opaque UUID filenames (basename-only; directory jail) — avoid guessable timestamp+name
     original_filename = secure_filename(file.filename)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"template_{timestamp}_{original_filename}"
+    ext = original_filename.rsplit(".", 1)[-1].lower() if "." in original_filename else "bin"
+    if ext not in ALLOWED_EXTENSIONS:
+        return jsonify({"error": "Invalid filename"}), 400
+    filename = f"template_{_uuid.uuid4().hex}.{ext}"
     if not filename or ".." in filename or "/" in filename or "\\" in filename:
         return jsonify({"error": "Invalid filename"}), 400
 
