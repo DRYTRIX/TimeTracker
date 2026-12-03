@@ -124,9 +124,9 @@ target-version = "py311"
 extend-exclude = ["migrations", "venv", ".venv", "htmlcov", "node_modules"]
 
 [tool.ruff.lint]
-# Prefer extend-select so default rules stay off until CI adopts full ruff.
-# S110 flags try/except/pass (silent exception swallowing).
-extend-select = ["S110"]
+# Only enforce S110 for now (silent try/except/pass). Use ``select`` (not
+# ``extend-select``) so the default F/E rule set is not enabled until we adopt it.
+select = ["S110"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S110"]

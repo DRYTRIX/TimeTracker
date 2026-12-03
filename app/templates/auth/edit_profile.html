@@ -23,7 +23,7 @@
                             {{ current_user.display_name[0:1].upper() }}
                         </div>
                     {% else %}
-                        <img id="avatar-preview" style="display: none;" class="w-20 h-20 rounded-full object-cover border-4 border-primary shadow-lg">
+                        <img id="avatar-preview" style="display: none;" alt="{{ _('Profile picture preview') }}" class="w-20 h-20 rounded-full object-cover border-4 border-primary shadow-lg">
                         <div id="avatarPreviewFallback" class="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-blue-600 text-white flex items-center justify-center font-bold text-3xl border-4 border-primary shadow-lg">
                             {{ current_user.display_name[0:1].upper() }}
                         </div>

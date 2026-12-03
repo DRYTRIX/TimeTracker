@@ -1033,15 +1033,18 @@ def assign_task(task_id):
         flash(_("You can only assign tasks you created"), "error")
         return redirect(url_for("tasks.view_task", task_id=task.id))
 
-    for uid in assignee_ids:
-        if not User.query.get(uid):
+    users_by_id = {}
+    if assignee_ids:
+        users_by_id = {u.id: u for u in User.query.filter(User.id.in_(assignee_ids)).all()}
+        missing = [uid for uid in assignee_ids if uid not in users_by_id]
+        if missing:
             flash(_("Selected user does not exist"), "error")
             return redirect(url_for("tasks.view_task", task_id=task.id))
 
     task.set_assignees(assignee_ids, commit=True)
     if assignee_ids:
-        names = ", ".join((User.query.get(uid).username if User.query.get(uid) else str(uid)) for uid in assignee_ids)
-        flash(f"Task assigned to {names}", "success")
+        names = ", ".join(users_by_id[uid].username for uid in assignee_ids)
+        flash(_("Task assigned to %(names)s", names=names), "success")
     else:
         flash(_("Task unassigned"), "success")
 

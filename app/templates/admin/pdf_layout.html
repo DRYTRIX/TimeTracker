@@ -2478,9 +2478,15 @@
 {% block scripts_extra %}
 <!-- Load Konva.js from CDN (jsDelivr is whitelisted in CSP) -->
 <script src="{{ url_for('static', filename='vendor/konva/konva.min.js') }}" crossorigin="anonymous"></script>
+<!-- Phase 3: shared PDF layout editor helpers → app/static/js/pdf-layout-shared.js -->
+<script src="{{ url_for('static', filename='js/pdf-layout-shared.js') }}"></script>
 
 <script nonce="{{ csp_nonce() }}">
 console.log('PDF Editor script starting...');
+
+window.PDF_LAYOUT_CONFIG = Object.assign({}, window.PDF_LAYOUT_CONFIG, {
+    currentPageSize: {{ page_size|tojson }}
+});
 
 const CSRF_TOKEN = {{ csrf_token()|tojson }};
 const PREVIEW_URL = {{ url_for('admin.pdf_layout_preview')|tojson }};
@@ -2488,15 +2494,8 @@ const LOGO_URL = {{ (settings.get_logo_url() if settings.has_logo() else '')|toj
 const SAVED_DESIGN_JSON = {{ (design_json if design_json else '')|tojson }};
 const CURRENT_PAGE_SIZE = {{ page_size|tojson }};
 
-// Page size dimensions in pixels at 72 DPI
-const PAGE_SIZE_DIMENSIONS = {
-    'A4': { width: 595, height: 842 },
-    'Letter': { width: 612, height: 792 },
-    'Legal': { width: 612, height: 1008 },
-    'A3': { width: 842, height: 1191 },
-    'A5': { width: 420, height: 595 },
-    'Tabloid': { width: 792, height: 1224 }
-};
+// Page size dimensions in pixels at 72 DPI (canonical copy: pdf-layout-shared.js)
+const PAGE_SIZE_DIMENSIONS = PdfLayoutShared.PAGE_SIZE_DIMENSIONS;
 
 // Issue #600: Detect built-in invoice table groups from Jinja in child Text (header may be customized away from keywords)
 function inferTableNameFromJinjaContent(child) {
@@ -2666,116 +2665,14 @@ function ensureTableGroupNames(layerRef, bgRef) {
     });
 }
 
-// Overflow and overlap detection functions
-function getElementBoundingBox(element) {
-    // Get element's bounding box in page coordinates
-    if (!element) return null;
-
-    const box = element.getClientRect();
-    const x = element.x();
-    const y = element.y();
-    const width = box.width || element.width() || 0;
-    const height = box.height || element.height() || 0;
-
-    // For groups, get the actual bounding box
-    if (element.className === 'Group' || element.getType() === 'Group') {
-        const groupBox = element.getClientRect();
-        return {
-            x: groupBox.x,
-            y: groupBox.y,
-            width: groupBox.width,
-            height: groupBox.height,
-            right: groupBox.x + groupBox.width,
-            bottom: groupBox.y + groupBox.height
-        };
-    }
-
-    return {
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-        right: x + width,
-        bottom: y + height
-    };
-}
-
+// Overflow and overlap detection (shared: pdf-layout-shared.js)
+const getElementBoundingBox = PdfLayoutShared.getElementBoundingBox;
 function checkPageBoundaries(element) {
-    // Get current page size dimensions
     const pageSizeSelector = document.getElementById('page-size-selector');
     const currentSize = (pageSizeSelector && pageSizeSelector.value) || CURRENT_PAGE_SIZE || 'A4';
-    const dimensions = PAGE_SIZE_DIMENSIONS[currentSize] || PAGE_SIZE_DIMENSIONS['A4'];
-    const pageWidth = dimensions.width;
-    const pageHeight = dimensions.height;
-
-    const box = getElementBoundingBox(element);
-    if (!box) return { isValid: true, overflowLeft: 0, overflowRight: 0, overflowTop: 0, overflowBottom: 0 };
-
-    const overflowLeft = Math.max(0, -box.x);
-    const overflowRight = Math.max(0, box.right - pageWidth);
-    const overflowTop = Math.max(0, -box.y);
-    const overflowBottom = Math.max(0, box.bottom - pageHeight);
-
-    const isValid = overflowLeft === 0 && overflowRight === 0 && overflowTop === 0 && overflowBottom === 0;
-
-    return {
-        isValid: isValid,
-        overflowLeft: overflowLeft,
-        overflowRight: overflowRight,
-        overflowTop: overflowTop,
-        overflowBottom: overflowBottom,
-        box: box
-    };
+    return PdfLayoutShared.checkPageBoundaries(element, currentSize);
 }
-
-function checkOverlaps(element, allElements) {
-    // Check if element overlaps with other elements
-    if (!element || !allElements) return [];
-
-    const elementBox = getElementBoundingBox(element);
-    if (!elementBox) return [];
-
-    const overlaps = [];
-
-    for (let i = 0; i < allElements.length; i++) {
-        const otherElement = allElements[i];
-        const elementName = otherElement.attrs && otherElement.attrs.name;
-        if (otherElement === element ||
-            elementName === 'background' ||
-            elementName === 'page-border' ||
-            elementName === 'smart-guide' ||
-            otherElement.className === 'Transformer') {
-            continue;
-        }
-
-        const otherBox = getElementBoundingBox(otherElement);
-        if (!otherBox) continue;
-
-        // Check for bounding box intersection
-        const intersects = !(
-            elementBox.right < otherBox.x ||
-            elementBox.x > otherBox.right ||
-            elementBox.bottom < otherBox.y ||
-            elementBox.y > otherBox.bottom
-        );
-
-        if (intersects) {
-            // Calculate overlap area
-            const overlapX = Math.max(0, Math.min(elementBox.right, otherBox.right) - Math.max(elementBox.x, otherBox.x));
-            const overlapY = Math.max(0, Math.min(elementBox.bottom, otherBox.bottom) - Math.max(elementBox.y, otherBox.y));
-            const overlapArea = overlapX * overlapY;
-
-            overlaps.push({
-                element: otherElement,
-                overlapArea: overlapArea,
-                overlapX: overlapX,
-                overlapY: overlapY
-            });
-        }
-    }
-
-    return overlaps;
-}
+const checkOverlaps = PdfLayoutShared.checkOverlaps;
 
 // Wait for Konva.js to load
 let konvaLoadAttempts = 0;
@@ -2814,19 +2711,7 @@ async function initializePDFEditor() {
     }
 
     console.log('✅ Konva.js loaded successfully, initializing editor...');
-    if (!window.__PDF_EDITOR_HELPERS__) {
-        try {
-            window.__PDF_EDITOR_HELPERS__ = await import('{{ url_for("static", filename="js/pdf_editor/helpers.mjs") }}');
-        } catch (err) {
-            console.warn('PDF editor helpers import failed', err);
-            window.__PDF_EDITOR_HELPERS__ = {
-                snapDragByGuides: function () { return { dx: 0, dy: 0, guides: [] }; },
-                unionClientRect: function () { return { x: 0, y: 0, width: 0, height: 0, right: 0, bottom: 0 }; },
-                distributeHorizontal: function () {},
-                distributeVertical: function () {}
-            };
-        }
-    }
+    await PdfLayoutShared.ensurePdfEditorHelpers('{{ url_for("static", filename="js/pdf_editor/helpers.mjs") }}');
 
     // Initialize Konva Stage
     const container = document.getElementById('canvas-container');
@@ -3550,10 +3435,7 @@ async function initializePDFEditor() {
         // Add snap to grid on drag + optional smart alignment guides
         node.on('dragmove', function() {
             if (snapToGrid) {
-                node.position({
-                    x: Math.round(node.x() / gridSize) * gridSize,
-                    y: Math.round(node.y() / gridSize) * gridSize
-                });
+                node.position(PdfLayoutShared.snapPointToGrid(node.x(), node.y(), gridSize));
             }
             const inSel = selectedNodes.indexOf(node) >= 0;
             const moveSet = (inSel && selectedNodes.length) ? selectedNodes : [node];
@@ -3731,40 +3613,13 @@ async function initializePDFEditor() {
     function syncSelectedFromNodes() {
         selectedElement = selectedNodes.length ? selectedNodes[0] : null;
     }
-    function isPdfLocked(node) {
-        return !!(node && node.getAttr && node.getAttr('pdfLocked'));
-    }
-    function isPdfHidden(node) {
-        return !!(node && node.getAttr && node.getAttr('pdfHidden'));
-    }
+    const isPdfLocked = PdfLayoutShared.isPdfLocked;
+    const isPdfHidden = PdfLayoutShared.isPdfHidden;
     function clearGuideLines() {
-        layer.find('.smart-guide').forEach(function (ln) { ln.destroy(); });
-        layer.draw();
+        PdfLayoutShared.clearGuideLines(layer);
     }
     function drawGuideLines(guides) {
-        clearGuideLines();
-        if (!guides || !guides.length) return;
-        guides.forEach(function (g) {
-            if (g.kind === 'v') {
-                layer.add(new Konva.Line({
-                    points: [g.x, g.y1, g.x, g.y2],
-                    stroke: '#ec4899',
-                    strokeWidth: 1,
-                    listening: false,
-                    name: 'smart-guide'
-                }));
-            } else {
-                layer.add(new Konva.Line({
-                    points: [g.x1, g.y, g.x2, g.y],
-                    stroke: '#ec4899',
-                    strokeWidth: 1,
-                    listening: false,
-                    name: 'smart-guide'
-                }));
-            }
-        });
-        layer.find('Transformer').forEach(function (t) { t.moveToTop(); });
-        layer.draw();
+        PdfLayoutShared.drawGuideLines(layer, guides);
     }
     function refreshLayersPanel() {
         const list = document.getElementById('pdf-layers-list');
@@ -7223,8 +7078,11 @@ table tr:last-child td {
         // Arrow keys to move elements (multi, snap-aware)
         if (selectedNodes.length && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !isEditingText) {
             e.preventDefault();
-            let step = e.shiftKey ? 10 : 1;
-            if (snapToGrid) step = e.shiftKey ? gridSize * 5 : gridSize;
+            let step = PdfLayoutShared.keyboardNudgeStep({
+                snapToGrid: snapToGrid,
+                gridSize: gridSize,
+                shiftKey: e.shiftKey
+            });
             const dx = (e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0);
             const dy = (e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0);
             selectedNodes.forEach(function (n) {

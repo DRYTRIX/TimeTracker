@@ -22,6 +22,7 @@ from flask import (
     url_for,
 )
 from flask_babel import gettext as _
+from flask_babel import ngettext
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
@@ -131,9 +132,7 @@ def project_invoices(project_id):
     project = Project.query.get_or_404(project_id)
 
     result = InvoiceService().list_invoices(
-        project_id=project.id,
-        user_id=current_user.id,
-        is_admin=current_user.is_admin,
+        project_id=project.id, user_id=current_user.id, is_admin=current_user.is_admin
     )
     return render_template("invoices/project_list.html", project=project, invoices=result["invoices"])
 
@@ -226,7 +225,7 @@ def _step_one_client(client_id):
         return None
     if _step_one_projects_query().filter(Project.client_id == client_id).first() is None:
         return None
-    return Client.query.get(client_id)
+    return db.session.get(Client, client_id)
 
 
 def _step_one_selection(data, client, projects, invoice=None):
@@ -664,7 +663,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     else:
         clients = _step_one_clients()
         from_project_id = data.get_int("from_project_id") or data.get_int("project_id")
-        from_project = Project.query.get(from_project_id) if from_project_id else None
+        from_project = db.session.get(Project, from_project_id) if from_project_id else None
         client_id = data.get_int("client_id") or (from_project.client_id if from_project else None)
         client = next((c for c in clients if c.id == client_id), None)
     projects_by_client = _step_one_projects_by_client(clients)
@@ -972,7 +971,7 @@ def edit_step_one(invoice_id):
     if billing.module_on() and posted_entity_id and posted_entity_id != invoice.billing_entity_id:
         from app.models import BillingEntity
 
-        number_entity = BillingEntity.query.get(posted_entity_id) or number_entity
+        number_entity = db.session.get(BillingEntity, posted_entity_id) or number_entity
     by_series = billing.numbers_by_series(number_entity)
     gap = billing.gap_warning(invoice) if by_series else None
     if by_series:
@@ -1125,7 +1124,7 @@ def number_preview():
     from app.utils import billing_entities as billing
 
     args = request.args
-    entity = BillingEntity.query.get(args.get("entity_id", type=int) or 0)
+    entity = db.session.get(BillingEntity, args.get("entity_id", type=int) or 0)
     if entity is None or not billing.module_on():
         return jsonify({"series": False})
     invoice = None
@@ -1239,17 +1238,13 @@ def view_invoice(invoice_id):
             )
         except Exception:
             current_app.logger.debug(
-                "Could not determine Peppol recipient readiness for invoice %s",
-                invoice_id,
-                exc_info=True,
+                "Could not determine Peppol recipient readiness for invoice %s", invoice_id, exc_info=True
             )
             peppol_recipient_ready = False
     except Exception:
         # Migration might not be applied yet; don't block invoice view.
         current_app.logger.debug(
-            "Peppol history unavailable for invoice %s (migration may be pending)",
-            invoice_id,
-            exc_info=True,
+            "Peppol history unavailable for invoice %s (migration may be pending)", invoice_id, exc_info=True
         )
         peppol_history = []
 
@@ -1274,16 +1269,12 @@ def view_invoice(invoice_id):
             sdi_recipient_ready = bool(client and code)
         except Exception:
             current_app.logger.debug(
-                "Could not determine SDI recipient readiness for invoice %s",
-                invoice_id,
-                exc_info=True,
+                "Could not determine SDI recipient readiness for invoice %s", invoice_id, exc_info=True
             )
             sdi_recipient_ready = False
     except Exception:
         current_app.logger.debug(
-            "SDI history unavailable for invoice %s (migration may be pending)",
-            invoice_id,
-            exc_info=True,
+            "SDI history unavailable for invoice %s (migration may be pending)", invoice_id, exc_info=True
         )
         sdi_history = []
 
@@ -1725,10 +1716,7 @@ def update_invoice_status(invoice_id):
         # Stable client messages only — never echo service/exception text
         if result.get("message"):
             current_app.logger.info(
-                "Invoice %s status transition failed (%s): %s",
-                invoice_id,
-                err,
-                result.get("message"),
+                "Invoice %s status transition failed (%s): %s", invoice_id, err, result.get("message")
             )
         from app.services.invoice_service import HAS_PAYMENTS_MESSAGE
 
@@ -1783,10 +1771,7 @@ def update_invoice_status(invoice_id):
         from app.utils.invoice_events import emit_invoice_event
 
         emit_invoice_event(
-            WebhookEvent.INVOICE_UPDATED.value,
-            invoice,
-            previous_status=previous_status,
-            new_status=new_status,
+            WebhookEvent.INVOICE_UPDATED.value, invoice, previous_status=previous_status, new_status=new_status
         )
         if new_status == "sent" and previous_status != "sent":
             emit_invoice_event(WebhookEvent.INVOICE_SENT.value, invoice)
@@ -1852,13 +1837,12 @@ def delete_invoice(invoice_id):
         from app.utils.event_bus import emit_event
 
         emit_event(
-            WebhookEvent.INVOICE_DELETED.value,
-            {"invoice_id": invoice_id_for_event, "invoice_number": invoice_number},
+            WebhookEvent.INVOICE_DELETED.value, {"invoice_id": invoice_id_for_event, "invoice_number": invoice_number}
         )
     except Exception:
         current_app.logger.debug("Failed to emit invoice.deleted for %s", invoice_id_for_event, exc_info=True)
 
-    flash(f"Invoice {invoice_number} deleted successfully", "success")
+    flash(_("Invoice %(number)s deleted successfully", number=invoice_number), "success")
     if gap:
         flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
     return _back_to_invoice_list()
@@ -1881,7 +1865,7 @@ def bulk_delete_invoices():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -1919,10 +1903,21 @@ def bulk_delete_invoices():
 
     # Show appropriate messages
     if deleted_count > 0:
-        flash(f'Successfully deleted {deleted_count} invoice{"s" if deleted_count != 1 else ""}', "success")
+        flash(
+            ngettext("Successfully deleted %(num)d invoice", "Successfully deleted %(num)d invoices", deleted_count),
+            "success",
+        )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""}: {"; ".join(errors[:3])}', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice: %(details)s",
+                "Skipped %(num)d invoices: %(details)s",
+                skipped_count,
+                details="; ".join(errors[:3]),
+            ),
+            "warning",
+        )
 
     return _back_to_invoice_list()
 
@@ -1958,7 +1953,7 @@ def bulk_update_status():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -2011,12 +2006,22 @@ def bulk_update_status():
             return _back_to_invoice_list()
 
         flash(
-            f'Successfully updated {updated_count} invoice{"s" if updated_count != 1 else ""} to {new_status}',
+            ngettext(
+                "Successfully updated %(num)d invoice to %(status)s",
+                "Successfully updated %(num)d invoices to %(status)s",
+                updated_count,
+                status=new_status,
+            ),
             "success",
         )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""} (no permission)', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice (no permission)", "Skipped %(num)d invoices (no permission)", skipped_count
+            ),
+            "warning",
+        )
     if not_allowed_count > 0:
         flash(
             _(
@@ -2046,7 +2051,7 @@ def _bulk_series_drafts(ids):
     invoices = []
     for raw in ids:
         try:
-            invoice = Invoice.query.get(int(raw))
+            invoice = db.session.get(Invoice, int(raw))
         except (TypeError, ValueError):
             continue
         if invoice is None or (not current_user.is_admin and invoice.created_by != current_user.id):
@@ -2206,13 +2211,7 @@ def export_invoice_ubl(invoice_id):
     except Exception as e:
         from app.utils.error_reporting import log_and_capture
 
-        log_and_capture(
-            current_app.logger,
-            "UBL export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
-        )
+        log_and_capture(current_app.logger, "UBL export failed for invoice %s", invoice_id, exc=e, level="exception")
         flash(_("UBL export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
 
@@ -2236,9 +2235,7 @@ def export_invoice_xrechnung(invoice_id):
     errors = validate_xrechnung_ready(invoice, settings, client)
     if errors:
         return Response(
-            json.dumps({"error": "xrechnung_not_ready", "messages": errors}),
-            status=400,
-            mimetype="application/json",
+            json.dumps({"error": "xrechnung_not_ready", "messages": errors}), status=400, mimetype="application/json"
         )
 
     try:
@@ -2249,11 +2246,7 @@ def export_invoice_xrechnung(invoice_id):
         from app.utils.error_reporting import log_and_capture
 
         log_and_capture(
-            current_app.logger,
-            "XRechnung export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
+            current_app.logger, "XRechnung export failed for invoice %s", invoice_id, exc=e, level="exception"
         )
         flash(_("XRechnung export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
@@ -2278,9 +2271,7 @@ def export_invoice_fatturapa(invoice_id):
     errors = validate_fatturapa_ready(invoice, settings, client)
     if errors:
         return Response(
-            json.dumps({"error": "fatturapa_not_ready", "messages": errors}),
-            status=400,
-            mimetype="application/json",
+            json.dumps({"error": "fatturapa_not_ready", "messages": errors}), status=400, mimetype="application/json"
         )
 
     try:
@@ -2293,11 +2284,7 @@ def export_invoice_fatturapa(invoice_id):
         from app.utils.error_reporting import log_and_capture
 
         log_and_capture(
-            current_app.logger,
-            "FatturaPA export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
+            current_app.logger, "FatturaPA export failed for invoice %s", invoice_id, exc=e, level="exception"
         )
         flash(_("FatturaPA export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
@@ -2427,10 +2414,7 @@ def export_invoice_pdf(invoice_id):
             current_app.logger.warning(
                 f"[PDF_EXPORT] PDF/A-3 conversion failed - InvoiceID: {invoice_id}, Error: {pdfa_err}"
             )
-            flash(
-                _("PDF/A-3 normalization failed: %(err)s. Export aborted.", err=pdfa_err),
-                "error",
-            )
+            flash(_("PDF/A-3 normalization failed: %(err)s. Export aborted.", err=pdfa_err), "error")
             return safe_redirect(
                 request.referrer,
                 allow_absolute_same_host=True,
@@ -2491,10 +2475,7 @@ def export_invoice_pdf(invoice_id):
                 current_app.logger.warning(
                     f"[PDF_EXPORT] Factur-X embed failed (fallback path) - InvoiceID: {invoice_id}, Error: {embed_err}"
                 )
-                flash(
-                    _("Factur-X embedding is enabled but failed: %(err)s. Export aborted.", err=embed_err),
-                    "error",
-                )
+                flash(_("Factur-X embedding is enabled but failed: %(err)s. Export aborted.", err=embed_err), "error")
                 return safe_redirect(
                     request.referrer,
                     allow_absolute_same_host=True,
@@ -2598,7 +2579,7 @@ def duplicate_invoice(invoice_id):
         flash(_("Could not finalize duplicated invoice due to a database error. Please check server logs."), "error")
         return redirect(url_for("invoices.list_invoices"))
 
-    flash(f"Invoice {new_invoice_number} created as duplicate", "success")
+    flash(_("Invoice %(number)s created as duplicate", number=new_invoice_number), "success")
     return redirect(url_for("invoices.view_invoice", invoice_id=new_invoice.id))
 
 
@@ -2683,7 +2664,7 @@ def send_invoice_email_route(invoice_id):
         )
 
         if success:
-            flash(f"Invoice email sent successfully to {recipient_email}", "success")
+            flash(_("Invoice email sent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -2731,7 +2712,7 @@ def send_invoice_peppol_route(invoice_id):
         service = PeppolService()
         success, tx, message = service.send_invoice(invoice=invoice, triggered_by_user_id=current_user.id)
         if success:
-            flash("Invoice sent via Peppol", "success")
+            flash(_("Invoice sent via Peppol"), "success")
             return jsonify(
                 {"success": True, "message": "Invoice sent via Peppol", "peppol_tx_id": tx.id if tx else None}
             )
@@ -2856,7 +2837,7 @@ def resend_invoice_email(invoice_id, email_id):
         )
 
         if success:
-            flash(f"Invoice email resent successfully to {recipient_email}", "success")
+            flash(_("Invoice email resent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -3089,17 +3070,8 @@ def delete_invoice_image(invoice_id, image_id):
         flash(_("Could not delete image due to a database error. Please check server logs."), "error")
         return redirect(url_for("invoices.edit_invoice", invoice_id=invoice_id))
 
-    log_event(
-        "invoice.image.deleted",
-        user_id=current_user.id,
-        invoice_id=invoice_id,
-        image_id=image_id_for_log,
-    )
-    track_event(
-        current_user.id,
-        "invoice.image.deleted",
-        {"invoice_id": invoice_id, "image_id": image_id_for_log},
-    )
+    log_event("invoice.image.deleted", user_id=current_user.id, invoice_id=invoice_id, image_id=image_id_for_log)
+    track_event(current_user.id, "invoice.image.deleted", {"invoice_id": invoice_id, "image_id": image_id_for_log})
 
     if request.is_json:
         return jsonify({"success": True})
@@ -3181,10 +3153,7 @@ def peppol_inbox():
     settings = Settings.get_settings()
     inbox_enabled = bool(getattr(settings, "peppol_inbox_enabled", False))
     return render_template(
-        "invoices/peppol_inbox.html",
-        documents=documents,
-        status_filter=status,
-        inbox_enabled=inbox_enabled,
+        "invoices/peppol_inbox.html", documents=documents, status_filter=status, inbox_enabled=inbox_enabled
     )
 
 
@@ -3206,9 +3175,7 @@ def peppol_inbox_download_ubl(doc_id: int):
         return redirect(url_for("invoices.peppol_inbox_detail", doc_id=doc.id))
     filename = f"{doc.document_number or doc.external_id or 'inbound'}.xml"
     return Response(
-        doc.ubl_xml,
-        mimetype="application/xml",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        doc.ubl_xml, mimetype="application/xml", headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
 
@@ -4594,7 +4561,7 @@ def draft_log_cost(invoice_id):
     project_id = form.get("project_id", type=int)
     if not any(p.id == project_id for p in projects):
         project_id = invoice.project_id
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     if category is not None and not category.is_active:
         category = None
     repeat = (form.get("repeat") or "once").strip()
@@ -4671,7 +4638,7 @@ def _not_logged_row(invoice):
     project_id = form.get("project_id", type=int)
     if project_id not in projects:
         raise ProjectNotOnInvoiceError()
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     return {
         "description": description,
         "project_id": project_id,

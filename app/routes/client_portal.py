@@ -1555,10 +1555,15 @@ def documents():
             .all()
         )
 
-    # Add project reference to project attachments for template
+    # Prefetch projects once (avoid N+1 Project.query.get in the loop)
+    projects_by_id = {}
+    if project_attachments:
+        needed_ids = {att.project_id for att in project_attachments if att.project_id}
+        if needed_ids:
+            projects_by_id = {p.id: p for p in Project.query.filter(Project.id.in_(needed_ids)).all()}
     for att in project_attachments:
         if att.project_id:
-            att.project = Project.query.get(att.project_id)
+            att.project = projects_by_id.get(att.project_id)
         att.portal_attachment_type = "project"
 
     for att in attachments:

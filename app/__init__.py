@@ -226,6 +226,21 @@ def create_app(config=None):
             "Set the SECRET_KEY environment variable to a secure random value."
         )
 
+    # Production safety: AUTH_METHOD=none is passwordless login — refuse unless break-glass flag set
+    if (
+        not app.config.get("TESTING")
+        and (app.config.get("FLASK_ENV") or os.getenv("FLASK_ENV", "production")) == "production"
+    ):
+        from app.utils.auth_method import allows_passwordless_login, normalize_auth_method
+
+        auth_method = normalize_auth_method(app.config.get("AUTH_METHOD") or os.getenv("AUTH_METHOD", "local"))
+        allow_none = os.getenv("ALLOW_AUTH_METHOD_NONE", "false").lower() in ("1", "true", "yes")
+        if allows_passwordless_login(auth_method) and not allow_none:
+            raise ValueError(
+                "AUTH_METHOD=none disables passwords and is unsafe on untrusted networks. "
+                "Use local/oidc/ldap/saml, or set ALLOW_AUTH_METHOD_NONE=true only as an explicit break-glass."
+            )
+
     # Production: warn when rate-limit storage is process-local memory
     if (
         not app.config.get("TESTING")
@@ -1676,199 +1691,21 @@ def create_app(config=None):
             except Exception:
                 app.logger.debug("Rollback after admin promotion failed", exc_info=True)
 
-    # Initialize database on first request
+    # Initialize database on first request (schema via Alembic in production)
+    from app.utils.database_bootstrap import bootstrap_database
+
     def initialize_database():
-        try:
-            # Import models to ensure they are registered
-            from app.models import Comment, Issue, Project, Settings, Task, TaskActivity, TimeEntry, User
+        with app.app_context():
+            bootstrap_database(app, re_raise=False)
 
-            # Create database tables
-            db.create_all()
-
-            # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import (
-                migrate_issues_table,
-                migrate_private_comment_chat_attachments,
-                migrate_task_management_tables,
-            )
-
-            migrate_task_management_tables()
-            migrate_issues_table()
-            migrate_private_comment_chat_attachments()
-
-            # Create default admin user or demo user if it doesn't exist
-            if app.config.get("DEMO_MODE"):
-                demo_username = (app.config.get("DEMO_USERNAME") or "demo").strip().lower()
-                from app.models import Role
-
-                demo_user = User.query.filter_by(username=demo_username).first()
-                if not demo_user:
-                    demo_user = User(username=demo_username, role="user")
-                    demo_user.is_active = True
-                    demo_user.set_password(app.config.get("DEMO_PASSWORD", "demo"))
-
-                    user_role = Role.query.filter_by(name="user").first()
-                    if user_role:
-                        demo_user.roles.append(user_role)
-
-                    db.session.add(demo_user)
-                    db.session.commit()
-                    print(f"Created demo user: {demo_username}")
-                else:
-                    # One-time upgrade: older installs created the demo account as admin (SSTI risk).
-                    user_role = Role.query.filter_by(name="user").first()
-                    changed = False
-                    if demo_user.role != "user":
-                        demo_user.role = "user"
-                        changed = True
-                    for r in list(demo_user.roles):
-                        if r.name in ("admin", "super_admin"):
-                            demo_user.roles.remove(r)
-                            changed = True
-                    if user_role and user_role not in demo_user.roles:
-                        demo_user.roles.append(user_role)
-                        changed = True
-                    if changed:
-                        db.session.commit()
-                        print(f"Updated demo user privileges: {demo_username}")
-                try:
-                    from app.utils.seed_demo_data import seed_demo_sample_data
-
-                    seed_demo_sample_data(app)
-                except Exception as seed_err:
-                    print(f"Demo sample data seed skipped: {seed_err}")
-            else:
-                admin_username = app.config.get("ADMIN_USERNAMES", ["admin"])[0]
-                if not User.query.filter_by(username=admin_username).first():
-                    from app.models import Role
-
-                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
-                    if not bootstrap_password:
-                        print(
-                            f"Skipped creating default admin user '{admin_username}': "
-                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
-                        )
-                    else:
-                        # Always set a password so AUTH_METHOD=saml/oidc/none cannot
-                        # yield an empty-credential remote admin takeover.
-                        admin_user = User(username=admin_username, role="admin")
-                        admin_user.is_active = True
-                        admin_user.set_password(bootstrap_password)
-                        admin_user.password_change_required = True
-
-                        admin_role = Role.query.filter_by(name="admin").first()
-                        if admin_role:
-                            admin_user.roles.append(admin_role)
-
-                        db.session.add(admin_user)
-                        db.session.commit()
-                        print(
-                            f"Created default admin user: {admin_username} "
-                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
-                        )
-
-            print("Database initialized successfully")
-        except Exception as e:
-            print(f"Error initializing database: {e}")
-            # Don't raise the exception, just log it
-
-    # Store the initialization function for later use
     app.initialize_database = initialize_database
 
     return app
 
 
 def init_database(app):
-    """Initialize database tables and create default admin user"""
+    """Initialize database tables and create default admin user (CLI `flask init-db`)."""
+    from app.utils.database_bootstrap import bootstrap_database
+
     with app.app_context():
-        try:
-            # Import models to ensure they are registered
-            from app.models import Comment, Issue, Project, Settings, Task, TaskActivity, TimeEntry, User
-
-            # Create database tables
-            db.create_all()
-
-            # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import (
-                migrate_issues_table,
-                migrate_private_comment_chat_attachments,
-                migrate_task_management_tables,
-            )
-
-            migrate_task_management_tables()
-            migrate_issues_table()
-            migrate_private_comment_chat_attachments()
-
-            # Create default admin user or demo user if it doesn't exist
-            if app.config.get("DEMO_MODE"):
-                demo_username = (app.config.get("DEMO_USERNAME") or "demo").strip().lower()
-                from app.models import Role
-
-                demo_user = User.query.filter_by(username=demo_username).first()
-                if not demo_user:
-                    demo_user = User(username=demo_username, role="user")
-                    demo_user.is_active = True
-                    demo_user.set_password(app.config.get("DEMO_PASSWORD", "demo"))
-
-                    user_role = Role.query.filter_by(name="user").first()
-                    if user_role:
-                        demo_user.roles.append(user_role)
-
-                    db.session.add(demo_user)
-                    db.session.commit()
-                    print(f"Created demo user: {demo_username}")
-                else:
-                    # One-time upgrade: older installs created the demo account as admin (SSTI risk).
-                    user_role = Role.query.filter_by(name="user").first()
-                    changed = False
-                    if demo_user.role != "user":
-                        demo_user.role = "user"
-                        changed = True
-                    for r in list(demo_user.roles):
-                        if r.name in ("admin", "super_admin"):
-                            demo_user.roles.remove(r)
-                            changed = True
-                    if user_role and user_role not in demo_user.roles:
-                        demo_user.roles.append(user_role)
-                        changed = True
-                    if changed:
-                        db.session.commit()
-                        print(f"Updated demo user privileges: {demo_username}")
-                try:
-                    from app.utils.seed_demo_data import seed_demo_sample_data
-
-                    seed_demo_sample_data(app)
-                except Exception as seed_err:
-                    print(f"Demo sample data seed skipped: {seed_err}")
-            else:
-                admin_username = app.config.get("ADMIN_USERNAMES", ["admin"])[0]
-                if not User.query.filter_by(username=admin_username).first():
-                    from app.models import Role
-
-                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
-                    if not bootstrap_password:
-                        print(
-                            f"Skipped creating default admin user '{admin_username}': "
-                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
-                        )
-                    else:
-                        admin_user = User(username=admin_username, role="admin")
-                        admin_user.is_active = True
-                        admin_user.set_password(bootstrap_password)
-                        admin_user.password_change_required = True
-
-                        admin_role = Role.query.filter_by(name="admin").first()
-                        if admin_role:
-                            admin_user.roles.append(admin_role)
-
-                        db.session.add(admin_user)
-                        db.session.commit()
-                        print(
-                            f"Created default admin user: {admin_username} "
-                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
-                        )
-
-            print("Database initialized successfully")
-        except Exception as e:
-            print(f"Error initializing database: {e}")
-            raise
+        bootstrap_database(app, re_raise=True)

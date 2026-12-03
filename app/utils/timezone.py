@@ -250,18 +250,26 @@ def get_timezone_for_user(user=None):
     return get_timezone_obj()
 
 
+def utc_now():
+    """Current time as timezone-aware UTC."""
+    return datetime.now(timezone.utc)
+
+
+def utc_now_naive():
+    """Current UTC time without tzinfo (matches legacy naive DateTime columns)."""
+    return utc_now().replace(tzinfo=None)
+
+
 def now_in_app_timezone():
     """Get current time in the application's timezone."""
     tz = get_timezone_obj()
-    utc_now = datetime.now(timezone.utc)
-    return utc_now.astimezone(tz)
+    return utc_now().astimezone(tz)
 
 
 def now_in_user_timezone(user=None):
     """Get current time in the user's timezone (falls back to app timezone)."""
     tz = get_timezone_for_user(user)
-    utc_now = datetime.now(timezone.utc)
-    return utc_now.astimezone(tz)
+    return utc_now().astimezone(tz)
 
 
 def local_now():

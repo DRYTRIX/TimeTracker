@@ -21,7 +21,7 @@
         <form method="POST" action="{{ url_for('client_portal.portal_send_message') }}" class="border-t border-border-light dark:border-border-dark p-3 flex gap-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <textarea name="body" rows="2" required class="form-input flex-1 text-base" placeholder="{{ _('Write a message…') }}"></textarea>
-            <button type="submit" class="btn btn-primary self-end min-h-[44px]"><i class="fas fa-paper-plane"></i></button>
+            <button type="submit" class="btn btn-primary self-end min-h-[44px]" aria-label="{{ _('Send message') }}"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
         </form>
     </div>
 </div>

@@ -101,8 +101,11 @@ When new or changed `msgid` strings land in the app, refresh every locale from a
 When developers add or change translatable strings:
 
 ```bash
-pybabel extract -F babel.cfg -o messages.pot .
-pybabel update -i messages.pot -d translations
+# Preferred (keywords + update + compile):
+python scripts/extract_translations.py
+# Or manually — always pass -k _ / gettext or catalogs can be wiped:
+pybabel extract -F babel.cfg -k _ -k gettext -k ngettext -k lazy_gettext -o messages.pot .
+pybabel update -i messages.pot -d translations --ignore-obsolete
 ```
 
 Then fill new empty entries in each `messages.po`, run the app, and smoke-test critical screens in a few locales.
