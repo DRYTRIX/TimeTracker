@@ -302,7 +302,7 @@ Time entries feed into Projects and Invoices; use **Reports** to see time and bi
    - Tick expenses and project costs for the period if you bill them
    - Check **Before you create**, then **Create draft**
 
-3. **Review the draft** — hours lines with time entries under each; edit lines, mark an entry non-billable, or remove it with ×; adjust expenses/costs; use **Edit all fields** for the full form
+3. **Review the draft** — hours lines with time entries under each; edit lines, mark an entry non-billable, or remove it with ×; adjust expenses, costs and goods; use **Edit in step 1** for the client, period, projects and dates
 
 4. **Mark as issued** when the draft is ready (locks lines and marks linked time as billed), then send (email / Peppol / SDI) or record payment
 

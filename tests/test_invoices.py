@@ -297,15 +297,11 @@ def test_invoice_item_to_dict(app, sample_invoice):
 
 
 @pytest.mark.routes
-def test_edit_invoice_template_has_expected_fields(app, client, user, project):
-    """Ensure the edit invoice page renders key fields and existing items."""
-    # Authenticate
+def test_edit_of_a_draft_opens_the_draft_page(app, client, user, project):
+    """/invoices/<id>/edit of a draft is the draft page: its lines, notes and terms; the header is in step 1."""
     with client.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
-
-    # Create client and invoice with an item
-    from app.models import Client, InvoiceItem
 
     cl = ClientFactory(name="Edit Test Client", email="edit@test.com", address="Street 1")
     db.session.commit()
@@ -323,242 +319,32 @@ def test_edit_invoice_template_has_expected_fields(app, client, user, project):
         status="draft",
     )
     db.session.commit()
-
-    it = InvoiceItemFactory(
-        invoice_id=inv.id, description="Line A", quantity=Decimal("2.00"), unit_price=Decimal("50.00")
-    )
+    InvoiceItemFactory(invoice_id=inv.id, description="Line A", quantity=Decimal("2.00"), unit_price=Decimal("50.00"))
     db.session.commit()
 
     resp = client.get(f"/invoices/{inv.id}/edit")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-
-    # Fields
-    assert 'name="client_name"' in html
-    assert 'name="client_email"' in html
-    assert 'name="client_address"' in html
-    assert 'name="due_date"' in html
-    assert 'name="tax_rate"' in html
+    assert 'id="invoiceDraft"' in html
+    assert "Line A" in html
     assert 'name="notes"' in html
     assert 'name="terms"' in html
+    # Client, due date and VAT change in step 1
+    assert f"/invoices/{inv.id}/step-1" in html
 
-    # Item row present with existing description
-    assert "Line A" in html
-
-
-@pytest.mark.routes
-def test_generate_from_time_page_renders_lists(app, client, user, project):
-    """Ensure the generate-from-time page renders unbilled entries and costs with checkboxes."""
-    # Authenticate
-    with client.session_transaction() as sess:
-        sess["_user_id"] = str(user.id)
-        sess["_fresh"] = True
-
-    # Create client and invoice
-    cl = ClientFactory(name="GenFromTime Client", email="gft@test.com")
-    db.session.commit()
-
-    inv = InvoiceFactory(
-        invoice_number="INV-TEST-GFT-001",
-        project_id=project.id,
-        client_name=cl.name,
-        client_id=cl.id,
-        due_date=date.today() + timedelta(days=7),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
-    # Add an unbilled time entry and a project cost
-    from factories import TimeEntryFactory
-
-    from app.models import ProjectCost, TimeEntry
-
-    start = datetime.utcnow() - timedelta(hours=2)
-    end = datetime.utcnow()
-    TimeEntryFactory(
-        user_id=user.id, project_id=project.id, start_time=start, end_time=end, notes="Work A", billable=True
-    )
-
-    pc = ProjectCost(
-        project_id=project.id,
-        user_id=user.id,
-        description="Expense A",
-        category="materials",
-        amount=Decimal("12.50"),
-        cost_date=date.today(),
-        billable=True,
-    )
-    db.session.add(pc)
-    db.session.commit()
-
-    # Second user entry so both display names appear on the picker
-    other = UserFactory(username="gft_teammate", full_name="GFT Teammate")
-    db.session.commit()
-    TimeEntryFactory(
-        user_id=other.id,
-        project_id=project.id,
-        start_time=start - timedelta(hours=3),
-        end_time=start - timedelta(hours=1),
-        notes="Work B",
-        billable=True,
-    )
-    db.session.commit()
-
-    # Visit page
-    resp = client.get(f"/invoices/{inv.id}/generate-from-time")
-    assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-
-    # Check checkboxes render
-    assert 'name="time_entries[]"' in html
-    assert 'name="project_costs[]"' in html
-    # Check summary numbers render
-    assert "Total available hours" in html
-    assert "Total available costs" in html
-    assert "Selected hours" in html
-    assert 'id="selected-hours-total"' in html
-    # Who logged each entry + select-all controls (#908)
-    assert user.display_name in html
-    assert other.display_name in html
-    assert "js-select-all-time" in html
-    assert "js-select-day" in html
-    assert "js-time-entry" in html
-    assert "data-duration=" in html
-
-
-@pytest.mark.routes
-def test_generate_from_time_warns_when_project_has_no_hourly_rate(app, client, user, project):
-    """Picker shows a warning when resolved rate is 0 so zero-price lines are not a surprise (#906)."""
-    from factories import TimeEntryFactory
-
-    with client.session_transaction() as sess:
-        sess["_user_id"] = str(user.id)
-        sess["_fresh"] = True
-
-    project.hourly_rate = None
-    if project.client_obj:
-        project.client_obj.default_hourly_rate = None
-    db.session.commit()
-
-    cl = ClientFactory(name="Zero Rate Client", email="zerorate@test.com", default_hourly_rate=None)
-    db.session.commit()
-
-    inv = InvoiceFactory(
-        invoice_number="INV-TEST-ZERO-RATE-001",
-        project_id=project.id,
-        client_name=cl.name,
-        client_id=cl.id,
-        due_date=date.today() + timedelta(days=7),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
-    start = datetime.utcnow() - timedelta(hours=2)
-    end = datetime.utcnow()
-    TimeEntryFactory(
-        user_id=user.id,
-        project_id=project.id,
-        start_time=start,
-        end_time=end,
-        notes="Zero rate work",
-        billable=True,
-    )
-    db.session.commit()
-
-    resp = client.get(f"/invoices/{inv.id}/generate-from-time")
-    assert resp.status_code == 200
-    html = resp.get_data(as_text=True)
-
-    assert "This project has no hourly rate: lines will be added at 0.00" in html
-    assert f"/projects/{project.id}/edit" in html
-
-
-@pytest.mark.routes
-def test_generate_from_time_links_expenses_without_creating_items(app, client, user, project):
-    """Expenses selected on generate-from-time should link to the invoice, not become invoice items."""
-    from factories import ExpenseFactory
-
-    with client.session_transaction() as sess:
-        sess["_user_id"] = str(user.id)
-        sess["_fresh"] = True
-
-    cl = ClientFactory(name="Expense Link Client", email="exp-link@test.com")
-    db.session.commit()
-
-    inv = InvoiceFactory(
-        invoice_number="INV-TEST-EXP-LINK-001",
-        project_id=project.id,
-        client_name=cl.name,
-        client_id=cl.id,
-        due_date=date.today() + timedelta(days=7),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
-    existing_item = InvoiceItemFactory(
-        invoice_id=inv.id,
-        description="Existing line item",
-        quantity=Decimal("2.00"),
-        unit_price=Decimal("50.00"),
-    )
-    db.session.commit()
-
-    expense1 = ExpenseFactory(
-        user_id=user.id,
-        project_id=project.id,
-        title="Travel Expense 1",
-        description="Taxi to client site",
-        category="travel",
-        amount=Decimal("100.00"),
-        expense_date=date.today(),
-        billable=True,
-        status="approved",
-    )
-    expense2 = ExpenseFactory(
-        user_id=user.id,
-        project_id=project.id,
-        title="Meals Expense",
-        description="Client lunch meeting",
-        category="meals",
-        amount=Decimal("50.00"),
-        expense_date=date.today(),
-        billable=True,
-        status="approved",
-    )
-    db.session.commit()
-
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
-        data={"expenses[]": [str(expense1.id), str(expense2.id)]},
-    )
+    # A form posted there changes nothing and goes back to the draft page
+    resp = client.post(f"/invoices/{inv.id}/edit", data={"notes": "Changed", "tax_rate": "99", "description[]": ["X"]})
     assert resp.status_code == 302
-
+    assert resp.headers["Location"].endswith(f"/invoices/{inv.id}")
+    db.session.expire_all()
     inv = Invoice.query.get(inv.id)
-    linked = inv.expenses.all()
-    assert len(linked) == 2
-    assert {e.id for e in linked} == {expense1.id, expense2.id}
-
-    items = list(inv.items)
-    assert len(items) == 1
-    assert items[0].description == "Existing line item"
-    assert all(item.description not in {"Travel Expense 1", "Meals Expense"} for item in items)
-
-    edit_resp = client.get(f"/invoices/{inv.id}/edit")
-    assert edit_resp.status_code == 200
-    edit_html = edit_resp.get_data(as_text=True)
-    assert "Travel Expense 1" in edit_html
-    assert "Meals Expense" in edit_html
-    assert "Taxi to client site" in edit_html
-    assert "Client lunch meeting" in edit_html
-    assert 'id="invoice-expenses"' in edit_html
+    assert (inv.notes, inv.tax_rate) == ("Note", Decimal("10.00"))
+    assert [item.description for item in inv.items] == ["Line A"]
 
 
 @pytest.mark.routes
-def test_generate_from_time_per_entry_lines(app, client, user, project):
-    """Two entries on the same task should create separate lines when per_entry_lines is enabled."""
+def test_step_one_detailed_layout_makes_a_line_per_entry(app, client, user, project):
+    """Two entries on the same task make separate lines when step 1 shows hours one line per entry."""
     from factories import TimeEntryFactory
 
     from app.models import Task
@@ -567,26 +353,12 @@ def test_generate_from_time_per_entry_lines(app, client, user, project):
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
 
-    cl = ClientFactory(name="Per Entry Client", email="per-entry@test.com")
-    db.session.commit()
-
-    inv = InvoiceFactory(
-        invoice_number="INV-TEST-PER-ENTRY-001",
-        project_id=project.id,
-        client_name=cl.name,
-        client_id=cl.id,
-        due_date=date.today() + timedelta(days=7),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
     task = Task(name="Shared Task", project_id=project.id, status="todo", created_by=user.id)
     db.session.add(task)
     db.session.commit()
 
     start = datetime(2025, 6, 1, 9, 0, 0)
-    entry1 = TimeEntryFactory(
+    TimeEntryFactory(
         user_id=user.id,
         project_id=project.id,
         task_id=task.id,
@@ -595,7 +367,7 @@ def test_generate_from_time_per_entry_lines(app, client, user, project):
         notes="First detailed note",
         billable=True,
     )
-    entry2 = TimeEntryFactory(
+    TimeEntryFactory(
         user_id=user.id,
         project_id=project.id,
         task_id=task.id,
@@ -607,15 +379,23 @@ def test_generate_from_time_per_entry_lines(app, client, user, project):
     db.session.commit()
 
     resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
+        "/invoices/new",
         data={
-            "time_entries[]": [str(entry1.id), str(entry2.id)],
-            "per_entry_lines": "on",
+            "client_id": project.client_id,
+            "period": "custom",
+            "period_start": "2025-06-01",
+            "period_end": "2025-06-30",
+            "project_ids": [project.id],
+            "projects_touched": "1",
+            "hours_layout": "detailed",
+            "line_template": "{note}",
+            "currency_code": "EUR",
+            "tax_rate": "0",
         },
     )
-    assert resp.status_code == 302
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
 
-    inv = Invoice.query.get(inv.id)
+    inv = Invoice.query.order_by(Invoice.id.desc()).first()
     items = list(inv.items)
     assert len(items) == 2
     descriptions = {item.description for item in items}
@@ -623,9 +403,31 @@ def test_generate_from_time_per_entry_lines(app, client, user, project):
     assert any("Second detailed note" in d for d in descriptions)
 
 
+def _add_new_entries(client, invoice_id, entry_ids):
+    """The draft page's Add to matching lines, for these new entries of the period."""
+    resp = client.post(
+        f"/invoices/{invoice_id}/new-entries/add",
+        data={"entry_ids[]": [str(i) for i in entry_ids]},
+        headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:2000]
+    assert resp.get_json()["success"] is True
+    db.session.expire_all()
+    return resp
+
+
+def _bill_cost(invoice_id, cost_id):
+    """Bill a project cost on the draft as step 1 does: on its own cost line."""
+    from app.models import ProjectCost
+    from app.services.invoice_costs_service import InvoiceCostsService
+
+    InvoiceCostsService().add_to_draft(Invoice.query.get(invoice_id), [], [ProjectCost.query.get(cost_id)], "cost")
+    db.session.commit()
+
+
 @pytest.mark.routes
-def test_generate_from_time_second_pass_keeps_existing_lines(app, client, user, project):
-    """A second generate-from-time pass adds to the invoice instead of dropping earlier lines."""
+def test_new_entries_added_to_a_draft_keep_its_lines(app, client, user, project):
+    """Adding new entries to a draft (the draft page's second pass) keeps its earlier lines."""
     from factories import TimeEntryFactory
 
     from app.models import ProjectCost
@@ -648,6 +450,8 @@ def test_generate_from_time_second_pass_keeps_existing_lines(app, client, user, 
         status="draft",
         tax_rate=Decimal("0"),
     )
+    inv.period_start, inv.period_end = date(2025, 6, 1), date(2025, 6, 30)
+    inv.created_at = datetime(2025, 1, 1)  # every entry of the period is new to the draft
     db.session.commit()
 
     manual = InvoiceItemFactory(
@@ -685,22 +489,14 @@ def test_generate_from_time_second_pass_keeps_existing_lines(app, client, user, 
     manual_id, cost_id = manual.id, cost.id
 
     # First pass: one entry and the cost
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
-        data={"time_entries[]": [str(entry1.id)], "project_costs[]": [str(cost_id)]},
-    )
-    assert resp.status_code == 302
+    _bill_cost(inv.id, cost_id)
+    _add_new_entries(client, inv.id, [entry1.id])
     inv = Invoice.query.get(inv.id)
     assert inv.subtotal == Decimal("242.50")
 
-    # Second pass: the picker no longer offers entry1, the user adds entry2
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
-        data={"time_entries[]": [str(entry2.id)]},
-    )
-    assert resp.status_code == 302
+    # Second pass: entry1 is on the draft, the user adds entry2
+    _add_new_entries(client, inv.id, [entry2.id])
 
-    db.session.expire_all()
     inv = Invoice.query.get(inv.id)
     items = list(inv.items)
     billed_ids = set()
@@ -718,6 +514,7 @@ def test_generate_from_time_second_pass_keeps_existing_lines(app, client, user, 
 
 
 def _second_pass_setup(user, project, name, prepaid_hours=None):
+    """A draft for June 2025 (made before its entries were logged), two entries and a cost."""
     from app.models import ProjectCost
 
     cl_kwargs = {"name": f"{name} Client", "email": f"{name.lower().replace(' ', '-')}@test.com"}
@@ -726,7 +523,7 @@ def _second_pass_setup(user, project, name, prepaid_hours=None):
     cl = ClientFactory(**cl_kwargs)
     db.session.commit()
     if project is None:
-        project = ProjectFactory(name=f"{name} Project", client_id=cl.id, billable=True)
+        project = ProjectFactory(name=f"{name} Project", client_id=cl.id, billable=True, created_by=user.id)
     project.hourly_rate = Decimal("100.00")
     db.session.commit()
 
@@ -740,6 +537,8 @@ def _second_pass_setup(user, project, name, prepaid_hours=None):
         status="draft",
         tax_rate=Decimal("0"),
     )
+    inv.period_start, inv.period_end = date(2025, 6, 1), date(2025, 6, 30)
+    inv.created_at = datetime(2025, 1, 1)  # every entry of the period is new to the draft
     db.session.commit()
 
     from factories import TimeEntryFactory
@@ -783,7 +582,7 @@ def _billed_entry_ids(invoice):
 
 
 @pytest.mark.routes
-def test_generate_from_time_second_pass_keeps_time_and_cost_lines(app, client, user, project):
+def test_new_entries_second_pass_keeps_time_and_cost_lines(app, client, user, project):
     """Without manual lines, a second pass keeps the earlier time entry and cost on the invoice."""
     with client.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
@@ -791,15 +590,10 @@ def test_generate_from_time_second_pass_keeps_time_and_cost_lines(app, client, u
 
     inv_id, entry_a, entry_b, cost_id = _second_pass_setup(user, project, "Second Pass Plain")
 
-    resp = client.post(
-        f"/invoices/{inv_id}/generate-from-time",
-        data={"time_entries[]": [str(entry_a)], "project_costs[]": [str(cost_id)]},
-    )
-    assert resp.status_code == 302
-    resp = client.post(f"/invoices/{inv_id}/generate-from-time", data={"time_entries[]": [str(entry_b)]})
-    assert resp.status_code == 302
+    _bill_cost(inv_id, cost_id)
+    _add_new_entries(client, inv_id, [entry_a])
+    _add_new_entries(client, inv_id, [entry_b])
 
-    db.session.expire_all()
     inv = Invoice.query.get(inv_id)
     assert _billed_entry_ids(inv) == {entry_a, entry_b}
     # 3h x 100.00 + 12.50 cost
@@ -808,20 +602,18 @@ def test_generate_from_time_second_pass_keeps_time_and_cost_lines(app, client, u
 
 
 @pytest.mark.routes
-def test_generate_from_time_resubmit_does_not_duplicate_cost(app, client, user, project):
-    """Submitting the same generate-from-time form twice leaves the invoice unchanged."""
+def test_new_entries_added_twice_leave_the_invoice_unchanged(app, client, user, project):
+    """Adding the same new entry twice leaves the invoice (its hours and its cost line) unchanged."""
     with client.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
 
     inv_id, entry_a, _entry_b, cost_id = _second_pass_setup(user, project, "Resubmit Cost")
-    data = {"time_entries[]": [str(entry_a)], "project_costs[]": [str(cost_id)]}
+    _bill_cost(inv_id, cost_id)
 
     snapshots = []
     for _ in range(2):
-        resp = client.post(f"/invoices/{inv_id}/generate-from-time", data=data)
-        assert resp.status_code == 302
-        db.session.expire_all()
+        _add_new_entries(client, inv_id, [entry_a])
         inv = Invoice.query.get(inv_id)
         snapshots.append((inv.subtotal, inv.items.count(), _billed_entry_ids(inv)))
 
@@ -830,7 +622,7 @@ def test_generate_from_time_resubmit_does_not_duplicate_cost(app, client, user, 
 
 
 @pytest.mark.routes
-def test_generate_from_time_second_pass_keeps_prepaid_allocation(app, client, user):
+def test_new_entries_second_pass_keeps_prepaid_allocation(app, client, user):
     """Prepaid hours used by the first pass stay with those entries on a second pass."""
     with client.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
@@ -838,15 +630,11 @@ def test_generate_from_time_second_pass_keeps_prepaid_allocation(app, client, us
 
     inv_id, entry_a, entry_b, _cost_id = _second_pass_setup(user, None, "Second Pass Prepaid", prepaid_hours="2.0")
 
-    resp = client.post(f"/invoices/{inv_id}/generate-from-time", data={"time_entries[]": [str(entry_a)]})
-    assert resp.status_code == 302
-    db.session.expire_all()
+    _add_new_entries(client, inv_id, [entry_a])
     assert Invoice.query.get(inv_id).subtotal == Decimal("0")
 
-    resp = client.post(f"/invoices/{inv_id}/generate-from-time", data={"time_entries[]": [str(entry_b)]})
-    assert resp.status_code == 302
+    _add_new_entries(client, inv_id, [entry_b])
 
-    db.session.expire_all()
     inv = Invoice.query.get(inv_id)
     consumed = {
         row.time_entry_id: row.seconds_consumed for row in ClientPrepaidConsumption.query.filter_by(invoice_id=inv_id)
@@ -945,78 +733,6 @@ def test_unbilled_diagnostics_project_mismatch(app, client, user, project):
     assert data["time_entries"] == []
     assert data["diagnostics"]["other_project_unbilled_hours"] > 0
     assert "Other Client Project" in data["diagnostics"]["other_project_names"]
-
-
-@pytest.mark.routes
-def test_generate_from_time_applies_prepaid_hours(app, client, user):
-    """Ensure prepaid hours are consumed before billing when generating invoice items."""
-    from factories import TimeEntryFactory
-
-    from app import db
-    from app.models import TimeEntry
-
-    # Authenticate
-    with client.session_transaction() as sess:
-        sess["_user_id"] = str(user.id)
-        sess["_fresh"] = True
-
-    prepaid_client = ClientFactory(
-        name="Prepaid Client", email="prepaid@example.com", prepaid_hours_monthly=Decimal("50.0"), prepaid_reset_day=1
-    )
-    db.session.commit()
-
-    project = ProjectFactory(
-        name="Prepaid Project", client_id=prepaid_client.id, billable=True, hourly_rate=Decimal("120.00")
-    )
-    db.session.commit()
-
-    invoice = InvoiceFactory(
-        invoice_number="INV-PREPAID-001",
-        project_id=project.id,
-        client_name=prepaid_client.name,
-        client_id=prepaid_client.id,
-        due_date=date.today() + timedelta(days=14),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
-    base_start = datetime(2025, 1, 5, 9, 0, 0)
-    hours_blocks = [Decimal("20"), Decimal("20"), Decimal("20")]
-    entries = []
-    for idx, hours in enumerate(hours_blocks):
-        start = base_start + timedelta(days=idx * 3)
-        end = start + timedelta(hours=float(hours))
-        entry = TimeEntryFactory(
-            user_id=user.id,
-            project_id=project.id,
-            start_time=start,
-            end_time=end,
-            notes=f"Prepaid block {idx + 1}",
-            billable=True,
-        )
-        entries.append(entry)
-
-    data = {"time_entries[]": [str(entry.id) for entry in entries]}
-    resp = client.post(f"/invoices/{invoice.id}/generate-from-time", data=data)
-    assert resp.status_code == 302
-
-    invoice = Invoice.query.get(invoice.id)
-    items = list(invoice.items)
-    assert len(items) == 1
-    assert items[0].quantity == Decimal("10.00")
-
-    # All prepaid consumptions registered (50 hours = 180000 seconds)
-    consumptions = ClientPrepaidConsumption.query.filter_by(client_id=prepaid_client.id).all()
-    assert len(consumptions) == 3
-    assert sum(c.seconds_consumed for c in consumptions) == 50 * 3600
-
-    db.session.refresh(entries[0])
-    db.session.refresh(entries[1])
-    db.session.refresh(entries[2])
-    assert entries[0].billable is False
-    assert entries[1].billable is False
-    assert entries[2].billable is True
 
 
 # Payment Status Tracking Tests
@@ -2083,6 +1799,7 @@ def test_bulk_delete_invoices_makes_costs_and_expenses_billable_again(app, clien
 
 
 def _prepaid_draft_with_generated_items(client, user, invoice_number):
+    """A draft made in step 1 for March 2025: 3 h and 4 h of a client with 5 prepaid hours a month."""
     from factories import TimeEntryFactory
 
     prepaid_client = ClientFactory(
@@ -2093,7 +1810,11 @@ def _prepaid_draft_with_generated_items(client, user, invoice_number):
     )
     db.session.commit()
     project = ProjectFactory(
-        name="Prepaid Delete Project", client_id=prepaid_client.id, billable=True, hourly_rate=Decimal("100.00")
+        name="Prepaid Delete Project",
+        client_id=prepaid_client.id,
+        billable=True,
+        hourly_rate=Decimal("100.00"),
+        created_by=user.id,
     )
     db.session.commit()
     entries = []
@@ -2109,27 +1830,30 @@ def _prepaid_draft_with_generated_items(client, user, invoice_number):
             )
         )
     entry_ids = [entry.id for entry in entries]
-    invoice_id = _new_prepaid_draft(user, project, prepaid_client, invoice_number)
-    resp = client.post(
-        f"/invoices/{invoice_id}/generate-from-time", data={"time_entries[]": [str(i) for i in entry_ids]}
-    )
-    assert resp.status_code == 302
+    invoice_id = _new_prepaid_draft(client, prepaid_client, project)
     assert ClientPrepaidConsumption.query.filter_by(invoice_id=invoice_id).count() == 2
     return prepaid_client.id, project, entry_ids, invoice_id
 
 
-def _new_prepaid_draft(user, project, prepaid_client, invoice_number):
-    invoice = InvoiceFactory(
-        invoice_number=invoice_number,
-        project_id=project.id,
-        client_name=prepaid_client.name,
-        client_id=prepaid_client.id,
-        due_date=date.today() + timedelta(days=14),
-        created_by=user.id,
-        status="draft",
+def _new_prepaid_draft(client, prepaid_client, project):
+    """Step 1 for March 2025: the project's hours, one line per task."""
+    resp = client.post(
+        "/invoices/new",
+        data={
+            "client_id": prepaid_client.id,
+            "period": "custom",
+            "period_start": "2025-03-01",
+            "period_end": "2025-03-31",
+            "project_ids": [project.id],
+            "projects_touched": "1",
+            "hours_layout": "task",
+            "currency_code": "EUR",
+            "tax_rate": "0",
+        },
     )
-    db.session.commit()
-    return invoice.id
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
+    db.session.expire_all()
+    return Invoice.query.order_by(Invoice.id.desc()).first().id
 
 
 @pytest.mark.routes
@@ -2158,12 +1882,7 @@ def test_delete_draft_invoice_releases_prepaid_hours(app, client, user, bulk):
 
     # Invoicing the same entries again uses the 5 prepaid hours once and bills the remaining 2.
     prepaid_client = Client.query.get(client_id)
-    new_invoice_id = _new_prepaid_draft(user, project, prepaid_client, "INV-PREPAID-DEL-2")
-    resp = client.post(
-        f"/invoices/{new_invoice_id}/generate-from-time", data={"time_entries[]": [str(i) for i in entry_ids]}
-    )
-    assert resp.status_code == 302
-    db.session.expire_all()
+    new_invoice_id = _new_prepaid_draft(client, prepaid_client, project)
     consumptions = ClientPrepaidConsumption.query.filter_by(client_id=client_id).all()
     assert sum(c.seconds_consumed for c in consumptions) == 5 * 3600
     assert {c.invoice_id for c in consumptions} == {new_invoice_id}

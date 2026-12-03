@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from 'components/ui.html' import page_header %}
+
+{# /invoices/<id>/edit of an invoice that is no longer a draft: its lines are locked; the due date, notes and terms can still change #}
+{% block content %}
+{% set actions %}
+<div class="flex flex-wrap gap-2 items-center">
+    <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary" id="backToInvoice">{{ _('Back to the invoice') }}</a>
+    <a href="{{ url_for('invoices.duplicate_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary" id="duplicateInvoice"
+       title="{{ _('A new draft with the same lines') }}">{{ _('Duplicate') }}</a>
+    <a href="{{ url_for('invoices.export_invoice_csv', invoice_id=invoice.id) }}" class="btn btn-secondary" id="exportCsv">{{ _('Export CSV') }}</a>
+    {% if can_correct and not has_payments %}
+    <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, correct='reissue') }}" class="btn btn-secondary" id="cancelAndReissue"
+       title="{{ _('Opens on the invoice page') }}">{{ _('Cancel and reissue') }}</a>
+    {% endif %}
+</div>
+{% endset %}
+{{ page_header('fas fa-file-invoice', _('Invoice %(number)s', number=invoice.invoice_number), subtitle_text=_('Lines and amounts are locked. Notes, terms and due date can still change.'), actions_html=actions, breadcrumbs=[{'text': _('Invoices'), 'url': url_for('invoices.list_invoices')}, {'text': invoice.invoice_number}]) }}
+
+<div id="invoiceIssuedEdit" class="space-y-6" data-invoice-id="{{ invoice.id }}" data-status="{{ invoice.status }}">
+    <section id="issuedHeader" aria-label="{{ _('Who bills whom') }}" class="bg-card-light dark:bg-card-dark p-4 rounded-xl border border-border-light dark:border-border-dark shadow-sm text-sm">
+        <i class="fas fa-lock mr-1 text-text-muted-light dark:text-text-muted-dark" aria-hidden="true"></i>
+        <span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-100 text-xs font-semibold mr-1" id="issuedStatus">{{ _(invoice.status|capitalize) }}</span>
+        {{ seller.company_name }} &rarr; {{ invoice.display_client_name }}
+        &middot; <span id="issuedDisplayNumber">{{ invoice.display_number }}</span>
+        &middot; {{ _('issued %(date)s', date=invoice.issue_date|format_date) }}
+        {% if invoice.period_start and invoice.period_end %}&middot; {{ invoice.period_start|format_date }} – {{ invoice.period_end|format_date }}{% endif %}
+        &middot; {{ invoice.currency_code }}
+        &middot; {{ _('VAT') }} {{ (invoice.vat_category or 'S')|upper }} {{ "%.2f"|format(invoice.tax_rate or 0) }}%
+        {# As on the invoice page: the printed number when the client sees another one, and the series #}
+        {% if invoice.printed_differs or series_label %}
+        <p class="mt-1 text-text-muted-light dark:text-text-muted-dark" id="issuedNumberNote">{{ [_('printed as No. %(number)s', number=invoice.printed_number) if invoice.printed_differs else None, _('Series %(series)s', series=series_label) if series_label else None] | select | join(' · ') }}</p>
+        {% endif %}
+    </section>
+
+    <section id="issuedLines" aria-label="{{ _('Lines') }}" class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-sm overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-left text-text-muted-light dark:text-text-muted-dark">
+                    <th class="p-3">{{ _('Description') }}</th>
+                    <th class="p-3 text-right">{{ _('Quantity') }}</th>
+                    <th class="p-3 text-right">{{ _('Unit price') }}</th>
+                    <th class="p-3 text-right">{{ _('Amount') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr class="border-t border-border-light dark:border-border-dark align-top" data-line-id="{{ item.id }}">
+                    <td class="p-3 whitespace-pre-line">{{ item.description }}</td>
+                    <td class="p-3 text-right">{{ money(item.quantity) }}</td>
+                    <td class="p-3 text-right">{{ money(item.unit_price) }}</td>
+                    <td class="p-3 text-right">{{ money(item.total_amount) }} {{ invoice.currency_code }}</td>
+                </tr>
+                {% endfor %}
+                {% for good in goods %}
+                <tr class="border-t border-border-light dark:border-border-dark align-top" data-good-id="{{ good.id }}">
+                    <td class="p-3">{{ good.name }}{% if good.sku %} <span class="text-text-muted-light dark:text-text-muted-dark">({{ good.sku }})</span>{% endif %}</td>
+                    <td class="p-3 text-right">{{ money(good.quantity) }}</td>
+                    <td class="p-3 text-right">{{ money(good.unit_price) }}</td>
+                    <td class="p-3 text-right">{{ money(good.total_amount) }} {{ invoice.currency_code }}</td>
+                </tr>
+                {% endfor %}
+                {% for expense in expenses %}
+                <tr class="border-t border-border-light dark:border-border-dark align-top" data-expense-id="{{ expense.id }}">
+                    <td class="p-3">{{ expense.title }}</td>
+                    <td class="p-3 text-right">1.00</td>
+                    <td class="p-3 text-right">{{ money(expense.total_amount) }}</td>
+                    <td class="p-3 text-right">{{ money(expense.total_amount) }} {{ invoice.currency_code }}</td>
+                </tr>
+                {% endfor %}
+                {% if not items and not goods and not expenses %}
+                <tr><td class="p-3 text-text-muted-light dark:text-text-muted-dark" colspan="4">{{ _('No lines.') }}</td></tr>
+                {% endif %}
+            </tbody>
+            <tfoot>
+                <tr class="border-t border-border-light dark:border-border-dark">
+                    <td class="p-3 text-right" colspan="4">
+                        {% if invoice.discount_amount and invoice.discount_amount > 0 %}
+                        <span class="mr-6">{{ _('Discount') }} <strong>&minus;{{ money(invoice.discount_amount) }} {{ invoice.currency_code }}</strong></span>
+                        {% elif invoice.discount_percent and invoice.discount_percent > 0 %}
+                        <span class="mr-6">{{ _('Discount') }} <strong>{{ money(invoice.discount_percent) }}%</strong></span>
+                        {% endif %}
+                        <span class="mr-6">{{ _('VAT') }} {{ "%.2f"|format(invoice.tax_rate or 0) }}% <strong id="issuedTax">{{ money(invoice.tax_amount) }} {{ invoice.currency_code }}</strong></span>
+                        <span class="text-lg">{{ _('Total') }} <strong id="issuedTotal">{{ money(invoice.total_amount) }} {{ invoice.currency_code }}</strong></span>
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </section>
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark" id="correctLinks">
+        {% if can_correct and not has_payments %}
+        {{ _('To correct lines or amounts:') }}
+        <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, correct='reissue') }}" class="text-primary hover:underline" id="reissueLink">{{ _('Cancel and reissue') }}</a>
+        {{ _('or a') }}
+        <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, correct='credit') }}" class="text-primary hover:underline" id="creditNoteLink">{{ _('credit note') }}</a>.
+        {{ _('Both open on the invoice page.') }}
+        {% else %}
+        {{ _('To correct the amount:') }}
+        <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, correct='credit') }}" class="text-primary hover:underline" id="creditNoteLink">{{ _('a credit note') }}</a>,
+        {{ _('on the invoice page.') }}
+        {% endif %}
+    </p>
+
+    <form method="POST" action="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" id="stillEditable"
+          aria-labelledby="stillEditableTitle"
+          class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2 id="stillEditableTitle" class="md:col-span-2 text-lg font-semibold">{{ _('What can still change') }}</h2>
+        <label class="md:col-span-2 text-sm max-w-xs">{{ _('Due date') }}
+            <input type="date" name="due_date" value="{{ invoice.due_date.strftime('%Y-%m-%d') if invoice.due_date else '' }}" class="form-input w-full">
+        </label>
+        <label class="text-sm">{{ _('Notes') }}
+            <textarea name="notes" rows="4" class="form-input w-full">{{ invoice.notes or '' }}</textarea>
+        </label>
+        <label class="text-sm">{{ _('Terms') }}
+            <textarea name="terms" rows="4" class="form-input w-full">{{ invoice.terms or '' }}</textarea>
+        </label>
+        <p class="md:col-span-2 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('The PDF shows the new text. An invoice already sent is not sent again.') }}</p>
+        <div class="md:col-span-2 flex gap-2">
+            <button type="submit" class="btn btn-primary">{{ _('Save') }}</button>
+            <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary">{{ _('Back') }}</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

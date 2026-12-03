@@ -2439,6 +2439,11 @@ def edit_good(project_id, good_id):
         flash(_("You do not have permission to edit this extra good"), "error")
         return redirect(url_for("projects.view_project", project_id=project_id))
 
+    # A good on an issued invoice is part of what the invoice billed: it does not change any more
+    if good.invoice_id and good.invoice is not None and good.invoice.status != "draft":
+        flash(_("This good is on an issued invoice"), "error")
+        return redirect(url_for("projects.list_goods", project_id=project_id))
+
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         description = request.form.get("description", "").strip()

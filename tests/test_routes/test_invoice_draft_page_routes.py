@@ -488,6 +488,14 @@ def test_editing_a_line_marks_what_changed_and_recalculates(client, user, draft)
     assert Decimal(str(line.total_amount)) == Decimal("90.00")
     assert line.position == 7
 
+    # A new price is marked as edited by hand too, and the line follows it
+    resp = client.post(f"/invoices/{invoice.id}/lines/{line.id}", data={"unit_price": "45.00"}, headers=JSON)
+    assert resp.status_code == 200
+    db.session.expire_all()
+    line = InvoiceItem.query.get(line.id)
+    assert (line.description_edited, line.quantity_edited, line.price_edited) == (True, True, True)
+    assert Decimal(str(line.total_amount)) == Decimal("101.25")  # 2.50 h x 45.00, less 10%
+
 
 def test_deleting_a_line_returns_its_entries_to_unbilled(client, user, draft):
     _login(client, user)
@@ -503,27 +511,30 @@ def test_deleting_a_line_returns_its_entries_to_unbilled(client, user, draft):
     assert service.billing_state(TimeEntry.query.get(sync.id)) == UNBILLED
 
 
-def test_a_hand_hours_line_stays_one_after_the_full_edit_form(client, user, draft):
+def test_a_form_posted_to_edit_changes_nothing_on_the_draft(client, user, draft):
+    """The old edit form is gone: a form posted to /edit goes back to the draft page, nothing applied."""
     _login(client, user)
     invoice = draft["invoice"]
     InvoiceTimeService().add_manual_line(invoice, "CTO support", "4", "40", hours=True)
     db.session.commit()
     lines = _lines(invoice.id)
+    before = [(i.id, i.description, i.kind, i.quantity) for i in lines]
     data = {
         "client_name": invoice.client_name,
         "due_date": invoice.due_date.strftime("%Y-%m-%d"),
         "tax_rate": "0",
         "item_id[]": [str(i.id) for i in lines],
-        "description[]": [i.description for i in lines],
-        "quantity[]": [str(i.quantity) for i in lines],
+        "description[]": ["Changed" for _i in lines],
+        "quantity[]": ["99" for _i in lines],
         "unit_price[]": [str(i.unit_price) for i in lines],
         "item_time_entry_ids[]": [i.time_entry_ids or "" for i in lines],
     }
     resp = client.post(f"/invoices/{invoice.id}/edit", data=data)
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith(f"/invoices/{invoice.id}")
-    kinds = {i.description: i.kind for i in _lines(invoice.id)}
-    assert kinds["CTO support"] == LINE_KIND_MANUAL_HOURS
+    assert [(i.id, i.description, i.kind, i.quantity) for i in _lines(invoice.id)] == before
+    with client.session_transaction() as sess:
+        assert ("info", "Edit the draft on its page") in sess.get("_flashes", [])
 
 
 # ----------------------------------------------------------------------
@@ -880,23 +891,6 @@ def _api_token(user):
     return {"Authorization": f"Bearer {plain}"}
 
 
-def _drop_line_in_full_form(client, invoice, dropped):
-    keep = [item for item in _lines(invoice.id) if item.id != dropped.id]
-    return client.post(
-        f"/invoices/{invoice.id}/edit",
-        data={
-            "client_name": invoice.client_name,
-            "due_date": invoice.due_date.strftime("%Y-%m-%d"),
-            "tax_rate": "0",
-            "item_id[]": [str(i.id) for i in keep],
-            "description[]": [i.description for i in keep],
-            "quantity[]": [str(i.quantity) for i in keep],
-            "unit_price[]": [str(i.unit_price) for i in keep],
-            "item_time_entry_ids[]": [i.time_entry_ids or "" for i in keep],
-        },
-    )
-
-
 def _drop_line_by_api(client, user, invoice, dropped):
     keep = [item for item in _lines(invoice.id) if item.id != dropped.id]
     return client.put(
@@ -917,8 +911,7 @@ def _drop_line_by_api(client, user, invoice, dropped):
     )
 
 
-@pytest.mark.parametrize("path", ["full_form", "api_items"])
-def test_dropping_a_partly_prepaid_line_elsewhere_frees_its_prepaid_hours(client, user, prepaid, path):
+def test_dropping_a_partly_prepaid_line_by_the_api_frees_its_prepaid_hours(client, user, prepaid):
     # 3 prepaid hours: A takes 2, B takes 1 and bills 2 on its own line
     prepaid["client"].prepaid_hours_monthly = Decimal("3")
     db.session.commit()
@@ -929,16 +922,8 @@ def test_dropping_a_partly_prepaid_line_elsewhere_frees_its_prepaid_hours(client
     assert _ledger(b.id, invoice.id)[0].hours_consumed == Decimal("1.00")
     _login(client, user)
 
-    if path == "full_form":
-        resp = _drop_line_in_full_form(client, invoice, line_b)
-        assert resp.status_code == 302
-        with client.session_transaction() as sess:
-            assert ("warning", "Prepaid hours were freed. Rebuild from step 1 to apply them.") in sess.get(
-                "_flashes", []
-            )
-    else:
-        resp = _drop_line_by_api(client, user, invoice, line_b)
-        assert resp.status_code == 200, resp.get_data(as_text=True)
+    resp = _drop_line_by_api(client, user, invoice, line_b)
+    assert resp.status_code == 200, resp.get_data(as_text=True)
 
     db.session.expire_all()
     entry = TimeEntry.query.get(b.id)
@@ -965,22 +950,14 @@ def _plan_of_three(prepaid):
     return invoice, a, b, c
 
 
-def _generate(client, user, invoice, entries, path):
-    """Rebuild the draft's hours from ``entries`` one line per entry: by the API (replace) or the page."""
-    if path == "api":
-        resp = client.post(
-            f"/api/v1/invoices/{invoice.id}/generate-from-time",
-            json={"time_entry_ids": [e.id for e in entries], "replace_existing": True, "hours_layout": "detailed"},
-            headers=_api_token(user),
-        )
-        assert resp.status_code == 200, resp.get_data(as_text=True)
-    else:
-        _login(client, user)
-        resp = client.post(
-            f"/invoices/{invoice.id}/generate-from-time",
-            data={"time_entries[]": [str(e.id) for e in entries], "hours_layout": "detailed"},
-        )
-        assert resp.status_code == 302
+def _generate(client, user, invoice, entries):
+    """Rebuild the draft's hours from ``entries`` one line per entry, by the API (replace)."""
+    resp = client.post(
+        f"/api/v1/invoices/{invoice.id}/generate-from-time",
+        json={"time_entry_ids": [e.id for e in entries], "replace_existing": True, "hours_layout": "detailed"},
+        headers=_api_token(user),
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
     db.session.expire_all()
 
 
@@ -994,11 +971,10 @@ def _link_hours(invoice_id, entry):
 
 
 @pytest.mark.parametrize("listed", ["b_c", "a_b_c"])
-@pytest.mark.parametrize("path", ["api", "page"])
-def test_replacing_lines_bills_only_the_hours_prepaid_did_not_cover(client, user, prepaid, path, listed):
+def test_replacing_lines_bills_only_the_hours_prepaid_did_not_cover(client, user, prepaid, listed):
     invoice, a, b, c = _plan_of_three(prepaid)
 
-    _generate(client, user, invoice, [b, c] if listed == "b_c" else [a, b, c], path)
+    _generate(client, user, invoice, [b, c] if listed == "b_c" else [a, b, c])
 
     # B bills the 2 hours left after its prepaid hour, and its link says the same
     line_b = _line_of(invoice.id, b)
@@ -1018,7 +994,7 @@ def test_replacing_lines_bills_only_the_hours_prepaid_did_not_cover(client, user
 def test_replacing_lines_without_the_entry_gives_back_its_prepaid_hours(client, user, prepaid):
     invoice, a, b, c = _plan_of_three(prepaid)
 
-    _generate(client, user, invoice, [c], "api")
+    _generate(client, user, invoice, [c])
 
     entry = TimeEntry.query.get(b.id)
     assert _line_of(invoice.id, b) is None
@@ -1034,7 +1010,7 @@ def test_replacing_lines_of_a_client_without_prepaid_hours_bills_every_hour(clie
     b, c = prepaid["entry"](4, 3), prepaid["entry"](5, 2)
     invoice = prepaid["draft_with"]([b])
 
-    _generate(client, user, invoice, [b, c], "api")
+    _generate(client, user, invoice, [b, c])
 
     assert Decimal(str(_line_of(invoice.id, b).quantity)) == Decimal("3.00")
     assert _link_hours(invoice.id, b) == [(False, Decimal("3.00"))]
@@ -1159,9 +1135,11 @@ def test_template_with_an_unknown_placeholder_answers_a_fixed_text(client, user,
 def test_template_fields_take_several_lines_on_every_page(client, user, draft):
     _login(client, user)
     invoice = draft["invoice"]
-    for url in (f"/invoices/new?client_id={invoice.client_id}", f"/invoices/{invoice.id}/generate-from-time"):
+    for url in (f"/invoices/new?client_id={invoice.client_id}", f"/invoices/{invoice.id}/step-1"):
         page = client.get(url).get_data(as_text=True)
         assert '<textarea id="line_template" name="line_template"' in page, url
+    page = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert '<textarea id="lineTemplate" name="line_template"' in page
 
 
 def test_draft_error_texts_are_literals_babel_extracts():

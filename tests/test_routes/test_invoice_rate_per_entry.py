@@ -1,4 +1,4 @@
-"""Hourly rate per time entry: UI, API and "Invoice unbilled" build the same lines."""
+"""Hourly rate per time entry: step 1, the API and "Invoice unbilled" build the same lines."""
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -27,6 +27,29 @@ def _token_headers(user):
     return {"Authorization": f"Bearer {plain}", "Content-Type": "application/json"}
 
 
+def _step_one_form(cl, project, start, end, **fields):
+    data = {
+        "client_id": cl.id,
+        "period": "custom",
+        "period_start": start,
+        "period_end": end,
+        "project_ids": [project.id],
+        "projects_touched": "1",
+        "currency_code": "EUR",
+        "tax_rate": "0",
+    }
+    data.update(fields)
+    return data
+
+
+def _step_one(client, cl, project, start, end, **fields):
+    """Step 1 of a new invoice for the project and period; the new draft."""
+    resp = client.post("/invoices/new", data=_step_one_form(cl, project, start, end, **fields))
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
+    db.session.expire_all()
+    return Invoice.query.order_by(Invoice.id.desc()).first()
+
+
 def _lines(invoice):
     return sorted(
         (item.description, Decimal(str(item.quantity)), Decimal(str(item.unit_price)), Decimal(str(item.total_amount)))
@@ -38,7 +61,7 @@ def _lines(invoice):
 def rate_change(app, user):
     """Project at 100, the user's own rate 120 from the 15th; entries on the 10th, 20th and a 20-minute one."""
     cl = ClientFactory(name="Rate Client", default_hourly_rate=Decimal("80.00"))
-    project = ProjectFactory(name="Rate Project", client_id=cl.id, hourly_rate=Decimal("100.00"))
+    project = ProjectFactory(name="Rate Project", client_id=cl.id, hourly_rate=Decimal("100.00"), created_by=user.id)
     # Every path uses the project's last layout: one line per project (and rate)
     project.last_hours_layout = "project"
     project.last_line_template = "{project}"
@@ -91,15 +114,9 @@ def test_ui_api_and_client_unbilled_build_the_same_lines(app, client, user, rate
     db.session.delete(unbilled_invoice)
     db.session.commit()
 
+    # Step 1, with the project's last layout and template
     _login(client, user)
-    ui_invoice = InvoiceFactory(project_id=project.id, client_id=cl.id, created_by=user.id, tax_rate=Decimal("0"))
-    db.session.commit()
-    resp = client.post(
-        f"/invoices/{ui_invoice.id}/generate-from-time",
-        data={"time_entries[]": [str(i) for i in entry_ids]},
-    )
-    assert resp.status_code == 302
-    ui_invoice = Invoice.query.get(ui_invoice.id)
+    ui_invoice = _step_one(client, cl, project, "2026-03-01", "2026-03-31", hours_layout="project", line_template="")
     assert _lines(ui_invoice) == EXPECTED
 
     # An entry is on one invoice at a time: drop this draft so the next path can bill the same entries
@@ -172,7 +189,7 @@ def test_twenty_minutes_is_33_in_line_total_and_pdf(app, client, user):
 
 def test_missing_rate_warns_in_ui_and_api(app, client, user):
     cl = ClientFactory(name="No Rate Client", default_hourly_rate=None)
-    project = ProjectFactory(name="No Rate Project", client_id=cl.id, hourly_rate=None)
+    project = ProjectFactory(name="No Rate Project", client_id=cl.id, hourly_rate=None, created_by=user.id)
     db.session.commit()
     start = datetime(2026, 3, 10, 9, 0)
     entry = TimeEntryFactory(
@@ -189,20 +206,18 @@ def test_missing_rate_warns_in_ui_and_api(app, client, user):
     preview = InvoiceService().get_client_unbilled_invoice_preview(cl.id)
     assert preview["rate_warnings"] == [f"1.50 h were added at 0: no hourly rate for No Rate Project / {who}"]
 
+    # Step 1 warns before the draft is made, and the draft lists the line at 0 before it is issued
     _login(client, user)
-    inv = InvoiceFactory(project_id=project.id, client_id=cl.id, created_by=user.id)
-    db.session.commit()
-    resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
-        data={"time_entries[]": [str(entry.id)]},
-        follow_redirects=False,
-    )
-    assert resp.status_code == 302
-    with client.session_transaction() as sess:
-        flashes = sess.get("_flashes", [])
-    assert ("warning", f"1.50 h were added at 0: no hourly rate for No Rate Project / {who}") in flashes
+    form = _step_one_form(cl, project, "2026-03-01", "2026-03-31", hours_layout="project", line_template="")
+    resp = client.post("/invoices/step-1/summary", json=form)
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:2000]
+    warnings = resp.get_json()["html"]["warnings"]
+    assert f"No hourly rate for No Rate Project / {who}: 1.50 h will be billed at 0." in warnings
+    inv = _step_one(client, cl, project, "2026-03-01", "2026-03-31", hours_layout="project", line_template="")
     (item,) = list(Invoice.query.get(inv.id).items)
     assert Decimal(str(item.unit_price)) == Decimal("0")
+    page = client.get(f"/invoices/{inv.id}").get_data(as_text=True)
+    assert 'id="beforeIssue"' in page and item.description in page
 
     # An entry is on one invoice at a time: drop this draft so the next path can bill the same entries
     db.session.delete(Invoice.query.get(inv.id))

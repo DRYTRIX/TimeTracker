@@ -124,12 +124,15 @@ class TestInvoiceCurrencyFix:
                 "/login", data={"username": "testuser", "password": "password123"}, follow_redirects=True
             )
 
-            # Create invoice via route
+            # Create invoice via step 1 (no currency posted)
             response = client_fixture.post(
-                "/invoices/create",
+                "/invoices/new",
                 data={
-                    "project_id": test_project.id,
-                    "client_name": test_client_model.name,
+                    "client_id": test_client_model.id,
+                    "period": "this_month",
+                    "project_ids": [test_project.id],
+                    "projects_touched": "1",
+                    "hours_layout": "none",
                     "client_email": test_client_model.email,
                     "due_date": (date.today() + timedelta(days=30)).strftime("%Y-%m-%d"),
                     "tax_rate": "0",

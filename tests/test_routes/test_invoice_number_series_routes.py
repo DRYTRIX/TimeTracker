@@ -1,6 +1,6 @@
 """Number series on the screens and on every path that issues an invoice.
 
-Step 1 and the old form make DRAFT-<id> drafts (or "Set number now"); Mark as issued, Send, bulk
+Step 1 makes DRAFT-<id> drafts (or "Set number now"); Mark as issued, Send, bulk
 status, payments, Peppol, SDI and the API give the series number when the invoice leaves draft. A
 printed number the client already has asks first (409 with the dialog's texts) and can be issued anyway.
 The legal entity page edits the default series and the series by client.
@@ -301,6 +301,54 @@ def test_e_invoice_with_a_repeat_is_not_sent(app, project, test_client, user, se
     assert "issue the invoice with Mark as issued first" in message
 
 
+# --- editing: the draft page, the issued invoice's page, Duplicate ---------------------------------------
+
+
+def test_draft_page_by_edit_has_the_number_row_and_more_actions(
+    app, authenticated_client, project, test_client, user, series
+):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    html = authenticated_client.get(f"/invoices/{draft.id}/edit").get_data(as_text=True)
+    assert 'data-expected-number="CLIENTA-20"' in html and "assigned when issued" in html
+    assert 'id="draftMoreActions"' in html and 'data-show-panel="addGoods"' in html
+    assert "Edit all fields" not in html
+    assert "ttPostIssuing" in html  # Mark as issued checks the printed number
+    resp = _mark_issued(authenticated_client, draft)
+    assert resp.status_code == 200 and resp.get_json()["success"], resp.get_json()
+    db.session.refresh(draft)
+    assert (draft.invoice_number, draft.printed_number) == ("CLIENTA-20", "20")
+
+
+def test_issued_edit_page_shows_the_printed_number_and_the_series(
+    app, authenticated_client, project, test_client, user, series
+):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    assert _mark_issued(authenticated_client, draft).get_json()["success"]
+    html = authenticated_client.get(f"/invoices/{draft.id}/edit").get_data(as_text=True)
+    assert 'id="stillEditable"' in html
+    assert "Invoice CLIENTA-20" in html  # the title, as on the invoice page
+    assert '<span id="issuedDisplayNumber">20</span>' in html  # what the client sees
+    note = html.split('id="issuedNumberNote">', 1)[1].split("</p>", 1)[0]
+    assert "printed as No. 20" in note and "Series" in note
+
+
+def test_duplicate_opens_the_copy_on_its_draft_page(app, authenticated_client, project, test_client, user, series):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    assert _mark_issued(authenticated_client, draft).get_json()["success"]
+    resp = authenticated_client.get(f"/invoices/{draft.id}/duplicate")
+    assert resp.status_code == 302
+    copy = _newest()
+    assert copy.id != draft.id and copy.status == "draft"
+    # Duplicate does not carry From: the copy takes a Settings number, not DRAFT-… and not the series'
+    assert not copy.invoice_number.startswith(("DRAFT-", "CLIENTA-"))
+    assert copy.number_series_id is None and copy.billing_entity_id is None
+    assert resp.headers["Location"].endswith(f"/invoices/{copy.id}")
+    html = authenticated_client.get(resp.headers["Location"]).get_data(as_text=True)
+    assert 'id="invoiceDraft"' in html and copy.invoice_number in html
+    db.session.refresh(draft)
+    assert (draft.invoice_number, draft.status) == ("CLIENTA-20", "issued")  # the original keeps its number
+
+
 # --- creating drafts -----------------------------------------------------------------------------------
 
 
@@ -327,11 +375,15 @@ def _newest():
 
 
 def test_step_one_makes_a_placeholder_draft(app, authenticated_client, project, test_client, series):
-    resp = authenticated_client.post("/invoices/new", data=_step_one(project, test_client, series.billing_entity))
+    data = _step_one(project, test_client, series.billing_entity, invoice_number="ignored-without-set-now")
+    resp = authenticated_client.post("/invoices/new", data=data)
     assert resp.status_code == 302
     inv = _newest()
     assert inv.invoice_number == f"DRAFT-{inv.id}"
     assert billing.last_seq(series, 0) == 19
+    with authenticated_client.session_transaction() as flask_session:
+        flashes = [text for _, text in flask_session.get("_flashes", [])]
+    assert any(text.startswith(f"Draft DRAFT-{inv.id} created") for text in flashes)  # the number after the commit
 
 
 def test_step_one_shows_the_number_row_for_an_entity_without_a_number_format(
@@ -392,25 +444,6 @@ def test_step_one_set_number_now_taken_is_refused(app, authenticated_client, pro
     resp = authenticated_client.post("/invoices/new", data=data)
     assert resp.status_code == 409
     assert Invoice.query.count() == before
-
-
-def test_old_create_form_makes_a_placeholder_draft(app, authenticated_client, project, test_client, series):
-    authenticated_client.post(
-        "/invoices/create",
-        data={
-            "project_id": project.id,
-            "client_name": test_client.name,
-            "due_date": (date.today() + timedelta(days=30)).isoformat(),
-            "currency_code": "EUR",
-            "billing_entity_id": series.billing_entity_id,
-            "invoice_number": "ignored-without-set-now",
-        },
-    )
-    inv = _newest()
-    assert inv.invoice_number == f"DRAFT-{inv.id}"
-    with authenticated_client.session_transaction() as flask_session:
-        flashes = [text for _, text in flask_session.get("_flashes", [])]
-    assert f"Invoice DRAFT-{inv.id} created successfully" in flashes  # not the DRAFT-<random> before the commit
 
 
 def test_client_is_notified_when_issued_not_when_the_draft_is_made(
@@ -782,7 +815,7 @@ def test_pages_render(app, admin_authenticated_client, project, test_client, adm
         "/invoices/new?client_id=%d" % test_client.id: "seriesNumberBox",
         f"/invoices/{draft.id}/step-1": "The draft itself is DRAFT-",
         f"/invoices/{set_now.id}/step-1": "Assign from the series when issued",
-        f"/invoices/create?project_id={project.id}": "seriesNumberBox",
+        f"/invoices/new?project_id={project.id}": "seriesNumberBox",
         f"/admin/legal-entities/{entity.id}/series/new": "Any legal entity of this client",
         f"/admin/legal-entities/{entity.id}/series/{series.id}": "Next invoice to",
         f"/invoices/{draft.id}?view=full": "ttPostIssuing",

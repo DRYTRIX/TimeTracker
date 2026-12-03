@@ -1,16 +1,16 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from factories import ClientFactory, InvoiceFactory, ProjectFactory, TimeEntryFactory
+from factories import ClientFactory, ProjectFactory, TimeEntryFactory
 
 from app import db
-from app.models import Client, Invoice, Project, TimeEntry
 
 
 @pytest.mark.smoke
-def test_prepaid_hours_summary_display(app, client, user):
-    """Smoke test to ensure prepaid hours summary renders on generate-from-time page."""
+def test_prepaid_hours_summary_display(app, client, admin_user):
+    user = admin_user
+    """Smoke test to ensure prepaid hours summary renders on step 1 of a new invoice."""
     with client.session_transaction() as sess:
         sess["_user_id"] = str(user.id)
         sess["_fresh"] = True
@@ -25,23 +25,20 @@ def test_prepaid_hours_summary_display(app, client, user):
     )
     db.session.commit()
 
-    invoice = InvoiceFactory(
-        invoice_number="INV-SMOKE-001",
-        project_id=project.id,
-        client_name=prepaid_client.name,
-        client_id=prepaid_client.id,
-        due_date=date.today() + timedelta(days=14),
-        created_by=user.id,
-        status="draft",
-    )
-    db.session.commit()
-
     start = datetime.utcnow() - timedelta(hours=5)
     end = datetime.utcnow()
     TimeEntryFactory(user_id=user.id, project_id=project.id, start_time=start, end_time=end, billable=True)
 
-    response = client.get(f"/invoices/{invoice.id}/generate-from-time")
+    response = client.post(
+        "/invoices/step-1/summary",
+        json={
+            "client_id": prepaid_client.id,
+            "period": "this_month",
+            "project_ids": [project.id],
+            "projects_touched": "1",
+        },
+    )
     assert response.status_code == 200
-    html = response.get_data(as_text=True)
-    assert "Prepaid Hours Overview" in html
-    assert "Monthly Prepaid Hours" not in html  # ensure we are on the summary, not the form
+    hours = response.get_json()["html"]["hours"]
+    assert "50.00 h per month, resets on the 1st." in hours
+    assert "of 50.00 left" in hours

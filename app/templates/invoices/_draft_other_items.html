@@ -1,40 +1,120 @@
 {# Other items: lines typed in (fixed fee, retainer), goods. Expenses and project costs have their own blocks. #}
 <section id="other-items" class="space-y-2">
-    <h2 class="text-lg font-semibold">{{ _('Other items') }} <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('fixed fees and anything typed by hand') }}</span></h2>
+    <h2 class="text-lg font-semibold">{{ _('Other items') }} <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('fixed fees and anything typed by hand; goods – More actions → Add goods') }}</span></h2>
     <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-sm">
         {% for line in other_lines %}
             {% include 'invoices/_draft_line.html' %}
         {% endfor %}
 
-        {% if goods %}
-        <div class="border-t border-border-light dark:border-border-dark p-4" id="draftGoods">
-            <h3 class="text-sm font-semibold mb-2">{{ _('Extra goods') }}</h3>
-            <table class="w-full text-sm">
-                <tbody>
-                    {% for good in goods %}
-                    <tr class="border-t border-border-light dark:border-border-dark first:border-t-0">
-                        <td class="p-1">{{ good.name }}{% if good.sku %} <span class="text-text-muted-light dark:text-text-muted-dark">({{ good.sku }})</span>{% endif %}</td>
-                        <td class="p-1 text-right">{{ money(good.quantity) }}</td>
-                        <td class="p-1 text-right">{{ money(good.unit_price) }}</td>
-                        <td class="p-1 text-right font-semibold">{{ money(good.total_amount) }} {{ invoice.currency_code }}</td>
-                    </tr>
+        {% if show_goods %}
+        <div class="border-t border-border-light dark:border-border-dark" id="draftGoods">
+            <h3 class="px-4 pt-3 text-sm font-semibold">{{ _('Goods') }}
+                <span class="font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('goods of the invoice’s projects and goods added to this invoice') }}</span>
+            </h3>
+            {% for good in goods %}
+            <div class="draft-line border-t border-border-light dark:border-border-dark p-4 first:border-t-0" id="good-{{ good.id }}" data-line-id="good-{{ good.id }}" data-kind="good">
+                <form method="POST" action="{{ url_for('invoices.draft_update_good', invoice_id=invoice.id, good_id=good.id) }}" data-line-form id="good-form-{{ good.id }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ _('Save') }}</button>
+                    <div class="grid grid-cols-12 gap-3 items-start">
+                        <div class="col-span-12 md:col-span-6">
+                            <label class="sr-only" for="good-name-{{ good.id }}">{{ _('Name') }}</label>
+                            <input id="good-name-{{ good.id }}" type="text" name="name" value="{{ good.name }}" maxlength="200" required class="form-input w-full">
+                            {% if good.project_id %}<span class="inline-block mt-1 text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700" data-badge="project-good">{{ _('from project %(name)s', name=good.project.name if good.project else '') }}</span>{% endif %}
+                        </div>
+                        <div class="col-span-4 md:col-span-2">
+                            <label class="sr-only" for="good-quantity-{{ good.id }}">{{ _('Quantity') }}</label>
+                            <input id="good-quantity-{{ good.id }}" type="text" inputmode="decimal" name="quantity" value="{{ money(good.quantity) }}" class="form-input w-full text-right">
+                        </div>
+                        <div class="col-span-4 md:col-span-2">
+                            <label class="sr-only" for="good-price-{{ good.id }}">{{ _('Unit price') }}</label>
+                            <input id="good-price-{{ good.id }}" type="text" inputmode="decimal" name="unit_price" value="{{ money(good.unit_price) }}" class="form-input w-full text-right">
+                        </div>
+                        <div class="col-span-4 md:col-span-2 flex items-start justify-end gap-2">
+                            <span class="font-semibold pt-2 whitespace-nowrap" data-field="amount">{{ money(good.total_amount) }} {{ invoice.currency_code }}</span>
+                            <button type="submit" formaction="{{ url_for('invoices.draft_remove_good', invoice_id=invoice.id, good_id=good.id) }}"
+                                    class="px-2 py-1 border border-border-light dark:border-border-dark rounded hover:bg-background-light dark:hover:bg-background-dark"
+                                    title="{{ _('Take the good off the invoice') }}" aria-label="{{ _('Take the good off the invoice') }}" data-delete-line
+                                    data-confirm="{{ _('Take this good off the invoice? It goes back to its project.') if good.project_id else _('Remove this good?') }}">&times;</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 mt-2 text-sm">
+                        <details class="relative">
+                            <summary class="cursor-pointer text-text-muted-light dark:text-text-muted-dark list-none"><i class="fas fa-ellipsis-h mr-1"></i>{{ _('description, SKU, category') }}</summary>
+                            <div class="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2 p-3 rounded-lg bg-background-light dark:bg-background-dark">
+                                <label class="text-xs md:col-span-3">{{ _('Description') }}
+                                    <textarea name="description" rows="2" class="form-input w-full">{{ good.description or '' }}</textarea>
+                                </label>
+                                <label class="text-xs">{{ _('SKU') }}
+                                    <input type="text" name="sku" value="{{ good.sku or '' }}" maxlength="100" class="form-input w-full">
+                                </label>
+                                <label class="text-xs">{{ _('Category') }}
+                                    <select name="category" class="form-input w-full">
+                                        {% for key in good_categories %}<option value="{{ key }}" {% if good.category == key %}selected{% endif %}>{{ _(key|capitalize) }}</option>{% endfor %}
+                                    </select>
+                                </label>
+                            </div>
+                        </details>
+                        <button type="submit" class="btn btn-secondary btn-sm" data-line-save>{{ _('Save') }}</button>
+                    </div>
+                </form>
+            </div>
+            {% endfor %}
+
+            {% if goods_available %}
+            <form method="POST" action="{{ url_for('invoices.draft_add_project_goods', invoice_id=invoice.id) }}" id="addProjectGoods"
+                  class="border-t border-border-light dark:border-border-dark p-4 text-sm" data-draft-form data-once>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <fieldset>
+                    <legend class="font-semibold mb-2">{{ _('Goods of the project, not on an invoice yet') }}</legend>
+                    {% for row in goods_available %}
+                    {% set good = row.good %}
+                    <label class="flex items-center gap-3 min-h-[44px] {{ '' if row.same_currency else 'opacity-60' }}" data-available-good="{{ good.id }}">
+                        <input type="checkbox" name="good_ids[]" value="{{ good.id }}" class="w-5 h-5" {% if not row.same_currency %}disabled aria-describedby="good-currency-{{ good.id }}"{% endif %}>
+                        <span class="flex-1">{{ good.name }}{% if good.sku %} ({{ good.sku }}){% endif %} &middot; {{ _(good.category|capitalize) }}</span>
+                        <span class="text-text-muted-light dark:text-text-muted-dark whitespace-nowrap">{{ money(good.quantity) }} &times; {{ money(good.unit_price) }} = {{ money(good.total_amount) }} {{ good.currency_code }}</span>
+                        {% if not row.same_currency %}<span class="text-xs text-amber-700" id="good-currency-{{ good.id }}">{{ _('Other currency: %(currency)s', currency=good.currency_code) }}</span>{% endif %}
+                    </label>
                     {% endfor %}
-                </tbody>
-            </table>
-            <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">
-                <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="text-primary hover:underline">{{ _('Edit goods in all fields') }}</a>
-            </p>
+                </fieldset>
+                <button type="submit" class="btn btn-secondary mt-2">{{ _('Add selected') }}</button>
+            </form>
+            {% endif %}
         </div>
         {% endif %}
 
-        {% if costs_count %}
-        <div class="border-t border-border-light dark:border-border-dark p-4 text-sm" id="draftExpensesNote">
-            {{ ngettext('%(num)d project cost is billed by a line above that is not linked to it.', '%(num)d project costs are billed by lines above that are not linked to them.', costs_count) }}
-            <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="text-primary hover:underline">{{ _('Edit them in all fields') }}</a>
-        </div>
-        {% endif %}
+        <form method="POST" action="{{ url_for('invoices.draft_add_good', invoice_id=invoice.id) }}" id="addGoods"
+              class="hidden border-t border-border-light dark:border-border-dark p-4 grid grid-cols-12 gap-3" data-draft-form aria-labelledby="addGoodsTitle">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3 id="addGoodsTitle" class="col-span-12 text-sm font-semibold">{{ _('Add goods') }}
+                <span class="font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('a good of this invoice, in %(currency)s; a project’s goods are added on its Goods page', currency=invoice.currency_code) }}</span>
+            </h3>
+            <label class="col-span-12 md:col-span-6 text-sm">{{ _('Name') }}
+                <input type="text" name="name" maxlength="200" required class="form-input w-full">
+            </label>
+            <label class="col-span-4 md:col-span-2 text-sm">{{ _('Quantity') }}
+                <input type="text" inputmode="decimal" name="quantity" value="1.00" required class="form-input w-full text-right">
+            </label>
+            <label class="col-span-4 md:col-span-2 text-sm">{{ _('Unit price') }}
+                <input type="text" inputmode="decimal" name="unit_price" required class="form-input w-full text-right">
+            </label>
+            <label class="col-span-4 md:col-span-2 text-sm">{{ _('Category') }}
+                <select name="category" class="form-input w-full">
+                    {% for key in good_categories %}<option value="{{ key }}">{{ _(key|capitalize) }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="col-span-12 md:col-span-8 text-sm">{{ _('Description') }}
+                <textarea name="description" rows="2" class="form-input w-full"></textarea>
+            </label>
+            <label class="col-span-6 md:col-span-2 text-sm">{{ _('SKU') }}
+                <input type="text" name="sku" maxlength="100" class="form-input w-full">
+            </label>
+            <div class="col-span-6 md:col-span-2 flex items-end">
+                <button type="submit" class="btn btn-primary w-full">{{ _('Add goods') }}</button>
+            </div>
+        </form>
 
-        {% if not other_lines and not goods and not costs_count %}
+        {% if not other_lines and not show_goods %}
         <p class="p-4 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('No other items.') }}</p>
         {% endif %}
 

@@ -1,4 +1,4 @@
-"""Invoice edit form: inline expense categories come from the expense categories."""
+"""Expense and cost categories on an invoice come from the expense categories directory."""
 
 import pytest
 from factories import ExpenseCategoryFactory
@@ -8,33 +8,36 @@ from app import db
 pytestmark = [pytest.mark.unit, pytest.mark.routes, pytest.mark.invoices]
 
 
-def test_invoice_edit_lists_expense_categories_from_directory(authenticated_client, invoice, expense):
-    ExpenseCategoryFactory(name="Travel", code="TRAVEL")
+def test_draft_page_names_expense_categories_from_directory(authenticated_client, invoice, expense):
+    category = ExpenseCategoryFactory(name="Travel", code="TRAVEL")
     ExpenseCategoryFactory(name="Client gifts", code="gifts")
     expense.mark_as_invoiced(invoice.id)
     db.session.commit()
 
-    resp = authenticated_client.get(f"/invoices/{invoice.id}/edit")
+    resp = authenticated_client.get(f"/invoices/{invoice.id}")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert 'name="expense_category[]"' in html
-    # A category added in the admin shows up as an option
-    assert "Client gifts" in html
     # The expense's string "travel" matches the category by code, ignoring case
-    assert 'value="TRAVEL" selected' in html
+    assert 'data-field="category">Travel</td>' in html
+
+    # The name comes from the directory: renamed there, renamed on the draft
+    category.name = "Business travel"
+    db.session.commit()
+    html = authenticated_client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert 'data-field="category">Business travel</td>' in html
 
 
-def test_invoice_edit_keeps_unknown_expense_category(authenticated_client, invoice, expense):
+def test_draft_page_keeps_unknown_expense_category(authenticated_client, invoice, expense):
     expense.category = "marketing"
     expense.mark_as_invoiced(invoice.id)
     db.session.commit()
 
-    resp = authenticated_client.get(f"/invoices/{invoice.id}/edit")
+    resp = authenticated_client.get(f"/invoices/{invoice.id}")
     assert resp.status_code == 200
-    assert 'value="marketing" selected' in resp.get_data(as_text=True)
+    assert 'data-field="category">Marketing</td>' in resp.get_data(as_text=True)
 
 
-def test_generate_from_time_shows_cost_category_name(authenticated_client, invoice, project, user):
+def test_step_one_shows_cost_category_name(authenticated_client, invoice, project, user):
     from datetime import date
     from decimal import Decimal
 
@@ -54,6 +57,16 @@ def test_generate_from_time_shows_cost_category_name(authenticated_client, invoi
     db.session.add(cost)
     db.session.commit()
 
-    resp = authenticated_client.get(f"/invoices/{invoice.id}/generate-from-time")
-    assert resp.status_code == 200
-    assert "Server rent (Hosting)" in resp.get_data(as_text=True)
+    resp = authenticated_client.post(
+        "/invoices/step-1/summary",
+        json={
+            "client_id": project.client_id,
+            "period": "this_month",
+            "project_ids": [project.id],
+            "projects_touched": "1",
+        },
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:2000]
+    costs = resp.get_json()["html"]["costs"]
+    assert "Server rent" in costs
+    assert '<td class="p-1">Hosting</td>' in costs
