@@ -111,6 +111,8 @@
         </div>
         {% endif %}
 
+        {% include "partials/_census_consent.html" %}
+
         {% if current_user.is_authenticated %}
         <script nonce="{{ csp_nonce() }}">
             window.__TT_SYSTEM_INSTANCE_ID = {{ (system_instance_id or '')|tojson }};
@@ -320,7 +322,6 @@
             const sidebar = document.getElementById('sidebar');
             const main = document.getElementById('mainContent');
             const collapseBtn = document.getElementById('sidebarCollapseBtn');
-            const desktopBtn = document.getElementById('desktopSidebarBtn');
             const mobileBtn = document.getElementById('mobileSidebarBtn');
             let flyout;
 
@@ -362,9 +363,8 @@
                 applyCollapsed(saved === 'true');
             } catch(_) {}
 
-            // Desktop toggle (sidebar header + topbar expand)
+            // Desktop toggle (sidebar header only)
             collapseBtn && collapseBtn.addEventListener('click', toggleDesktopSidebar);
-            desktopBtn && desktopBtn.addEventListener('click', toggleDesktopSidebar);
 
             // Mobile toggle with backdrop and proper close handlers
             let backdrop = null;

@@ -882,15 +882,6 @@ html[dir="rtl"] #mainContent { margin-left: 0; margin-right: 16rem; }
     padding-right: 0.5rem !important;
     overflow-x: hidden;
 }
-/* Desktop topbar expand control: only when sidebar is collapsed (md+) */
-#desktopSidebarBtn {
-    display: none;
-}
-@media (min-width: 768px) {
-    .sidebar-collapsed #desktopSidebarBtn {
-        display: inline-flex;
-    }
-}
 .sidebar-collapsed #sidebar ul[id$="Dropdown"] { display: none !important; }
 .sidebar-collapsed #sidebar .sidebar-nav-item {
     justify-content: center;
