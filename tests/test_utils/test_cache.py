@@ -157,27 +157,34 @@ class TestCacheIntegration:
             assert isinstance(cache, InMemoryCache)
 
     def test_cache_decorator(self):
-        """Test the @cached decorator"""
-        from app.utils.cache import cached
+        """Test the @cached decorator against an isolated in-memory cache."""
+        import app.utils.cache as cache_module
+        from app.utils.cache import InMemoryCache, cached
 
+        previous_cache = cache_module._cache
+        cache_module._cache = InMemoryCache(default_ttl=3600)
         call_count = [0]
 
-        @cached(ttl=60, key_prefix="test")
-        def expensive_function(x, y):
-            call_count[0] += 1
-            return x + y
+        try:
 
-        # First call should execute function
-        result1 = expensive_function(1, 2)
-        assert result1 == 3
-        assert call_count[0] == 1
+            @cached(ttl=60, key_prefix="test")
+            def expensive_function(x, y):
+                call_count[0] += 1
+                return x + y
 
-        # Second call should use cache
-        result2 = expensive_function(1, 2)
-        assert result2 == 3
-        assert call_count[0] == 1  # Should not increment
+            # First call should execute function
+            result1 = expensive_function(1, 2)
+            assert result1 == 3
+            assert call_count[0] == 1
 
-        # Different args should execute again
-        result3 = expensive_function(2, 3)
-        assert result3 == 5
-        assert call_count[0] == 2
+            # Second call should use cache
+            result2 = expensive_function(1, 2)
+            assert result2 == 3
+            assert call_count[0] == 1  # Should not increment
+
+            # Different args should execute again
+            result3 = expensive_function(2, 3)
+            assert result3 == 5
+            assert call_count[0] == 2
+        finally:
+            cache_module._cache = previous_cache
