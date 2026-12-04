@@ -25,6 +25,7 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), default="user", nullable=False)  # 'user' or 'admin'
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     last_login = db.Column(db.DateTime, nullable=True)
+    last_seen_at = db.Column(db.DateTime, nullable=True)
     anonymized_at = db.Column(db.DateTime, nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     theme_preference = db.Column(db.String(10), default=None, nullable=True)  # 'light' | 'dark' | None=system
@@ -372,23 +373,19 @@ class User(UserMixin, db.Model):
 
     def get_status(self):
         """Get user status: 'online', 'offline', or 'away'"""
-        if not self.last_login:
-            return "offline"
-
         from datetime import timedelta
 
         now = datetime.utcnow()
-        time_since_login = now - self.last_login
-
-        # Online if active within last 15 minutes
-        if time_since_login <= timedelta(minutes=15):
-            return "online"
-        # Away if active within last 1 hour
-        elif time_since_login <= timedelta(hours=1):
-            return "away"
-        # Offline otherwise
-        else:
+        reference = self.last_seen_at or self.last_login
+        if not reference:
             return "offline"
+
+        elapsed = now - reference
+        if elapsed <= timedelta(minutes=5):
+            return "online"
+        if elapsed <= timedelta(minutes=30):
+            return "away"
+        return "offline"
 
     def to_dict(self, total_hours_override=None):
         """Convert user to dictionary for API responses.

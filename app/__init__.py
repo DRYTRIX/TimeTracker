@@ -1636,6 +1636,13 @@ def create_app(config=None):
 
     register_error_handlers(app)
 
+    try:
+        from app.services.chat_integration_service import register_chat_integration_handlers
+
+        register_chat_integration_handlers()
+    except Exception as e:
+        app.logger.warning("Could not register chat integration handlers: %s", e)
+
     # Register context processors
     from app.utils.context_processors import register_context_processors
 

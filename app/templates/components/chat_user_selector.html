@@ -50,6 +50,13 @@
 let chatUsersData = [];
 let filteredChatUsers = [];
 
+function chatEscapeHtml(text) {
+    if (text == null) return '';
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+}
+
 // Open chat user selector modal
 function openChatUserSelector() {
     const modal = document.getElementById('chatUserSelectorModal');
@@ -169,19 +176,21 @@ function renderChatUsers() {
                 'offline': 'bg-gray-400'
             };
             const statusColor = statusColors[status] || statusColors['offline'];
-            const avatarUrl = user.avatar_url || '';
+            const avatarUrl = chatEscapeHtml(user.avatar_url || '');
             const displayName = user.display_name || user.username || 'Unknown';
-            const initials = displayName.charAt(0).toUpperCase();
+            const displayNameSafe = chatEscapeHtml(displayName);
+            const initials = chatEscapeHtml(displayName.charAt(0).toUpperCase());
+            const statusSafe = chatEscapeHtml(status);
 
             return `
                 <button
                     type="button"
-                    onclick="startChatWithUser(${user.id})"
+                    onclick="startChatWithUser(${Number(user.id) || 0})"
                     class="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-background-light dark:hover:bg-background-dark transition-colors text-left"
                 >
                     <div class="relative flex-shrink-0">
-                        ${avatarUrl ?
-                            `<img src="${avatarUrl}" alt="${displayName}" class="w-12 h-12 rounded-full object-cover" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        ${user.avatar_url ?
+                            `<img src="${avatarUrl}" alt="${displayNameSafe}" class="w-12 h-12 rounded-full object-cover" onerror="this.onerror=null; this.style.display='none'; this.nextElementSibling.style.display='flex';">
                              <div class="w-12 h-12 rounded-full bg-primary/20 text-primary flex items-center justify-center font-semibold text-lg" style="display: none;">
                                  ${initials}
                              </div>` :
@@ -192,8 +201,8 @@ function renderChatUsers() {
                         <span class="absolute bottom-0 right-0 w-3 h-3 ${statusColor} border-2 border-card-light dark:border-card-dark rounded-full"></span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="font-medium text-text-light dark:text-text-dark truncate">${displayName}</div>
-                        <div class="text-sm text-text-muted-light dark:text-text-muted-dark capitalize">${status}</div>
+                        <div class="font-medium text-text-light dark:text-text-dark truncate">${displayNameSafe}</div>
+                        <div class="text-sm text-text-muted-light dark:text-text-muted-dark capitalize">${statusSafe}</div>
                     </div>
                     <i class="fas fa-chevron-right text-text-muted-light dark:text-text-muted-dark"></i>
                 </button>

@@ -89,10 +89,12 @@ def test_error_handler_no_invalid_status_zero_and_visible_retry_buttons():
 
 def test_remaining_background_polls_are_quiet():
     """Chat widget, activity feed, and kanban polls must be quiet + hidden-gated (#746)."""
-    chat = (TEMPLATES / "components" / "persistent_chat_widget.html").read_text(encoding="utf-8")
-    assert "__ttQuiet: true" in chat
-    assert "document.hidden" in chat
-    assert "response.ok" in chat
+    # Chat widget moved to shared JS core; assert quiet/hidden/ok there.
+    chat_js = (STATIC / "js" / "chat" / "chat-widget.js").read_text(encoding="utf-8")
+    chat_api = (STATIC / "js" / "chat" / "core" / "api.js").read_text(encoding="utf-8")
+    assert "__ttQuiet: this.quiet" in chat_api or "__ttQuiet: true" in chat_api
+    assert "document.hidden" in chat_js
+    assert "res.ok" in chat_api or "response.ok" in chat_api
 
     activity = (TEMPLATES / "components" / "activity_feed_widget.html").read_text(encoding="utf-8")
     assert "__ttQuiet: true" in activity
