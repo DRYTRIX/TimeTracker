@@ -170,41 +170,18 @@ document.addEventListener('DOMContentLoaded', function() {
             if (changes.length > 0) {
                 e.preventDefault();
 
-                const summaryRoot = document.createElement('div');
-                changes.forEach(ch => {
-                    const row = document.createElement('div');
-                    row.className = 'mb-2 pb-2 border-b border-border-light dark:border-border-dark';
-                    const label = document.createElement('div');
-                    label.className = 'text-sm text-text-muted-light dark:text-text-muted-dark mb-1';
-                    label.textContent = ch.label;
-                    const values = document.createElement('div');
-                    values.className = 'flex items-center gap-2';
-                    const fromEl = document.createElement('span');
-                    fromEl.className = 'text-red-600 dark:text-red-400';
-                    fromEl.textContent = ch.from;
-                    const arrow = document.createElement('i');
-                    arrow.className = 'fas fa-arrow-right text-text-muted-light dark:text-text-muted-dark';
-                    const toEl = document.createElement('span');
-                    toEl.className = 'text-green-600 dark:text-green-400';
-                    toEl.textContent = ch.to;
-                    values.appendChild(fromEl);
-                    values.appendChild(arrow);
-                    values.appendChild(toEl);
-                    row.appendChild(label);
-                    row.appendChild(values);
-                    summaryRoot.appendChild(row);
+                const summaryLines = changes.map(function (ch) {
+                    return ch.label + ': ' + ch.from + ' → ' + ch.to;
                 });
-                const notice = document.createElement('div');
-                notice.className = 'mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded';
-                notice.textContent = {{ _("These updates will modify this time entry permanently.")|tojson }};
-                summaryRoot.appendChild(notice);
+                summaryLines.push('');
+                summaryLines.push({{ _("These updates will modify this time entry permanently.")|tojson }});
 
                 window.showConfirm(
-                    summaryRoot,
+                    summaryLines.join('\n'),
                     {
                         title: {{ _("Confirm Changes")|tojson }},
                         confirmText: {{ _("Confirm & Save")|tojson }},
-                        html: true
+                        variant: 'warning'
                     }
                 ).then(confirmed => {
                     if (confirmed) {

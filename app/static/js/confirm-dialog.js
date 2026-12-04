@@ -4,9 +4,7 @@
  * Exports: window.ttConfirm, window.ttAlert
  * Back-compat: window.showConfirm, window.showAlert
  *
- * Messages render as plain text by default. Pass `html: true` with a DOM
- * Node/DocumentFragment (built with textContent) for rich layouts — string
- * HTML is never assigned to innerHTML.
+ * Messages always render as plain text (textContent).
  *
  * Remaining native alert()/confirm() call sites should migrate to ttAlert/ttConfirm.
  */
@@ -58,7 +56,6 @@
       cancelText: options.cancelText || 'Cancel',
       variant: options.variant || 'primary',
       mode: options.mode || 'confirm',
-      html: Boolean(options.html),
     };
   }
 
@@ -155,11 +152,9 @@
       var msgEl = document.createElement('p');
       msgEl.id = descId;
       msgEl.className =
-        'text-sm text-text-muted-light dark:text-text-muted-dark' +
-        (options.html ? '' : ' whitespace-pre-wrap');
-      if (options.html && message && typeof Node !== 'undefined' && message instanceof Node) {
-        msgEl.replaceChildren();
-        msgEl.appendChild(message);
+        'text-sm text-text-muted-light dark:text-text-muted-dark whitespace-pre-wrap';
+      if (message && typeof Node !== 'undefined' && message instanceof Node) {
+        msgEl.textContent = message.textContent != null ? String(message.textContent) : '';
       } else {
         msgEl.textContent = message != null ? String(message) : '';
       }
