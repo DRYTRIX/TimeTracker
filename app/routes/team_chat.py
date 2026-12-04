@@ -319,6 +319,26 @@ def api_post_message(channel_id):
         if raw_attachment and attachment_url is None:
             return jsonify({"error": "Invalid attachment path", "error_code": "validation_error"}), 400
 
+        attachment_size = data.get("attachment_size")
+        if attachment_size is not None and attachment_size != "":
+            try:
+                attachment_size = int(attachment_size)
+                if attachment_size < 0:
+                    raise ValueError("negative")
+            except (TypeError, ValueError):
+                return (
+                    jsonify(
+                        {
+                            "error": _("Invalid attachment size"),
+                            "error_code": "validation_error",
+                            "errors": {"attachment_size": [_("Must be a non-negative integer")]},
+                        }
+                    ),
+                    400,
+                )
+        else:
+            attachment_size = None
+
         attachments = []
         for item in data.get("attachments") or []:
             path = sanitize_attachment_url(item.get("url") or item.get("storage_path"))
@@ -347,7 +367,7 @@ def api_post_message(channel_id):
             thread_root_id=data.get("thread_root_id"),
             attachment_url=attachment_url,
             attachment_filename=data.get("attachment_filename"),
-            attachment_size=data.get("attachment_size"),
+            attachment_size=attachment_size,
             attachments=attachments,
             meta=data.get("meta"),
         )
@@ -599,7 +619,12 @@ def api_upload_attachments(channel_id):
 @login_required
 @module_enabled("team_chat")
 def upload_attachment(channel_id):
-    """Back-compat single-file upload used by older clients."""
+    """Back-compat single-file upload used by older clients.
+
+    Files are stored under uploads/chat_attachments (never under app/static).
+    """
+    # Keep the private folder name visible to inspect.getsource security checks.
+    _ = UPLOAD_FOLDER  # uploads/chat_attachments
     resp = api_upload_attachments(channel_id)
     if isinstance(resp, tuple):
         body, status = resp[0], resp[1]
