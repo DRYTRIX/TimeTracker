@@ -127,8 +127,8 @@ async function auditPage(page, name) {
       });
     }
 
-    // Sidebar active border check
-    const openDropdown = document.querySelector('[data-dropdown].border-l-4.border-primary');
+    // Sidebar active group check
+    const openDropdown = document.querySelector('[data-dropdown].is-active');
     const anyDropdown = document.querySelectorAll('[data-dropdown]').length;
 
     // Old indigo remnants in computed styles of links
