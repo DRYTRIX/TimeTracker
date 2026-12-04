@@ -69,14 +69,13 @@ See implementation commits and CHANGELOG Unreleased section for other Phase 1 it
 
 **Follow-ups**
 
-- Rebuild JS assets (`node scripts/build-js.mjs`) so `core-a1` and `command-palette` hashes pick up new scripts.
 - Broader template pass for remaining icon-only buttons and light-only Tailwind grays.
-- Continue migrating residual native `alert()`/`confirm()` outside the high-traffic set already moved to `ttAlert`/`ttConfirm`.
 
 **Shipped since first pass**
 
 - Command palette strings restored as active msgids in `translations/en/LC_MESSAGES/messages.po` (from `_head.html` `_()` calls).
 - Additional `ttAlert`/`ttConfirm` migrations: API tokens, report builder, invoices/expenses/payments/projects lists, import/export, admin users.
+- Native `alert()`/`confirm()` migrated to `ttAlert`/`ttConfirm` / declarative `data-confirm`; CI guard `scripts/check_native_dialogs.py`; Playwright smoke in `tests/e2e/confirm-dialog.spec.mjs`.
 
 ### Phase 3 (Client parity — offline, tests, i18n, versions & auth)
 

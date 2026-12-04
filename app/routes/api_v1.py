@@ -5542,7 +5542,8 @@ def fulfill_reservation_api(reservation_id):
         return jsonify({"message": "Reservation fulfilled", "reservation": reservation.to_dict()})
     except ValueError as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 400
+        current_app.logger.info("Reservation fulfill rejected: %s", e)
+        return jsonify({"error": "Reservation cannot be fulfilled in its current state"}), 400
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Error fulfilling reservation: {e}", exc_info=True)
@@ -5564,7 +5565,8 @@ def cancel_reservation_api(reservation_id):
         return jsonify({"message": "Reservation cancelled", "reservation": reservation.to_dict()})
     except ValueError as e:
         db.session.rollback()
-        return jsonify({"error": str(e)}), 400
+        current_app.logger.info("Reservation cancel rejected: %s", e)
+        return jsonify({"error": "Reservation cannot be cancelled in its current state"}), 400
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Error cancelling reservation: {e}", exc_info=True)

@@ -276,7 +276,7 @@ function startChatWithUser(userId) {
     })
     .catch(error => {
         console.error('Error starting chat:', error);
-        alert(error.message || '{{ _("Failed to start chat") }}');
+        ttAlert(error.message || '{{ _("Failed to start chat") }}', {variant:'danger'});
         // Reload users list
         loadChatUsers();
     });

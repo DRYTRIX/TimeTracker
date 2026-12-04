@@ -135,10 +135,7 @@ async function extendDueDates() {
     if (!newDate) return;
     var p = i18n_overdue.confirm_extend_prefix || 'Are you sure you want to extend the due date to';
     var s = i18n_overdue.confirm_extend_suffix || 'for all overdue tasks?';
-    const confirmed = typeof showConfirm === 'function'
-        ? await showConfirm(p + ' ' + newDate + ' ' + s, { title: 'Extend Due Dates', confirmText: 'Extend', cancelText: 'Cancel', variant: 'primary' })
-        : confirm(p + ' ' + newDate + ' ' + s);
-    if (!confirmed) return;
+    if (!(await ttConfirm(p + ' ' + newDate + ' ' + s, { title: 'Extend Due Dates', confirmText: 'Extend', cancelText: 'Cancel', variant: 'primary' }))) return;
     try {
         var r = await fetch('{{ url_for("tasks.bulk_update_due_date") }}', {
             method: 'POST',
@@ -147,17 +144,13 @@ async function extendDueDates() {
         });
         var data = await r.json().catch(function() { return {}; });
         if (r.ok && data.success) {
-            if (window.toastManager && typeof window.toastManager.show === 'function') {
-                window.toastManager.show({ message: (data.message || data.updated + ' updated'), type: 'success' });
-            } else {
-                alert((data.message || data.updated + ' updated') + ' ' + (i18n_overdue.updated_success || 'Reloading...'));
-            }
+            showToast((data.message || data.updated + ' updated'), 'success');
             window.location.reload();
         } else {
-            alert(data.message || i18n_overdue.error_message || 'Update failed.');
+            ttAlert(data.message || i18n_overdue.error_message || 'Update failed.', { variant: 'danger' });
         }
     } catch (e) {
-        alert(i18n_overdue.error_message || 'Update failed. Please try again.');
+        ttAlert(i18n_overdue.error_message || 'Update failed. Please try again.', { variant: 'danger' });
     }
 }
 
@@ -166,15 +159,12 @@ async function adjustPriorities() {
     const newPriority = prompt(i18n_overdue.enter_new_priority || 'Enter new priority (low/medium/high/urgent):', 'high');
     if (!newPriority) return;
     if (!['low', 'medium', 'high', 'urgent'].includes(newPriority.toLowerCase())) {
-        alert(i18n_overdue.invalid_priority || 'Invalid priority. Please use: low, medium, high, or urgent');
+        ttAlert(i18n_overdue.invalid_priority || 'Invalid priority. Please use: low, medium, high, or urgent', { variant: 'warning' });
         return;
     }
     var p2 = i18n_overdue.confirm_set_priority_prefix || 'Are you sure you want to set priority to';
     var s2 = i18n_overdue.confirm_set_priority_suffix || 'for all overdue tasks?';
-    const confirmed = typeof showConfirm === 'function'
-        ? await showConfirm(p2 + ' ' + newPriority + ' ' + s2, { title: 'Adjust Priorities', confirmText: 'Update', cancelText: 'Cancel', variant: 'primary' })
-        : confirm(p2 + ' ' + newPriority + ' ' + s2);
-    if (!confirmed) return;
+    if (!(await ttConfirm(p2 + ' ' + newPriority + ' ' + s2, { title: 'Adjust Priorities', confirmText: 'Update', cancelText: 'Cancel', variant: 'warning' }))) return;
     try {
         var r = await fetch('{{ url_for("tasks.bulk_update_priority") }}', {
             method: 'POST',
@@ -183,17 +173,13 @@ async function adjustPriorities() {
         });
         var data = await r.json().catch(function() { return {}; });
         if (r.ok && data.success) {
-            if (window.toastManager && typeof window.toastManager.show === 'function') {
-                window.toastManager.show({ message: (data.message || data.updated + ' updated'), type: 'success' });
-            } else {
-                alert((data.message || data.updated + ' updated') + ' ' + (i18n_overdue.updated_success || 'Reloading...'));
-            }
+            showToast((data.message || data.updated + ' updated'), 'success');
             window.location.reload();
         } else {
-            alert(data.message || i18n_overdue.error_message || 'Update failed.');
+            ttAlert(data.message || i18n_overdue.error_message || 'Update failed.', { variant: 'danger' });
         }
     } catch (e) {
-        alert(i18n_overdue.error_message || 'Update failed. Please try again.');
+        ttAlert(i18n_overdue.error_message || 'Update failed. Please try again.', { variant: 'danger' });
     }
 }
 </script>

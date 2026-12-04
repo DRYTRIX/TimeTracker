@@ -126,11 +126,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const clientVal = clientSelect ? clientSelect.value : '';
             if (!projectVal && !clientVal) {
                 e.preventDefault();
-                if (window.showAlert) {
-                    window.showAlert('{{ _("Select either a project or a client") }}', { title: '{{ _("Error") }}' });
-                } else {
-                    alert('{{ _("Select either a project or a client") }}');
-                }
+                ttAlert('{{ _("Select either a project or a client") }}', { title: '{{ _("Error") }}', variant: 'danger' });
                 return false;
             }
 
@@ -1031,7 +1027,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (validFiles.length === 0) {
-                alert('{{ _("No valid image files selected. Please select PNG, JPG, GIF, or WebP images.") }}');
+                ttAlert('{{ _("No valid image files selected. Please select PNG, JPG, GIF, or WebP images.") }}', { variant: 'warning' });
                 fileInput.value = '';
                 return;
             }
@@ -1102,12 +1098,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (data.warnings && data.warnings.length > 0) {
                         console.warn('Some images failed to upload:', data.warnings);
                         const warningMsg = `{{ _("Warning") }}: ${data.warnings.length} {{ _("image(s) failed to upload") }}`;
-                        if (window.showToast || window.showNotification) {
-                            const showToast = window.showToast || window.showNotification;
-                            showToast(warningMsg, 'warning');
-                        } else {
-                            alert(warningMsg);
-                        }
+                        showToast(warningMsg, 'warning');
                     }
                 } else {
                     const errorMsg = data.error || '{{ _("Failed to upload images. Please try again.") }}';
@@ -1115,14 +1106,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (loadingIndicator && typeof loadingIndicator.remove === 'function') {
                         loadingIndicator.remove();
                     }
-                    alert(errorMsg);
+                    ttAlert(errorMsg, { variant: 'danger' });
                 }
             } catch (error) {
                 console.error('Multiple image upload error', error);
                 if (loadingIndicator && typeof loadingIndicator.remove === 'function') {
                     loadingIndicator.remove();
                 }
-                alert('{{ _("Failed to upload images. Please check your connection and try again.") }}');
+                ttAlert('{{ _("Failed to upload images. Please check your connection and try again.") }}', { variant: 'danger' });
             }
 
             // Reset file input

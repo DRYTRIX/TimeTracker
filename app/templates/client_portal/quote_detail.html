@@ -178,7 +178,7 @@
             document.getElementById('signQuoteForm').addEventListener('submit', function(e) {
                 if (pad.isEmpty()) {
                     e.preventDefault();
-                    alert({{ _('Please sign before accepting.')|tojson }});
+                    ttAlert({{ _('Please sign before accepting.')|tojson }}, {variant:'warning'});
                     return;
                 }
                 document.getElementById('signature_data').value = pad.toDataURL();

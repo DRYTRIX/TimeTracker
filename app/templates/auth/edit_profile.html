@@ -103,7 +103,7 @@ function previewAvatar(input) {
 
         // Validate file size (5MB limit)
         if (file.size > 5 * 1024 * 1024) {
-            alert('File size must be less than 5MB');
+            ttAlert('File size must be less than 5MB', {variant:'warning'});
             input.value = '';
             return;
         }
@@ -111,7 +111,7 @@ function previewAvatar(input) {
         // Validate file type
         const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'];
         if (!allowedTypes.includes(file.type)) {
-            alert('Invalid file type. Please select a valid image file (PNG, JPG, GIF, or WEBP).');
+            ttAlert('Invalid file type. Please select a valid image file (PNG, JPG, GIF, or WEBP).', {variant:'warning'});
             input.value = '';
             return;
         }

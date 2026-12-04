@@ -20,7 +20,7 @@
             <div class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ t.grouping }} · {{ t.format }} · {{ t.delimiter }}</div>
           </div>
           {% if not t.is_builtin %}
-          <form method="POST" action="{{ url_for('admin.delete_payroll_template', template_id=t.id) }}" onsubmit="return confirm('{{ _('Delete this template?') }}');">
+          <form method="POST" action="{{ url_for('admin.delete_payroll_template', template_id=t.id) }}" data-confirm="{{ _('Delete this template?') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-danger btn-sm" type="submit">{{ _('Delete') }}</button>
           </form>

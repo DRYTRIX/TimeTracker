@@ -55,7 +55,7 @@
                   </button>
                 </form>
                 {% else %}
-                <form method="POST" action="{{ url_for('timer.start_timer') }}" class="d-inline" onsubmit="return confirm({{ _('Start timer for this task?')|tojson }});">
+                <form method="POST" action="{{ url_for('timer.start_timer') }}" class="d-inline" data-confirm="{{ _('Start timer for this task?') }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="project_id" value="{{ task.project_id }}">
                   <input type="hidden" name="task_id" value="{{ task.id }}">
@@ -970,11 +970,7 @@
           card.dataset.status = originalStatus;
           updateCounts();
           const msg = data.error || '{{ _('Work-in-progress limit reached for this column') }}';
-          if (window.ttAlert) {
-            window.ttAlert(msg);
-          } else {
-            alert(msg);
-          }
+          ttAlert(msg, { variant: 'warning' });
           return;
         }
         if (!resp.ok) {
@@ -990,11 +986,7 @@
         updateCounts();
         const fallback = '{{ _('Failed to update task status') }}';
         const msg = err && err.message ? err.message : fallback;
-        if (window.ttAlert) {
-          window.ttAlert(msg);
-        } else {
-          alert(msg);
-        }
+        ttAlert(msg, { variant: 'danger' });
       }
     });
   });
@@ -1070,7 +1062,7 @@
           if (originalParent) originalParent.appendChild(card);
           card.dataset.status = originalStatus;
           updateCounts();
-          try { showToast('{{ _('Failed to update task status') }}', 'error'); } catch(_) { alert('{{ _('Failed to update task status') }}'); }
+          showToast('{{ _('Failed to update task status') }}', 'error');
         }
       });
     });

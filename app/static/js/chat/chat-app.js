@@ -575,7 +575,7 @@ import {
   }
 
   async function deleteMsg(messageId) {
-    if (!window.confirm(root.dataset.confirmDelete || 'Delete this message?')) return;
+    if (!(await ttConfirm(root.dataset.confirmDelete || 'Delete this message?'))) return;
     await api.deleteMessage(messageId);
     await loadMessages(store.getState().activeChannelId);
   }

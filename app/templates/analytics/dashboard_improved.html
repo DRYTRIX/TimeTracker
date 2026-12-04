@@ -795,7 +795,8 @@ class EnhancedAnalyticsDashboard {
 
     showError(message) {
         if (window.toastManager) { window.toastManager.error(message, 'Error', 5000); return; }
-        alert(message);
+        if (typeof window.showToast === 'function') { window.showToast(message, 'error'); return; }
+        if (window.ttAlert) { window.ttAlert(message, { variant: 'danger' }); }
     }
 }
 

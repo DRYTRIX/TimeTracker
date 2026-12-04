@@ -46,7 +46,7 @@ document.querySelector('form').addEventListener('submit', function(e) {
     const checked = document.querySelectorAll('input[name="approver_ids"]:checked');
     if (checked.length === 0) {
         e.preventDefault();
-        alert('{{ _("Please select at least one approver.") }}');
+        window.ttAlert('{{ _("Please select at least one approver.") }}', { variant: 'warning' });
         return false;
     }
 

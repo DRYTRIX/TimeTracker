@@ -196,7 +196,7 @@
                     <i class="fas fa-edit mr-2"></i>{{ _('Edit Category') }}
                 </a>
 
-                <form method="POST" action="{{ url_for('expense_categories.delete_category', category_id=category.id) }}" onsubmit="return confirm({{ _('Are you sure you want to deactivate this category?')|tojson }});">
+                <form method="POST" action="{{ url_for('expense_categories.delete_category', category_id=category.id) }}" data-confirm="{{ _('Are you sure you want to deactivate this category?') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="block w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors">
                         <i class="fas fa-ban mr-2"></i>{{ _('Deactivate') }}

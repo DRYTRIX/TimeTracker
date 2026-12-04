@@ -304,11 +304,11 @@
             if (response.ok && result.success) {
                 window.location.href = '{{ url_for('calendar.view_calendar') }}';
             } else {
-                alert(result.error || 'An error occurred');
+                ttAlert(result.error || 'An error occurred', {variant:'danger'});
             }
         } catch (error) {
             console.error('Error:', error);
-            alert('An error occurred while saving the event');
+            ttAlert('An error occurred while saving the event', {variant:'danger'});
         }
     });
 </script>
