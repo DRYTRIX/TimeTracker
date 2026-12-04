@@ -855,7 +855,6 @@ html[dir="rtl"] #mainContent { margin-left: 0; margin-right: 16rem; }
 /* Sidebar collapsed helpers */
 .sidebar-collapsed .sidebar-label { display: none; }
 .sidebar-collapsed .sidebar-header-title { display: none; }
-.sidebar-collapsed .sidebar-expanded-only { display: none !important; }
 .sidebar-collapsed #sidebar .sidebar-toolbar { display: none; }
 .sidebar-collapsed #sidebar .sidebar-header {
     flex-direction: column;
