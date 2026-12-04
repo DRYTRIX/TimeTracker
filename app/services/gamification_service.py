@@ -116,9 +116,8 @@ class GamificationService:
         """Get completed tasks count for an assignee (status uses 'done')."""
         from app.models import TaskAssignee
 
-        query = (
-            Task.query.join(TaskAssignee, TaskAssignee.task_id == Task.id)
-            .filter(Task.status == "done", TaskAssignee.user_id == user_id)
+        query = Task.query.join(TaskAssignee, TaskAssignee.task_id == Task.id).filter(
+            Task.status == "done", TaskAssignee.user_id == user_id
         )
 
         if criteria.get("date_from"):
@@ -213,10 +212,7 @@ class GamificationService:
     def get_badge_catalog(self, user_id: int) -> List[Dict]:
         """Active badges with earned state and live progress for the user."""
         badges = Badge.query.filter_by(is_active=True).order_by(Badge.points.asc(), Badge.name.asc()).all()
-        earned_by_id = {
-            ub.badge_id: ub
-            for ub in UserBadge.query.filter_by(user_id=user_id).all()
-        }
+        earned_by_id = {ub.badge_id: ub for ub in UserBadge.query.filter_by(user_id=user_id).all()}
 
         catalog = []
         for badge in badges:

@@ -154,9 +154,7 @@ def dashboard():
             user_badges = gsvc.get_user_badges(current_user.id)
             gamification_points = gsvc.get_user_points(current_user.id)
             gamification_badge_count = len(user_badges)
-            gamification_recent_badges = [
-                (ub.get("badge") if isinstance(ub, dict) else None) for ub in user_badges[:4]
-            ]
+            gamification_recent_badges = [(ub.get("badge") if isinstance(ub, dict) else None) for ub in user_badges[:4]]
             gamification_recent_badges = [b for b in gamification_recent_badges if b]
         except Exception:
             pass

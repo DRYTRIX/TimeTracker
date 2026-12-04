@@ -133,7 +133,7 @@
 {% endblock %}
 
 {% block scripts_extra %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 (function () {
   var typeEl = document.getElementById('criteria_type');
   var targetEl = document.getElementById('criteria_target');
