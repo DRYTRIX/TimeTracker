@@ -22,7 +22,7 @@ def resolve_gunicorn_max_requests(environ=None) -> int:
     """Resolve GUNICORN_MAX_REQUESTS for worker recycling.
 
     When PORT is set (Render/Railway/etc.), default to 0 (disabled): a single
-    eventlet worker cannot recycle without a no-listener window that trips
+    gevent worker cannot recycle without a no-listener window that trips
     platform health probes. Local/docker-compose (PORT unset) keeps 1000 for
     memory hygiene. Explicit GUNICORN_MAX_REQUESTS always wins.
     """
@@ -60,7 +60,7 @@ def build_gunicorn_argv(port: str, max_requests: int = 0, max_requests_jitter: i
         "--bind",
         "0.0.0.0:%s" % port,
         "--worker-class",
-        "eventlet",
+        "gevent",
         "--workers",
         "1",
         "--timeout",
@@ -784,8 +784,9 @@ def main():
     log("Starting application server", "INFO")
     log("=" * 60, "INFO")
     # Start gunicorn with access logs (bind to PORT when set, e.g. by Render; default 8080 for docker-compose).
-    # eventlet is limited to a single worker: do not raise --workers above 1 without
-    # switching worker class (multi-worker eventlet is unsupported / unsafe).
+    # gevent + Flask-SocketIO: keep a single worker by default. Raising --workers
+    # above 1 requires a Socket.IO message_queue (REDIS_URL) and sticky sessions
+    # at the reverse proxy, otherwise realtime chat/activity feed break across workers.
     # When PORT is set, max-requests defaults to 0 so recycle does not cause connection-refused
     # health blips; override with GUNICORN_MAX_REQUESTS / GUNICORN_MAX_REQUESTS_JITTER.
     port = os.environ.get("PORT", "8080")

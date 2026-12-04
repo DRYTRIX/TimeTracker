@@ -556,8 +556,8 @@ function hideImpactPreview() {
 }
 
 // Bulk operations
-function enableAllModules() {
-    if (!confirm('{{ _("Enable all modules?") }}')) return;
+async function enableAllModules() {
+    if (!(await window.ttConfirm('{{ _("Enable all modules?") }}'))) return;
     document.querySelectorAll('.module-checkbox').forEach(checkbox => {
         checkbox.checked = true;
     });
@@ -565,8 +565,8 @@ function enableAllModules() {
     hideImpactPreview();
 }
 
-function disableAllModules() {
-    if (!confirm('{{ _("Disable all modules? This may affect functionality.") }}')) return;
+async function disableAllModules() {
+    if (!(await window.ttConfirm('{{ _("Disable all modules? This may affect functionality.") }}', { variant: 'warning' }))) return;
     document.querySelectorAll('.module-checkbox').forEach(checkbox => {
         checkbox.checked = false;
     });
@@ -585,14 +585,14 @@ function enableCategoryModules(categoryValue) {
     hideImpactPreview();
 }
 
-function disableCategoryModules(categoryValue) {
+async function disableCategoryModules(categoryValue) {
     const category = document.querySelector(`.module-category[data-category="${categoryValue}"]`);
     if (!category) return;
 
     const checkboxes = Array.from(category.querySelectorAll('.module-checkbox'));
     const willDisable = checkboxes.filter(cb => cb.checked);
 
-    if (willDisable.length > 0 && !confirm(`{{ _("Disable") }} ${willDisable.length} {{ _("module(s) in this category?") }}`)) {
+    if (willDisable.length > 0 && !(await window.ttConfirm(`{{ _("Disable") }} ${willDisable.length} {{ _("module(s) in this category?") }}`, { variant: 'warning' }))) {
         return;
     }
 
@@ -607,7 +607,7 @@ function disableCategoryModules(categoryValue) {
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.querySelector('form');
     if (form) {
-        form.addEventListener('submit', function(e) {
+        form.addEventListener('submit', async function(e) {
             const checkboxes = document.querySelectorAll('.module-checkbox');
             const disabled = [];
 
@@ -637,7 +637,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             if (errors.length > 0) {
                 e.preventDefault();
-                alert('{{ _("Validation errors:") }}\n\n' + errors.join('\n'));
+                await window.ttAlert('{{ _("Validation errors:") }}\n\n' + errors.join('\n'), { variant: 'danger' });
                 return false;
             }
         });

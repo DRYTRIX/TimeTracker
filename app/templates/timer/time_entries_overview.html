@@ -354,7 +354,7 @@ function toggleInvoiceReferenceField() {
 function showBulkPaidDialog() {
     const checkboxes = document.querySelectorAll('.entry-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('{{ _("Please select at least one time entry") }}');
+        ttAlert('{{ _("Please select at least one time entry") }}', { variant: 'warning' });
         return false;
     }
     document.getElementById('bulkPaidDialog').classList.remove('hidden');
@@ -416,7 +416,7 @@ function submitBulkPaid() {
 function showBulkBillableDialog(billable) {
     const checkboxes = document.querySelectorAll('.entry-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('{{ _("Please select at least one time entry") }}');
+        ttAlert('{{ _("Please select at least one time entry") }}', { variant: 'warning' });
         return false;
     }
     const count = checkboxes.length;
@@ -462,7 +462,7 @@ function confirmBulkBillable() {
 function showBulkDeleteConfirm() {
     const checkboxes = document.querySelectorAll('.entry-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('{{ _("Please select at least one time entry") }}');
+        ttAlert('{{ _("Please select at least one time entry") }}', { variant: 'warning' });
         return false;
     }
     const count = checkboxes.length;

@@ -292,7 +292,7 @@ if (applyForm) {
     const templateId = select ? select.value : '';
     if (!templateId) {
       e.preventDefault();
-      try { showToast('{{ _('Please choose a template to apply.') }}', 'error'); } catch(_) { alert('{{ _('Please choose a template to apply.') }}'); }
+      showToast('{{ _('Please choose a template to apply.') }}', 'error');
       return;
     }
     applyForm.action = "{{ url_for('kanban.apply_template', template_id=0) }}".replace('0', templateId);
@@ -355,7 +355,7 @@ if (tbody) {
         }
       } catch (error) {
         console.error('Error reordering columns:', error);
-        try { showToast('{{ _('Failed to reorder columns. Please try again.') }}', 'error'); } catch(_) { alert('{{ _('Failed to reorder columns. Please try again.') }}'); }
+        showToast('{{ _('Failed to reorder columns. Please try again.') }}', 'error');
       }
     }
   });

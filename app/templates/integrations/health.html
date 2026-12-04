@@ -102,7 +102,7 @@
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-primary btn-sm">{{ _('Test') }}</button>
                                 </form>
-                                <form method="POST" action="{{ url_for('integrations.reset_integration', integration_id=integ.id) }}" onsubmit="return confirm('{{ _('Reset this integration? This removes stored OAuth tokens.') }}');">
+                                <form method="POST" action="{{ url_for('integrations.reset_integration', integration_id=integ.id) }}" data-confirm="{{ _('Reset this integration? This removes stored OAuth tokens.') }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn btn-danger btn-sm">{{ _('Reset') }}</button>
                                 </form>

@@ -318,7 +318,7 @@ function updatePreview() {
     }
 }
 
-function saveMapping(event) {
+async function saveMapping(event) {
     event.preventDefault();
 
     const id = document.getElementById('mappingId').value;
@@ -348,55 +348,53 @@ function saveMapping(event) {
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-    fetch(url, {
-        method: method,
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(data)
-    })
-    .then(response => response.json())
-    .then(result => {
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
         if (result.success) {
             closeModal();
             loadMappings();
         } else {
-            alert(result.message || '{{ _("Error saving mapping") }}');
+            await window.ttAlert(result.message || '{{ _("Error saving mapping") }}', { variant: 'danger' });
         }
-    })
-    .catch(error => {
-        alert('{{ _("Error saving mapping") }}: ' + error.message);
-    });
+    } catch (error) {
+        await window.ttAlert('{{ _("Error saving mapping") }}: ' + error.message, { variant: 'danger' });
+    }
 }
 
-function deleteMapping(id) {
-    if (!confirm('{{ _("Are you sure you want to delete this mapping?") }}')) {
+async function deleteMapping(id) {
+    if (!(await window.ttConfirm('{{ _("Are you sure you want to delete this mapping?") }}', { variant: 'danger' }))) {
         return;
     }
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const url = `{{ url_for('salesman_reports.delete_email_mapping', mapping_id=0) }}`.replace('0', id);
 
-    fetch(url, {
-        method: 'DELETE',
-        headers: {
-            'X-CSRFToken': csrfToken
-        },
-        credentials: 'same-origin'
-    })
-    .then(response => response.json())
-    .then(result => {
+    try {
+        const response = await fetch(url, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': csrfToken
+            },
+            credentials: 'same-origin'
+        });
+        const result = await response.json();
         if (result.success) {
             loadMappings();
         } else {
-            alert(result.message || '{{ _("Error deleting mapping") }}');
+            await window.ttAlert(result.message || '{{ _("Error deleting mapping") }}', { variant: 'danger' });
         }
-    })
-    .catch(error => {
-        alert('{{ _("Error deleting mapping") }}: ' + error.message);
-    });
+    } catch (error) {
+        await window.ttAlert('{{ _("Error deleting mapping") }}: ' + error.message, { variant: 'danger' });
+    }
 }
 </script>
 {% endblock %}

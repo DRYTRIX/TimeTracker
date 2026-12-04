@@ -135,7 +135,7 @@ function applyFilter(filterId, scope) {
         })
         .catch(error => {
             console.error('Error loading filter:', error);
-            alert('Failed to load filter. Please try again.');
+            ttAlert('Failed to load filter. Please try again.', {variant:'danger'});
         });
 }
 </script>

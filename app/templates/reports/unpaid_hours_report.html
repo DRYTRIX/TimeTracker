@@ -207,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function() {
             console.error('Error loading report:', error);
             loadingIndicator.classList.add('hidden');
             clientDataContainer.style.opacity = '1';
-            alert('Error loading report data. Please try again.');
+            window.ttAlert('{{ _("Error loading report data. Please try again.") }}', { variant: 'error' });
         });
     }
 

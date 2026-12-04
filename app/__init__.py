@@ -317,21 +317,21 @@ def create_app(config=None):
         pg_host = os.getenv("POSTGRES_HOST", "db")
         app.config["SQLALCHEMY_DATABASE_URI"] = f"postgresql+psycopg2://{pg_user}:{pg_pass}@{pg_host}:5432/{pg_db}"
 
-    # Bound PostgreSQL query/lock waits and patch psycopg2 for eventlet — only
-    # when eventlet is actually driving the process. Applying timeouts in CLI /
+    # Bound PostgreSQL query/lock waits and patch psycopg2 for gevent — only
+    # when gevent is actually driving the process. Applying timeouts in CLI /
     # flask db upgrade / scripts would cut off long DDL and break jobs that hold
     # a transaction open across HTTP (e.g. integration sync). Milliseconds;
     # 0 disables a limit. Also skipped during TT_BOOTSTRAP_MODE=migrate.
     db_uri = str(app.config.get("SQLALCHEMY_DATABASE_URI") or "")
-    eventlet_patched = False
+    green_patched = False
     try:
-        import eventlet.patcher
+        from gevent import monkey as gevent_monkey
 
-        eventlet_patched = bool(eventlet.patcher.is_monkey_patched("socket"))
+        green_patched = bool(gevent_monkey.is_module_patched("socket"))
     except Exception:
-        eventlet_patched = False
+        green_patched = False
 
-    if eventlet_patched and db_uri.startswith("postgresql") and os.getenv("TT_BOOTSTRAP_MODE") != "migrate":
+    if green_patched and db_uri.startswith("postgresql") and os.getenv("TT_BOOTSTRAP_MODE") != "migrate":
         engine_opts = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
         # idle_in_transaction defaults to 0 (disabled): scheduler jobs often hold
         # a session open while calling external APIs; a short timeout aborts them.
@@ -349,16 +349,16 @@ def create_app(config=None):
         )
         app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_opts
 
-    # Route psycopg2's socket waits through the eventlet hub: libpq uses its own C
-    # networking and bypasses eventlet's socket patching, so without this every
+    # Route psycopg2's socket waits through the gevent hub: libpq uses its own C
+    # networking and bypasses gevent's socket patching, so without this every
     # query blocks the whole worker, not just the requesting greenlet.
-    if eventlet_patched:
+    if green_patched:
         try:
-            import psycogreen.eventlet
+            import psycogreen.gevent
 
-            psycogreen.eventlet.patch_psycopg()
+            psycogreen.gevent.patch_psycopg()
         except Exception as exc:
-            app.logger.warning("psycopg2/eventlet patch skipped (%s); DB calls may block the worker", exc)
+            app.logger.warning("psycopg2/gevent patch skipped (%s); DB calls may block the worker", exc)
 
     # Initialize extensions
     db.init_app(app)
@@ -387,9 +387,19 @@ def create_app(config=None):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     # Socket.IO: never "*". Allowlist + same-host (callable re-checked per request).
+    # Use async_mode=gevent only when the gunicorn gevent worker has monkey-patched;
+    # tests/CLI keep auto-detect (threading) so they do not require gevent.
     from app.utils.cors import socketio_cors_allowed_origin
 
-    socketio.init_app(app, cors_allowed_origins=socketio_cors_allowed_origin)
+    socketio_kwargs = {"cors_allowed_origins": socketio_cors_allowed_origin}
+    if green_patched:
+        socketio_kwargs["async_mode"] = "gevent"
+    # Optional Redis message queue for multi-worker Socket.IO (requires sticky
+    # sessions at the reverse proxy when --workers > 1).
+    redis_url = (os.getenv("REDIS_URL") or "").strip()
+    if redis_url:
+        socketio_kwargs["message_queue"] = redis_url
+    socketio.init_app(app, **socketio_kwargs)
     oauth.init_app(app)
 
     # Optional Firebase Admin for FCM mobile idle wake-up (Issue #722). No-op when unset.

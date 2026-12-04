@@ -462,14 +462,16 @@ async function submitTogglImport(event) {
         const result = await response.json();
 
         if (response.ok) {
-            alert(`Import successful: ${result.summary.successful} records imported`);
+            if (window.showToast) {
+                window.showToast({{ _('Import successful: %(count)s records imported', count='__N__')|tojson }}.replace('__N__', String(result.summary.successful)), 'success');
+            }
             hideTogglImportForm();
             loadImportHistory();
         } else {
-            alert(`Error: ${result.error}`);
+            window.ttAlert({{ _('Error:')|tojson }} + ' ' + result.error, { variant: 'error' });
         }
     } catch (error) {
-        alert(`Error: ${error.message}`);
+        window.ttAlert({{ _('Error:')|tojson }} + ' ' + error.message, { variant: 'error' });
     }
 }
 
@@ -504,14 +506,16 @@ async function submitHarvestImport(event) {
         const result = await response.json();
 
         if (response.ok) {
-            alert(`Import successful: ${result.summary.successful} records imported`);
+            if (window.showToast) {
+                window.showToast({{ _('Import successful: %(count)s records imported', count='__N__')|tojson }}.replace('__N__', String(result.summary.successful)), 'success');
+            }
             hideHarvestImportForm();
             loadImportHistory();
         } else {
-            alert(`Error: ${result.error}`);
+            window.ttAlert({{ _('Error:')|tojson }} + ' ' + result.error, { variant: 'error' });
         }
     } catch (error) {
-        alert(`Error: ${error.message}`);
+        window.ttAlert({{ _('Error:')|tojson }} + ' ' + error.message, { variant: 'error' });
     }
 }
 
@@ -569,7 +573,7 @@ async function handleBackupRestore(input) {
     const file = input.files[0];
     if (!file) return;
 
-    if (!confirm('Are you sure you want to restore from this backup? This may overwrite existing data.')) {
+    if (!await window.ttConfirm({{ _('Are you sure you want to restore from this backup? This may overwrite existing data.')|tojson }}, { variant: 'danger' })) {
         input.value = '';
         return;
     }
@@ -685,30 +689,18 @@ function getStatusClass(status) {
 
 function showFilteredExportForm() {
     const msg = {{ _('Filtered export with custom date and project filters is not available yet. Use Full Data Export (GDPR) or Export with the report tools.')|tojson }};
-    if (window.ttAlert) {
-        window.ttAlert(msg, { title: {{ _('Filtered Export')|tojson }}, variant: 'info' });
-    } else if (window.showAlert) {
-        window.showAlert(msg);
-    } else {
-        window.alert(msg);
-    }
+    window.ttAlert(msg, { title: {{ _('Filtered Export')|tojson }}, variant: 'info' });
 }
 
 async function eraseAccountGdpr() {
     const statusEl = document.getElementById('gdpr-erase-status');
     const confirmMsg = {{ _('Permanently anonymize your account? You will be signed out immediately. This cannot be undone.')|tojson }};
-    const ask = window.ttConfirm || window.showConfirm;
-    let ok = false;
-    if (ask) {
-        ok = await ask(confirmMsg, {
-            title: {{ _('Erase Account (GDPR)')|tojson }},
-            confirmText: {{ _('Erase my account')|tojson }},
-            cancelText: {{ _('Cancel')|tojson }},
-            variant: 'danger'
-        });
-    } else {
-        ok = window.confirm(confirmMsg);
-    }
+    const ok = await window.ttConfirm(confirmMsg, {
+        title: {{ _('Erase Account (GDPR)')|tojson }},
+        confirmText: {{ _('Erase my account')|tojson }},
+        cancelText: {{ _('Cancel')|tojson }},
+        variant: 'danger'
+    });
     if (!ok) return;
 
     statusEl.innerHTML = '<span class="text-blue-600"><i class="fas fa-spinner fa-spin mr-1"></i>{{ _("Erasing…") }}</span>';

@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         wizard.addValidationCallback(2, function() {
             if (!wizard.connectionTestResult) {
-                alert('{{ _("Please test the connection before proceeding.") }}');
+                ttAlert('{{ _("Please test the connection before proceeding.") }}', {variant:'warning'});
                 return false;
             }
             return true;

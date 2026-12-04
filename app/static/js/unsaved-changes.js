@@ -74,11 +74,15 @@
             var href = a.getAttribute('href') || '';
             if (!href || href.charAt(0) === '#' || /^(javascript|data|vbscript):/i.test(href)) return;
             if (a.dataset.unsavedGuardBypass === 'true') return;
-            // eslint-disable-next-line no-alert
-            if (!window.confirm(message())) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
+            e.preventDefault();
+            e.stopPropagation();
+            var targetHref = a.href;
+            (async function () {
+                if (await window.ttConfirm(message())) {
+                    markClean();
+                    window.location.assign(targetHref);
+                }
+            })();
         },
         true
     );

@@ -358,7 +358,7 @@ document.addEventListener('click', function(e){
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAllMenus(); });
 
-function showBulkAction(action){
+async function showBulkAction(action){
     const count = document.querySelectorAll('.quote-checkbox:checked').length;
     if (count === 0) return false;
 
@@ -371,13 +371,8 @@ function showBulkAction(action){
     const actionData = actions[action];
     if (!actionData) return false;
 
-    if (window.showConfirm){
-        window.showConfirm(actionData.msg, { title: actionData.label, confirmText: actionData.label, variant: actionData.variant || 'default' }).then(function(ok){
-            if (ok) submitBulkAction(action);
-        });
-    } else if (confirm(actionData.msg)) {
-        submitBulkAction(action);
-    }
+    const ok = await window.ttConfirm(actionData.msg, { title: actionData.label, confirmText: actionData.label, variant: actionData.variant || 'default' });
+    if (ok) submitBulkAction(action);
     return false;
 }
 

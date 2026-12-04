@@ -567,12 +567,12 @@ function toggleImportant(noteId, setImportant) {
         if (data.success) {
             location.reload();
         } else {
-            alert('{{ _('Error updating note') }}');
+            ttAlert('{{ _('Error updating note') }}', {variant:'danger'});
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        alert('{{ _('Error updating note') }}');
+        ttAlert('{{ _('Error updating note') }}', {variant:'danger'});
     });
 }
 

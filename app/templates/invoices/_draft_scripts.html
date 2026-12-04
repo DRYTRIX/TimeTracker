@@ -24,8 +24,7 @@
 
   async function confirmed(message) {
     if (!message) return true;
-    if (window.ttConfirm) return await window.ttConfirm(message, { confirmText: texts.confirmButton });
-    return window.confirm(message);
+    return await window.ttConfirm(message, { confirmText: texts.confirmButton });
   }
 
   // Panels that were open stay open after the page reloads
@@ -322,9 +321,7 @@
       event.preventDefault();
       const notesForm = document.getElementById('notesTermsForm');
       const dirty = Array.from(document.querySelectorAll('form[data-line-form][data-dirty]'));
-      const saveLines = dirty.length && (window.ttConfirm
-        ? await window.ttConfirm(texts.unsavedLines, { confirmText: texts.saveButton })
-        : window.confirm(texts.unsavedLines));
+      const saveLines = dirty.length && await window.ttConfirm(texts.unsavedLines, { confirmText: texts.saveButton });
       if (saveLines) {
         for (const form of dirty) { if (form.ttSaveLine) await form.ttSaveLine(); }
       }

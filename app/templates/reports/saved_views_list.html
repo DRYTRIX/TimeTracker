@@ -73,7 +73,7 @@
                             <button type="button" onclick="openShareModal({{ view.id }}, {{ active_links|tojson }})" class="text-purple-600 hover:text-purple-800" title="{{ _('Share') }}">
                                 <i class="fas fa-share-alt"></i>
                             </button>
-                            <form method="POST" action="{{ url_for('custom_reports.delete_saved_view', view_id=view.id) }}" class="inline" onsubmit="return confirm('{{ _('Are you sure you want to delete this report view?') }}')">
+                            <form method="POST" action="{{ url_for('custom_reports.delete_saved_view', view_id=view.id) }}" class="inline" data-confirm="{{ _('Are you sure you want to delete this report view?') }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="text-red-600 hover:text-red-800" title="{{ _('Delete') }}">
                                     <i class="fas fa-trash"></i>
@@ -184,7 +184,7 @@ async function createShareLink() {
     });
     const result = await response.json();
     if (!response.ok) {
-        alert(result.error || result.message || '{{ _("Failed to create share link") }}');
+        window.ttAlert(result.error || result.message || '{{ _("Failed to create share link") }}', { variant: 'error' });
         return;
     }
     document.getElementById('shareUrl').value = result.url;
@@ -205,7 +205,7 @@ async function copyShareUrl() {
 }
 
 async function revokeShareLink(token) {
-    if (!shareViewId || !confirm('{{ _("Revoke this share link?") }}')) return;
+    if (!shareViewId || !await window.ttConfirm('{{ _("Revoke this share link?") }}', { title: '{{ _("Revoke") }}', variant: 'danger' })) return;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const response = await fetch(`/reports/builder/${shareViewId}/share/${token}`, {
         method: 'DELETE',

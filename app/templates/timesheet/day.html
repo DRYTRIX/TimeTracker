@@ -271,7 +271,7 @@
   });
 
   form.querySelector('[data-ts-delete]').addEventListener('click', async () => {
-    if (!editing || !window.confirm(T.confirmDelete)) return;
+    if (!editing || !(await ttConfirm(T.confirmDelete, { variant: 'danger' }))) return;
     try {
       await call('DELETE', `{{ url_for('timesheet.day') }}/api/entries/${editing.id}`);
       window.location.reload();
@@ -285,7 +285,7 @@
       if (ev.target.closest('[data-ts-edit]')) { open(row); return; }
       if (ev.target.closest('[data-ts-stop]')) { await call('POST', `{{ url_for('timesheet.day') }}/api/stop`); window.location.reload(); return; }
       if (ev.target.closest('[data-ts-start]')) { await call('POST', `{{ url_for('timesheet.day') }}/api/entries/${row.dataset.tsEntry}/start`); window.location.reload(); }
-    } catch (e) { window.alert(e.message); }
+    } catch (e) { ttAlert(e.message, { variant: 'danger' }); }
   });
 
   // The running timer and the day total count up once a minute

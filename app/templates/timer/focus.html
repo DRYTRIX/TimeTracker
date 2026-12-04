@@ -262,7 +262,7 @@
             };
             const data = await api('/api/focus-sessions/start', 'POST', body);
             applySession(data.session);
-        } catch (e) { alert(e.message); }
+        } catch (e) { ttAlert(e.message, { variant: 'danger' }); }
     });
 
     els.cycle.addEventListener('click', async () => {
@@ -277,7 +277,7 @@
             els.cycle.disabled = true;
             startTick(breakLength);
             render();
-        } catch (e) { alert(e.message); }
+        } catch (e) { ttAlert(e.message, { variant: 'danger' }); }
     });
 
     els.interrupt.addEventListener('click', async () => {
@@ -286,7 +286,7 @@
             const data = await api('/api/focus-sessions/' + session.id + '/interrupt', 'POST', {});
             session = data.session;
             render();
-        } catch (e) { alert(e.message); }
+        } catch (e) { ttAlert(e.message, { variant: 'danger' }); }
     });
 
     els.finish.addEventListener('click', async () => {
@@ -305,7 +305,7 @@
                 if (m) m.textContent = stats.total_minutes || 0;
                 if (i) i.textContent = stats.total_interruptions || 0;
             }
-        } catch (e) { alert(e.message); }
+        } catch (e) { ttAlert(e.message, { variant: 'danger' }); }
     });
 
     api('/api/focus-sessions/active').then(data => {

@@ -126,14 +126,12 @@ function cancelReply(commentId) {
 
 async function deleteComment(commentId) {
     const msg = {{ _('Are you sure you want to delete this comment?')|tojson }};
-    const confirmed = (typeof showConfirm === 'function')
-        ? await showConfirm(msg, {
-            title: {{ _('Delete Comment')|tojson }},
-            confirmText: {{ _('Delete')|tojson }},
-            cancelText: {{ _('Cancel')|tojson }},
-            variant: 'danger'
-          })
-        : window.confirm(msg);
+    const confirmed = await ttConfirm(msg, {
+        title: {{ _('Delete Comment')|tojson }},
+        confirmText: {{ _('Delete')|tojson }},
+        cancelText: {{ _('Cancel')|tojson }},
+        variant: 'danger'
+    });
     if (!confirmed) return;
 
     const form = document.createElement('form');

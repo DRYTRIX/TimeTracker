@@ -16,7 +16,7 @@
 {% if not lead.is_converted and not lead.is_lost %}
 <a href="{{ url_for('leads.convert_to_client', lead_id=lead.id) }}" class="btn btn-secondary"><i class="fas fa-user-check mr-2"></i>{{ _('Convert to Client') }}</a>
 <a href="{{ url_for('leads.convert_to_deal', lead_id=lead.id) }}" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"><i class="fas fa-handshake mr-2"></i>{{ _('Convert to Deal') }}</a>
-<form method="POST" action="{{ url_for('leads.mark_lost', lead_id=lead.id) }}" class="inline" onsubmit="return confirm('{{ _('Mark this lead as lost?')|e }}');">
+<form method="POST" action="{{ url_for('leads.mark_lost', lead_id=lead.id) }}" class="inline" data-confirm="{{ _('Mark this lead as lost?') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors"><i class="fas fa-times mr-2"></i>{{ _('Mark Lost') }}</button>
 </form>

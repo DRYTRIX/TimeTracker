@@ -3,7 +3,7 @@
 
 .PHONY: help install test test-smoke test-unit test-integration test-security test-coverage \
         test-fast test-parallel lint format clean docker-build docker-run setup dev security-scan frontend-a11y \
-        check-route-sizes
+        check-route-sizes check-native-dialogs
 
 # Default target
 help:
@@ -35,6 +35,7 @@ help:
 	@echo "  make format         - Format code (black + isort)"
 	@echo "  make format-check   - Check code formatting"
 	@echo "  make check-route-sizes - Soft route file line-count guard (warn >2000, fail >2500)"
+	@echo "  make check-native-dialogs - Fail if native alert()/confirm() reappear in UI code"
 	@echo "  make security-scan  - Run security scanners"
 	@echo "  make frontend-a11y  - Run accessibility check on web app (requires app running; set FRONTEND_URL)"
 	@echo ""
@@ -118,6 +119,10 @@ lint:
 check-route-sizes:
 	@echo "Checking app/routes/*.py line counts..."
 	python3 scripts/ci/check_route_file_sizes.py
+
+check-native-dialogs:
+	@echo "Checking for native alert()/confirm() in templates and static JS..."
+	python3 scripts/check_native_dialogs.py
 
 format:
 	@echo "Running black..."

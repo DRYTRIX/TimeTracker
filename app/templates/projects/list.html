@@ -747,9 +747,7 @@ function toggleFavorite(projectId, button) {
                 button.title = 'Add to favorites';
             }
             const _favMsg = data.message || 'Failed to update favorite status';
-            if (window.ttAlert) window.ttAlert(_favMsg, {variant:'danger'});
-            else if (window.showAlert) window.showAlert(_favMsg);
-            else window.alert(_favMsg);
+            ttAlert(_favMsg, {variant:'danger'});
         }
     })
     .catch(error => {
@@ -771,9 +769,7 @@ function toggleFavorite(projectId, button) {
             button.title = 'Add to favorites';
         }
         const _favErr = 'Failed to update favorite status';
-        if (window.ttAlert) window.ttAlert(_favErr, {variant:'danger'});
-        else if (window.showAlert) window.showAlert(_favErr);
-        else window.alert(_favErr);
+        ttAlert(_favErr, {variant:'danger'});
     })
     .finally(() => {
         // Re-enable button

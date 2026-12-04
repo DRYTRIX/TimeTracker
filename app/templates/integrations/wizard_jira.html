@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         wizard.addValidationCallback(2, function() {
             if (!wizard.connectionTestResult) {
-                alert('{{ _("Please test the connection before proceeding.") }}');
+                ttAlert('{{ _("Please test the connection before proceeding.") }}', {variant:'warning'});
                 return false;
             }
             return true;
@@ -274,7 +274,7 @@ document.addEventListener('DOMContentLoaded', function() {
             testBtn.addEventListener('click', async function() {
                 const jiraUrl = document.getElementById('jira_url')?.value;
                 if (!jiraUrl) {
-                    alert('{{ _("Please enter Jira URL first.") }}');
+                    ttAlert('{{ _("Please enter Jira URL first.") }}', {variant:'warning'});
                     return;
                 }
 
