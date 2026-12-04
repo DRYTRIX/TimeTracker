@@ -4,9 +4,9 @@
  * Exports: window.ttConfirm, window.ttAlert
  * Back-compat: window.showConfirm, window.showAlert
  *
- * Messages render as plain text by default. Pass `html: true` to render the
- * message as HTML (e.g. formatted change summaries); the caller is then
- * responsible for escaping any user-controlled interpolation.
+ * Messages render as plain text by default. Pass `html: true` with a DOM
+ * Node/DocumentFragment (built with textContent) for rich layouts — string
+ * HTML is never assigned to innerHTML.
  *
  * Remaining native alert()/confirm() call sites should migrate to ttAlert/ttConfirm.
  */
@@ -157,13 +157,9 @@
       msgEl.className =
         'text-sm text-text-muted-light dark:text-text-muted-dark' +
         (options.html ? '' : ' whitespace-pre-wrap');
-      if (options.html) {
-        if (message && typeof Node !== 'undefined' && message instanceof Node) {
-          msgEl.replaceChildren();
-          msgEl.appendChild(message);
-        } else {
-          msgEl.innerHTML = message != null ? String(message) : '';
-        }
+      if (options.html && message && typeof Node !== 'undefined' && message instanceof Node) {
+        msgEl.replaceChildren();
+        msgEl.appendChild(message);
       } else {
         msgEl.textContent = message != null ? String(message) : '';
       }
