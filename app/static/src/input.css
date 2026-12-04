@@ -1399,9 +1399,9 @@ html[dir="rtl"] #sidebar .sb-sub {
 
 /* Collapsed tooltips (instant, no native title delay) */
 
-.sidebar-collapsed #sidebar .sb-item[data-tooltip]:hover::after,
-.sidebar-collapsed #sidebar .sb-item[data-tooltip]:focus-visible::after {
-  content: attr(data-tooltip);
+.sidebar-collapsed #sidebar .sb-item[data-sb-tip]:hover::after,
+.sidebar-collapsed #sidebar .sb-item[data-sb-tip]:focus-visible::after {
+  content: attr(data-sb-tip);
   position: absolute;
   inset-inline-start: calc(100% + 0.625rem);
   top: 50%;
@@ -1418,8 +1418,8 @@ html[dir="rtl"] #sidebar .sb-sub {
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
 }
 
-.dark .sidebar-collapsed #sidebar .sb-item[data-tooltip]:hover::after,
-.dark .sidebar-collapsed #sidebar .sb-item[data-tooltip]:focus-visible::after {
+.dark .sidebar-collapsed #sidebar .sb-item[data-sb-tip]:hover::after,
+.dark .sidebar-collapsed #sidebar .sb-item[data-sb-tip]:focus-visible::after {
   background: #1e293b;
   color: #f1f5f9;
   border: 1px solid #334155;

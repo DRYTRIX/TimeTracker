@@ -640,7 +640,7 @@
                 flyout.style.maxHeight = '';
                 const title = document.createElement('div');
                 title.className = 'flyout-title';
-                title.textContent = (triggerBtn.getAttribute('data-tooltip') || triggerBtn.getAttribute('title') || '').trim();
+                title.textContent = (triggerBtn.getAttribute('data-sb-tip') || triggerBtn.getAttribute('title') || '').trim();
                 flyout.appendChild(title);
 
                 const ul = document.createElement('ul');
@@ -710,7 +710,6 @@
                 if (related && (btn.contains(related) || (flyout && flyout.contains(related)))) return;
                 scheduleHideFlyout();
             });
-        })();
         })();
     </script>
     <!-- Keyboard Shortcuts Help Modal -->

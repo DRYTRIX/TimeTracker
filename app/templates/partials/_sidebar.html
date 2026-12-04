@@ -4,7 +4,7 @@
 <a href="{{ href }}"
    class="sidebar-nav-item sb-item{% if active %} is-active{% endif %}"
    title="{{ title or label }}"
-   data-tooltip="{{ title or label }}"
+   data-sb-tip="{{ title or label }}"
    {% if active %}aria-current="page"{% endif %}>
     <i class="fas {{ icon }} sb-icon" aria-hidden="true"></i>
     <span class="sidebar-label sb-label">{{ label }}</span>
@@ -19,7 +19,7 @@
         data-dropdown="{{ id }}"
         class="sidebar-nav-item sb-item sb-group-btn{% if open %} is-active{% endif %}"
         title="{{ title or label }}"
-        data-tooltip="{{ title or label }}"
+        data-sb-tip="{{ title or label }}"
         aria-expanded="{{ 'true' if open else 'false' }}"
         aria-controls="{{ id }}">
     <i class="fas {{ icon }} sb-icon" aria-hidden="true"></i>
@@ -453,7 +453,7 @@
             </li>
             {% if is_license_activated %}
             <li>
-                <div class="sidebar-nav-item sb-item sb-supporter" title="{{ _('Supporter') }}" data-tooltip="{{ _('Supporter') }}">
+                <div class="sidebar-nav-item sb-item sb-supporter" title="{{ _('Supporter') }}" data-sb-tip="{{ _('Supporter') }}">
                     <i class="fas fa-star sb-icon text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
                     <span class="sidebar-label sb-label font-medium text-emerald-700 dark:text-emerald-300">{{ _('Supporter') }}</span>
                 </div>
@@ -465,7 +465,7 @@
                 <i class="fas fa-code-branch" aria-hidden="true"></i>
                 <span class="sidebar-version-text">v{{ app_version }}</span>
             </span>
-            <a href="https://github.com/drytrix/TimeTracker" target="_blank" rel="noopener" class="tt-chrome-btn sb-github-btn" title="{{ _('Star us on GitHub') }}" aria-label="{{ _('Star us on GitHub') }}" data-tooltip="{{ _('Star us on GitHub') }}">
+            <a href="https://github.com/drytrix/TimeTracker" target="_blank" rel="noopener" class="tt-chrome-btn sb-github-btn" title="{{ _('Star us on GitHub') }}" aria-label="{{ _('Star us on GitHub') }}" data-sb-tip="{{ _('Star us on GitHub') }}">
                 <i class="fas fa-star" aria-hidden="true"></i>
             </a>
         </div>
