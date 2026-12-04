@@ -179,7 +179,12 @@ class LeaderboardEntry(db.Model):
             "period_start": self.period_start.isoformat() if self.period_start else None,
             "period_end": self.period_end.isoformat() if self.period_end else None,
             "user": (
-                {"id": self.user.id, "username": self.user.username, "display_name": self.user.display_name}
+                {
+                    "id": self.user.id,
+                    "username": self.user.username,
+                    "display_name": self.user.display_name,
+                    "avatar_url": self.user.get_avatar_url(),
+                }
                 if self.user
                 else None
             ),

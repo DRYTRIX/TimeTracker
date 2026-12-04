@@ -909,6 +909,15 @@ def _announce_new_invoice(invoice, started):
             ClientNotificationService().notify_invoice_created(invoice.id, invoice.client_id)
         except Exception as e:
             logger.error(f"Failed to send client notification for invoice {invoice.id}: {e}", exc_info=True)
+    try:
+        from app.services.gamification_service import GamificationService, flash_awarded_badges
+
+        awarded = GamificationService().check_and_award_badges(
+            current_user.id, "invoice_created", {"invoice_id": invoice.id}
+        )
+        flash_awarded_badges(awarded)
+    except Exception:
+        logger.debug("Gamification invoice hook failed", exc_info=True)
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/step-1", methods=["GET", "POST"])

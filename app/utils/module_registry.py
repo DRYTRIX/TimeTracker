@@ -870,8 +870,8 @@ class ModuleRegistry:
         cls.register(
             ModuleDefinition(
                 id="gamification",
-                name="Gamification",
-                description="Badges and leaderboards",
+                name="Leaderboard",
+                description="Badges and rankings",
                 category=ModuleCategory.ADVANCED,
                 blueprint_name="gamification",
                 default_enabled=True,

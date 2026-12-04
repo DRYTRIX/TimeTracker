@@ -761,13 +761,13 @@ def stop_timer():
         entry_count = TimeEntry.query.filter_by(user_id=current_user.id).filter(TimeEntry.end_time.isnot(None)).count()
 
         try:
-            from app.services.gamification_service import GamificationService
+            from app.services.gamification_service import GamificationService, flash_awarded_badges
 
             awarded = GamificationService().check_and_award_badges(
                 current_user.id, "time_entry_created", {"entry_id": active_timer.id}
             )
             if awarded and not wants_json:
-                flash(_("Badge earned: %(name)s", name=awarded[0].get("name", "Badge")), "success")
+                flash_awarded_badges(awarded)
         except Exception:
             current_app.logger.debug("Gamification hook failed", exc_info=True)
 

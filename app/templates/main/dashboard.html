@@ -448,6 +448,7 @@
                     <a href="{{ url_for('timer.timer_page') }}" class="text-xs text-primary hover:underline">{{ _('Open timer') }}</a>
                 </div>
             </div>
+            {% if is_module_enabled('gamification') %}
             <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget">
                 <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Badges') }}</p>
                 <div class="flex items-baseline gap-2">
@@ -455,8 +456,19 @@
                     <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('pts') }}</span>
                 </div>
                 <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ gamification_badge_count|default(0) }} {{ _('earned') }}</p>
+                {% if gamification_recent_badges %}
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  {% for badge in gamification_recent_badges[:4] %}
+                    {% set earned = true %}
+                    {% set size = 'sm' %}
+                    {% set show_label = false %}
+                    {% include "gamification/_badge.html" %}
+                  {% endfor %}
+                </div>
+                {% endif %}
                 <a href="{{ url_for('gamification.leaderboard_page') }}" class="text-xs text-primary hover:underline mt-2 inline-block">{{ _('Leaderboard') }}</a>
             </div>
+            {% endif %}
             {# Keep sparkline hook for today (live updates use workday strip #todayHoursValue) #}
             <div class="hidden" aria-hidden="true">
                 <div class="sparkline-container" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="today" data-color="#1B4D89" id="sparkline-today"></div>

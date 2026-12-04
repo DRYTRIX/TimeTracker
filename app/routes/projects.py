@@ -553,6 +553,17 @@ def create_project():
             user_agent=request.headers.get("User-Agent"),
         )
 
+        try:
+            from app.services.gamification_service import GamificationService, flash_awarded_badges
+
+            awarded = GamificationService().check_and_award_badges(
+                current_user.id, "project_created", {"project_id": project.id}
+            )
+            if not wants_json:
+                flash_awarded_badges(awarded)
+        except Exception:
+            current_app.logger.debug("Gamification project create hook failed", exc_info=True)
+
         if wants_json:
             return (
                 jsonify(
@@ -1162,6 +1173,16 @@ def archive_project(project_id):
             ip_address=request.remote_addr,
             user_agent=request.headers.get("User-Agent"),
         )
+
+        try:
+            from app.services.gamification_service import GamificationService, flash_awarded_badges
+
+            awarded = GamificationService().check_and_award_badges(
+                current_user.id, "project_archived", {"project_id": project.id}
+            )
+            flash_awarded_badges(awarded)
+        except Exception:
+            current_app.logger.debug("Gamification project archive hook failed", exc_info=True)
 
         flash(_('Project "%(name)s" archived successfully', name=project.name), "success")
 
