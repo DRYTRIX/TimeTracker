@@ -761,9 +761,7 @@ def stop_timer():
         entry_count = TimeEntry.query.filter_by(user_id=current_user.id).filter(TimeEntry.end_time.isnot(None)).count()
 
         try:
-            from app.services.gamification_service import GamificationService
-
-            from app.services.gamification_service import flash_awarded_badges
+            from app.services.gamification_service import GamificationService, flash_awarded_badges
 
             awarded = GamificationService().check_and_award_badges(
                 current_user.id, "time_entry_created", {"entry_id": active_timer.id}
