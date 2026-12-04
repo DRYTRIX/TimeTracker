@@ -1216,10 +1216,7 @@ class TeamChatService:
                     )
                     return
             except Exception:
-                try:
-                    current_app.logger.debug("notification backend unavailable: %s", module_path, exc_info=True)
-                except Exception:
-                    pass
+                current_app.logger.debug("notification backend unavailable: %s", module_path, exc_info=True)
 
     def _notify_channel_unread(self, channel: ChatChannel, message: ChatMessage, *, sender_id: int) -> None:
         members = ChatChannelMember.query.filter(
@@ -1239,10 +1236,7 @@ class TeamChatService:
 
             socketio.emit(event, data, room=f"chat_channel_{channel_id}")
         except Exception:
-            try:
-                current_app.logger.debug("chat emit to channel failed", exc_info=True)
-            except Exception:
-                pass
+            current_app.logger.debug("chat emit to channel failed", exc_info=True)
 
     def _emit_to_user(self, user_id: int, event: str, data: Dict[str, Any]) -> None:
         try:
@@ -1250,10 +1244,7 @@ class TeamChatService:
 
             socketio.emit(event, data, room=f"user_{user_id}")
         except Exception:
-            try:
-                current_app.logger.debug("chat emit to user failed", exc_info=True)
-            except Exception:
-                pass
+            current_app.logger.debug("chat emit to user failed", exc_info=True)
 
     def _emit_channel_updated(self, channel: ChatChannel) -> None:
         payload = self.serialize_channel(channel)

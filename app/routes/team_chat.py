@@ -26,7 +26,9 @@ _chat = TeamChatService()
 try:
     from app.routes import team_chat_socket  # noqa: F401
 except Exception:
-    pass
+    import logging
+
+    logging.getLogger(__name__).debug("team_chat_socket import failed", exc_info=True)
 
 ALLOWED_EXTENSIONS = {
     "png",

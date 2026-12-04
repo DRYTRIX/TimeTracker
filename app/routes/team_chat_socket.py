@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from flask import current_app
 from flask_login import current_user
 from flask_socketio import join_room, leave_room
 
@@ -130,7 +131,7 @@ def _broadcast_presence(user) -> None:
         try:
             socketio.emit("presence:update", payload, room=f"user_{peer_id}")
         except Exception:
-            pass
+            current_app.logger.debug("presence emit failed for user %s", peer_id, exc_info=True)
 
 
 def register_chat_socket_hooks():
