@@ -25,7 +25,7 @@ psycogreen==1.0.2
 # Socket.IO runs on the gunicorn gevent worker (eventlet is deprecated and
 # was removed from gunicorn 26+). Keep a single worker unless REDIS_URL is set
 # for Flask-SocketIO message_queue + sticky sessions.
-gunicorn==26.2.0
+gunicorn==27.0.1
 gevent==26.9.0
 
 # Security and forms
@@ -51,7 +51,7 @@ openpyxl==3.1.5
 WeasyPrint==70.0
 pydyf==0.13.0
 Pillow==13.0.0
-reportlab==5.1.2
+reportlab==5.1.3
 pikepdf>=10.18.3
 
 # Background tasks
@@ -76,17 +76,17 @@ pyotp==2.12.2
 
 # Analytics and Monitoring
 python-json-logger==4.2.0
-sentry-sdk==3.0.1
+sentry-sdk==3.0.2
 prometheus-client==0.26.0
 
 # OpenTelemetry (OTLP traces + metrics; aligns instrumentation 0.66b1 with SDK 1.45)
-opentelemetry-api==1.45.2
-opentelemetry-sdk==1.45.2
-opentelemetry-exporter-otlp-proto-http==1.45.2
-opentelemetry-instrumentation==0.66b2
-opentelemetry-instrumentation-flask==0.66b2
-opentelemetry-instrumentation-sqlalchemy==0.66b2
-opentelemetry-semantic-conventions==0.66b2
+opentelemetry-api==1.45.3
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3
+opentelemetry-instrumentation==0.66b3
+opentelemetry-instrumentation-flask==0.66b3
+opentelemetry-instrumentation-sqlalchemy==0.66b3
+opentelemetry-semantic-conventions==0.66b3
 
 # API Documentation
 flask-swagger-ui==5.36.0
