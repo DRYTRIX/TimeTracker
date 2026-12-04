@@ -37,7 +37,7 @@
         {% include 'partials/_sidebar.html' %}
 
         <!-- Main content: pb for mobile bottom nav + safe-area -->
-        <div id="mainContent" class="flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-200 ease-in-out md:ml-64 md:pb-0 pb-16">
+        <div id="mainContent" class="flex-1 flex flex-col min-h-screen min-w-0 transition-all duration-200 ease-in-out md:pb-0 pb-16">
             <!-- Header -->
             {% include 'partials/_topbar.html' %}
 
@@ -316,58 +316,57 @@
     <script nonce="{{ csp_nonce() }}">window.__BASE_INIT__={timerStatus:"{{ url_for('timer.timer_status') }}",stopTimer:"{{ url_for('timer.stop_timer') }}",dashboard:"{{ url_for('main.dashboard') }}",manualEntry:"{{ url_for('timer.manual_entry') }}",newTask:"{{ url_for('tasks.create_task') }}"};</script>
     <script src="{{ asset_url('core-c') }}"></script>
     <script nonce="{{ csp_nonce() }}">
-        // Sidebar collapse logic with persisted state
+        // Sidebar collapse, mobile drawer, and collapsed flyout
         (function(){
             const appShell = document.getElementById('appShell');
             const sidebar = document.getElementById('sidebar');
-            const main = document.getElementById('mainContent');
             const collapseBtn = document.getElementById('sidebarCollapseBtn');
             const mobileBtn = document.getElementById('mobileSidebarBtn');
-            let flyout;
+            if (!sidebar || !appShell) return;
 
-            function applyCollapsed(isCollapsed){
-                // Toggle a class on the shell and documentElement (early script uses documentElement) so both stay in sync
+            let flyout = null;
+            let flyoutTrigger = null;
+            let flyoutOpenTimer = null;
+            let flyoutCloseTimer = null;
+            let backdrop = null;
+            const FLYOUT_OPEN_DELAY = 120;
+            const FLYOUT_CLOSE_DELAY = 180;
+
+            function isCollapsed() {
+                return appShell.classList.contains('sidebar-collapsed')
+                    || document.documentElement.classList.contains('sidebar-collapsed');
+            }
+            function isSmallScreen() {
+                return window.innerWidth < 768;
+            }
+            function isRtl() {
+                return document.documentElement.getAttribute('dir') === 'rtl';
+            }
+
+            function applyCollapsed(collapsed) {
                 const icon = document.getElementById('sidebarCollapseIcon');
-                if (isCollapsed){
-                    appShell.classList.add('sidebar-collapsed');
-                    document.documentElement.classList.add('sidebar-collapsed');
-                    sidebar.classList.add('w-16');
-                    sidebar.classList.remove('w-64');
-                    // Adjust main content margin for collapsed sidebar
-                    main.classList.remove('md:ml-64');
-                    main.classList.add('md:ml-16');
-                    icon && icon.classList.remove('fa-angles-left');
-                    icon && icon.classList.add('fa-angles-right');
-                } else {
-                    appShell.classList.remove('sidebar-collapsed');
-                    document.documentElement.classList.remove('sidebar-collapsed');
-                    sidebar.classList.remove('w-16');
-                    sidebar.classList.add('w-64');
-                    // Adjust main content margin for expanded sidebar
-                    main.classList.remove('md:ml-16');
-                    main.classList.add('md:ml-64');
-                    icon && icon.classList.remove('fa-angles-right');
-                    icon && icon.classList.add('fa-angles-left');
+                appShell.classList.toggle('sidebar-collapsed', collapsed);
+                document.documentElement.classList.toggle('sidebar-collapsed', collapsed);
+                if (icon) {
+                    icon.classList.toggle('fa-angles-left', !collapsed);
+                    icon.classList.toggle('fa-angles-right', collapsed);
                 }
+                hideFlyout();
             }
 
             function toggleDesktopSidebar() {
-                const nowCollapsed = !appShell.classList.contains('sidebar-collapsed');
+                const nowCollapsed = !isCollapsed();
                 applyCollapsed(nowCollapsed);
-                try { localStorage.setItem('sidebar-collapsed', String(nowCollapsed)); } catch(_) {}
+                try { localStorage.setItem('sidebar-collapsed', String(nowCollapsed)); } catch (_) {}
             }
 
-            // Initialize from storage
             try {
-                const saved = localStorage.getItem('sidebar-collapsed');
-                applyCollapsed(saved === 'true');
-            } catch(_) {}
+                applyCollapsed(localStorage.getItem('sidebar-collapsed') === 'true');
+            } catch (_) {
+                applyCollapsed(false);
+            }
 
-            // Desktop toggle (sidebar header only)
             collapseBtn && collapseBtn.addEventListener('click', toggleDesktopSidebar);
-
-            // Mobile toggle with backdrop and proper close handlers
-            let backdrop = null;
 
             function createBackdrop() {
                 if (!backdrop) {
@@ -376,160 +375,96 @@
                     backdrop.className = 'fixed inset-0 bg-black/50 z-40 md:hidden';
                     backdrop.style.display = 'none';
                     document.body.appendChild(backdrop);
-
-                    // Close sidebar when clicking backdrop
                     backdrop.addEventListener('click', closeMobileSidebar);
                 }
                 return backdrop;
             }
 
             function openMobileSidebar() {
-                const isSmallScreen = window.innerWidth < 768; // md breakpoint
-                if (!isSmallScreen) return;
-
-                sidebar.classList.remove('hidden');
-                sidebar.style.zIndex = '50';
-
-                const bd = createBackdrop();
-                bd.style.display = 'block';
+                if (!isSmallScreen()) return;
+                sidebar.classList.add('sidebar-mobile-open');
+                createBackdrop().style.display = 'block';
             }
 
             function closeMobileSidebar() {
-                sidebar.classList.add('hidden');
-                sidebar.style.zIndex = '10';
-
-                if (backdrop) {
-                    backdrop.style.display = 'none';
-                }
+                sidebar.classList.remove('sidebar-mobile-open');
+                if (backdrop) backdrop.style.display = 'none';
             }
 
-            function isSmallScreen() {
-                return window.innerWidth < 768; // md breakpoint
-            }
-
-            // Mobile toggle button
-            mobileBtn && mobileBtn.addEventListener('click', function(e){
+            mobileBtn && mobileBtn.addEventListener('click', function(e) {
                 e.stopPropagation();
-                if (sidebar.classList.contains('hidden')) {
-                    openMobileSidebar();
-                } else {
-                    closeMobileSidebar();
-                }
+                if (sidebar.classList.contains('sidebar-mobile-open')) closeMobileSidebar();
+                else openMobileSidebar();
             });
 
-            // Close sidebar when clicking outside (on small screens)
             document.addEventListener('click', function(e) {
                 if (!isSmallScreen()) return;
-                if (sidebar.classList.contains('hidden')) return;
-
-                // Don't close if clicking inside sidebar or on mobile button
-                const clickedInside = sidebar.contains(e.target);
-                const clickedMobileBtn = mobileBtn && mobileBtn.contains(e.target);
-
-                if (!clickedInside && !clickedMobileBtn) {
-                    closeMobileSidebar();
-                }
+                if (!sidebar.classList.contains('sidebar-mobile-open')) return;
+                if (sidebar.contains(e.target)) return;
+                if (mobileBtn && mobileBtn.contains(e.target)) return;
+                closeMobileSidebar();
             });
 
-            // Close sidebar when clicking on navigation links only (on small screens).
-            // Do not close when clicking dropdown toggles (section headings) so the user can expand and then select a sub-item.
-            if (sidebar) {
-                const menuLinks = sidebar.querySelectorAll('a[href]');
-                menuLinks.forEach(link => {
-                    link.addEventListener('click', function(e) {
-                        if (!isSmallScreen()) return;
-                        const href = (this.getAttribute('href') || '').trim();
-                        if (!href || href === '#') return;
-                        // Small delay to allow navigation to start
-                        setTimeout(() => {
-                            closeMobileSidebar();
-                        }, 100);
-                    });
-                });
-            }
+            sidebar.addEventListener('click', function(e) {
+                if (!isSmallScreen()) return;
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                const href = (link.getAttribute('href') || '').trim();
+                if (!href || href === '#') return;
+                setTimeout(closeMobileSidebar, 100);
+            });
 
-            // Handle window resize - close sidebar if window becomes large
             let resizeTimeout;
             window.addEventListener('resize', function() {
                 clearTimeout(resizeTimeout);
                 resizeTimeout = setTimeout(function() {
-                    if (!isSmallScreen() && !sidebar.classList.contains('hidden')) {
-                        // Window is now large, ensure sidebar is visible (not hidden)
-                        sidebar.classList.remove('hidden');
-                        if (backdrop) {
-                            backdrop.style.display = 'none';
-                        }
-                    } else if (isSmallScreen() && !sidebar.classList.contains('hidden')) {
-                        // Still small screen, ensure backdrop is shown if sidebar is open
-                        const bd = createBackdrop();
-                        if (!sidebar.classList.contains('hidden')) {
-                            bd.style.display = 'block';
-                        }
+                    if (!isSmallScreen()) {
+                        closeMobileSidebar();
+                    } else if (sidebar.classList.contains('sidebar-mobile-open')) {
+                        createBackdrop().style.display = 'block';
                     }
                 }, 150);
             });
 
-            // Preserve sidebar scroll position across page navigations
             (function() {
                 const SIDEBAR_SCROLL_KEY = 'sidebar-scroll-position';
                 const LAST_URL_KEY = 'last-navigation-url';
+                const navEl = sidebar.querySelector('.sb-nav') || sidebar;
 
-                // Save sidebar scroll position before navigation
+                function sameSection(a, b) {
+                    return (
+                        (a.startsWith('/admin') && b.startsWith('/admin')) ||
+                        (a.startsWith('/projects') && b.startsWith('/projects')) ||
+                        (a.startsWith('/timer') && b.startsWith('/timer')) ||
+                        (a.startsWith('/reports') && b.startsWith('/reports'))
+                    );
+                }
+
                 function saveSidebarScroll() {
-                    if (sidebar && !isSmallScreen()) {
-                        try {
-                            const scrollTop = sidebar.scrollTop;
-                            localStorage.setItem(SIDEBAR_SCROLL_KEY, String(scrollTop));
-                            localStorage.setItem(LAST_URL_KEY, window.location.pathname);
-                        } catch(e) {
-                            // Ignore localStorage errors
-                        }
-                    }
+                    if (isSmallScreen()) return;
+                    try {
+                        localStorage.setItem(SIDEBAR_SCROLL_KEY, String(navEl.scrollTop));
+                        localStorage.setItem(LAST_URL_KEY, window.location.pathname);
+                    } catch (_) {}
                 }
 
-                // Restore sidebar scroll position after page load
                 function restoreSidebarScroll() {
-                    if (sidebar && !isSmallScreen()) {
-                        try {
-                            const savedScroll = localStorage.getItem(SIDEBAR_SCROLL_KEY);
-                            const lastUrl = localStorage.getItem(LAST_URL_KEY);
-                            const currentUrl = window.location.pathname;
-
-                            // Only restore if we're on the same section (admin pages, etc.)
-                            // This prevents restoring scroll when navigating to completely different sections
-                            if (savedScroll && lastUrl && currentUrl) {
-                                // Check if we're navigating within the same section
-                                const sameSection = (
-                                    (lastUrl.startsWith('/admin') && currentUrl.startsWith('/admin')) ||
-                                    (lastUrl.startsWith('/projects') && currentUrl.startsWith('/projects')) ||
-                                    (lastUrl.startsWith('/timer') && currentUrl.startsWith('/timer')) ||
-                                    (lastUrl.startsWith('/reports') && currentUrl.startsWith('/reports'))
-                                );
-
-                                if (sameSection) {
-                                    // Small delay to ensure DOM is ready
-                                    setTimeout(() => {
-                                        sidebar.scrollTop = parseInt(savedScroll, 10) || 0;
-                                    }, 50);
-                                }
-                            }
-                        } catch(e) {
-                            // Ignore localStorage errors
+                    if (isSmallScreen()) return;
+                    try {
+                        const savedScroll = localStorage.getItem(SIDEBAR_SCROLL_KEY);
+                        const lastUrl = localStorage.getItem(LAST_URL_KEY);
+                        const currentUrl = window.location.pathname;
+                        if (savedScroll && lastUrl && currentUrl && sameSection(lastUrl, currentUrl)) {
+                            setTimeout(function() {
+                                navEl.scrollTop = parseInt(savedScroll, 10) || 0;
+                            }, 50);
                         }
-                    }
+                    } catch (_) {}
                 }
 
-                // Save scroll position when clicking navigation links
-                if (sidebar) {
-                    const navLinks = sidebar.querySelectorAll('a[href]');
-                    navLinks.forEach(link => {
-                        link.addEventListener('click', function() {
-                            saveSidebarScroll();
-                        });
-                    });
-                }
-
-                // Restore scroll position on page load
+                sidebar.querySelectorAll('a[href]').forEach(function(link) {
+                    link.addEventListener('click', saveSidebarScroll);
+                });
                 if (document.readyState === 'loading') {
                     document.addEventListener('DOMContentLoaded', restoreSidebarScroll);
                 } else {
@@ -537,102 +472,54 @@
                 }
             })();
 
-            // Prevent unwanted scroll-to-top on navigation
             (function() {
                 const MAIN_SCROLL_KEY = 'main-content-scroll-position';
                 const NAVIGATION_TYPE_KEY = 'navigation-type';
+                if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
-                // Use browser's scroll restoration if available
-                if ('scrollRestoration' in history) {
-                    history.scrollRestoration = 'manual';
-                }
-
-                // Save main content scroll position before navigation
                 function saveMainScroll() {
                     try {
-                        const scrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop;
-                        localStorage.setItem(MAIN_SCROLL_KEY, String(scrollY));
-                        // Mark as programmatic navigation (not back/forward)
+                        localStorage.setItem(MAIN_SCROLL_KEY, String(window.scrollY || window.pageYOffset || 0));
                         sessionStorage.setItem(NAVIGATION_TYPE_KEY, 'navigate');
-                    } catch(e) {
-                        // Ignore storage errors
-                    }
+                    } catch (_) {}
                 }
 
-                // Restore main content scroll position after page load
                 function restoreMainScroll() {
                     try {
                         const navType = sessionStorage.getItem(NAVIGATION_TYPE_KEY);
                         const savedScroll = localStorage.getItem(MAIN_SCROLL_KEY);
-
-                        // Only restore scroll for back/forward navigation or same-section navigation
-                        // For fresh navigations, let browser handle it naturally
                         if (navType === 'back-forward' && savedScroll) {
-                            // Restore scroll position for back/forward navigation
-                            setTimeout(() => {
-                                window.scrollTo(0, parseInt(savedScroll, 10) || 0);
-                            }, 0);
+                            setTimeout(function() { window.scrollTo(0, parseInt(savedScroll, 10) || 0); }, 0);
                         } else if (navType === 'navigate' && savedScroll) {
-                            // For same-section navigation, restore scroll
                             const lastUrl = localStorage.getItem('last-navigation-url');
                             const currentUrl = window.location.pathname;
-
-                            if (lastUrl && currentUrl) {
-                                const sameSection = (
-                                    (lastUrl.startsWith('/admin') && currentUrl.startsWith('/admin')) ||
-                                    (lastUrl.startsWith('/projects') && currentUrl.startsWith('/projects')) ||
-                                    (lastUrl.startsWith('/timer') && currentUrl.startsWith('/timer')) ||
-                                    (lastUrl.startsWith('/reports') && currentUrl.startsWith('/reports'))
-                                );
-
-                                if (sameSection) {
-                                    setTimeout(() => {
-                                        window.scrollTo(0, parseInt(savedScroll, 10) || 0);
-                                    }, 50);
-                                }
+                            if (lastUrl && currentUrl && (
+                                (lastUrl.startsWith('/admin') && currentUrl.startsWith('/admin')) ||
+                                (lastUrl.startsWith('/projects') && currentUrl.startsWith('/projects')) ||
+                                (lastUrl.startsWith('/timer') && currentUrl.startsWith('/timer')) ||
+                                (lastUrl.startsWith('/reports') && currentUrl.startsWith('/reports'))
+                            )) {
+                                setTimeout(function() { window.scrollTo(0, parseInt(savedScroll, 10) || 0); }, 50);
                             }
                         }
-
-                        // Clear navigation type after processing
                         sessionStorage.removeItem(NAVIGATION_TYPE_KEY);
-                    } catch(e) {
-                        // Ignore storage errors
-                    }
+                    } catch (_) {}
                 }
 
-                // Detect back/forward navigation
                 window.addEventListener('popstate', function() {
-                    try {
-                        sessionStorage.setItem(NAVIGATION_TYPE_KEY, 'back-forward');
-                    } catch(e) {
-                        // Ignore storage errors
-                    }
+                    try { sessionStorage.setItem(NAVIGATION_TYPE_KEY, 'back-forward'); } catch (_) {}
                 });
-
-                // Save scroll position when clicking navigation links
                 document.addEventListener('click', function(e) {
                     const link = e.target.closest('a[href]');
-                    if (link && link.href && !link.target && !link.hasAttribute('download')) {
-                        const href = link.getAttribute('href');
-                        // Only handle internal links
-                        if (href && !href.startsWith('#') && !/^(javascript|data|vbscript):/i.test(href) && !href.startsWith('mailto:') && !href.startsWith('tel:')) {
-                            try {
-                                const url = new URL(href, window.location.origin);
-                                // Only save if it's a same-origin navigation
-                                if (url.origin === window.location.origin) {
-                                    saveMainScroll();
-                                }
-                            } catch(e) {
-                                // If URL parsing fails, try to save anyway for relative URLs
-                                if (href.startsWith('/')) {
-                                    saveMainScroll();
-                                }
-                            }
-                        }
+                    if (!link || link.target || link.hasAttribute('download')) return;
+                    const href = link.getAttribute('href');
+                    if (!href || href.startsWith('#') || /^(javascript|data|vbscript):/i.test(href) || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+                    try {
+                        if (new URL(href, window.location.origin).origin === window.location.origin) saveMainScroll();
+                    } catch (_) {
+                        if (href.startsWith('/')) saveMainScroll();
                     }
                 });
-
-                // Restore scroll position on page load
                 if (document.readyState === 'loading') {
                     document.addEventListener('DOMContentLoaded', restoreMainScroll);
                 } else {
@@ -640,69 +527,188 @@
                 }
             })();
 
-            // Flyout submenu when collapsed
-            function hideFlyout(){
-                if (flyout){ flyout.classList.add('hidden'); flyout.innerHTML=''; }
+            function hideFlyout() {
+                clearTimeout(flyoutOpenTimer);
+                clearTimeout(flyoutCloseTimer);
+                flyoutTrigger = null;
+                if (!flyout) return;
+                flyout.classList.add('hidden');
+                flyout.style.visibility = '';
+                flyout.innerHTML = '';
             }
-            function ensureFlyout(){
-                if (!flyout){
-                    flyout = document.createElement('div');
-                    flyout.id = 'sidebarFlyout';
-                    flyout.className = 'hidden fixed z-50 bg-card-light/95 dark:bg-card-dark/95 border border-border-light dark:border-border-dark rounded-2xl shadow-2xl p-2';
-                    document.body.appendChild(flyout);
-                    document.addEventListener('click', (e) => {
-                        if (!flyout || flyout.classList.contains('hidden')) return;
-                        const inside = flyout.contains(e.target);
-                        const trigger = e.target.closest('[data-dropdown]');
-                        if (!inside && !trigger) hideFlyout();
-                    });
-                    window.addEventListener('resize', hideFlyout);
-                    window.addEventListener('scroll', function(e) {
-                        if (flyout && !flyout.classList.contains('hidden') && (e.target === flyout || flyout.contains(e.target)))
-                            return;
+
+            function ensureFlyout() {
+                if (flyout) return flyout;
+                flyout = document.createElement('div');
+                flyout.id = 'sidebarFlyout';
+                flyout.className = 'hidden fixed';
+                flyout.setAttribute('role', 'menu');
+                document.body.appendChild(flyout);
+
+                flyout.addEventListener('mouseenter', function() {
+                    clearTimeout(flyoutCloseTimer);
+                });
+                flyout.addEventListener('mouseleave', function() {
+                    scheduleHideFlyout();
+                });
+                flyout.addEventListener('keydown', function(e) {
+                    const links = Array.from(flyout.querySelectorAll('a.flyout-link'));
+                    if (!links.length) return;
+                    const idx = links.indexOf(document.activeElement);
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        links[(idx + 1) % links.length].focus();
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        links[(idx - 1 + links.length) % links.length].focus();
+                    } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        links[0].focus();
+                    } else if (e.key === 'End') {
+                        e.preventDefault();
+                        links[links.length - 1].focus();
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        const trigger = flyoutTrigger;
                         hideFlyout();
-                    }, true);
+                        trigger && trigger.focus();
+                    }
+                });
+
+                document.addEventListener('click', function(e) {
+                    if (!flyout || flyout.classList.contains('hidden')) return;
+                    if (flyout.contains(e.target)) return;
+                    if (e.target.closest('#sidebar [data-dropdown]')) return;
+                    hideFlyout();
+                });
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && flyout && !flyout.classList.contains('hidden')) {
+                        hideFlyout();
+                    }
+                });
+                window.addEventListener('resize', hideFlyout);
+                window.addEventListener('scroll', function(e) {
+                    if (!flyout || flyout.classList.contains('hidden')) return;
+                    if (e.target === flyout || flyout.contains(e.target)) return;
+                    hideFlyout();
+                }, true);
+                return flyout;
+            }
+
+            function positionFlyout(triggerBtn) {
+                const rect = triggerBtn.getBoundingClientRect();
+                const sbRect = sidebar.getBoundingClientRect();
+                const pad = 12;
+                const fw = flyout.offsetWidth;
+                const fh = flyout.offsetHeight;
+                const maxH = Math.max(120, window.innerHeight - pad * 2);
+                if (fh > maxH) {
+                    flyout.style.maxHeight = maxH + 'px';
+                }
+
+                let top = rect.top;
+                const measuredH = flyout.offsetHeight;
+                if (top + measuredH > window.innerHeight - pad) {
+                    top = window.innerHeight - pad - measuredH;
+                }
+                top = Math.max(pad, top);
+
+                flyout.style.top = top + 'px';
+                flyout.style.bottom = 'auto';
+                if (isRtl()) {
+                    const right = window.innerWidth - sbRect.left + 8;
+                    flyout.style.right = right + 'px';
+                    flyout.style.left = 'auto';
+                } else {
+                    let left = sbRect.right + 8;
+                    if (left + fw > window.innerWidth - pad) {
+                        left = Math.max(pad, window.innerWidth - pad - fw);
+                    }
+                    flyout.style.left = left + 'px';
+                    flyout.style.right = 'auto';
                 }
             }
-            function showFlyout(triggerBtn, listId){
+
+            function showFlyout(triggerBtn, listId, focusFirst) {
                 ensureFlyout();
                 const list = document.getElementById(listId);
                 if (!list) return;
+                clearTimeout(flyoutCloseTimer);
+                flyoutTrigger = triggerBtn;
+
                 flyout.innerHTML = '';
+                flyout.style.maxHeight = '';
                 const title = document.createElement('div');
                 title.className = 'flyout-title';
-                title.textContent = (triggerBtn.getAttribute('title') || triggerBtn.textContent || '').trim();
+                title.textContent = (triggerBtn.getAttribute('data-sb-tip') || triggerBtn.getAttribute('title') || '').trim();
                 flyout.appendChild(title);
+
                 const ul = document.createElement('ul');
-                ul.className = 'space-y-1';
-                list.querySelectorAll('a').forEach((a) => {
+                ul.className = 'space-y-0.5';
+                list.querySelectorAll('a').forEach(function(a) {
                     const li = document.createElement('li');
                     const link = a.cloneNode(true);
-                    const isActive = a.classList.contains('text-primary') || a.classList.contains('font-semibold') || a.getAttribute('aria-current') === 'page';
-                    link.className = 'flyout-link text-text-light dark:text-text-dark';
+                    const isActive = a.classList.contains('is-active') || a.getAttribute('aria-current') === 'page';
+                    link.className = 'flyout-link';
                     if (isActive) link.classList.add('is-active');
+                    link.setAttribute('role', 'menuitem');
                     li.appendChild(link);
                     ul.appendChild(li);
                 });
                 flyout.appendChild(ul);
-                const rect = triggerBtn.getBoundingClientRect();
-                const sbRect = sidebar.getBoundingClientRect();
-                const left = Math.min(sbRect.right + 12, window.innerWidth - flyout.offsetWidth - 12);
-                const top = Math.min(Math.max(12, rect.top), window.innerHeight - flyout.offsetHeight - 12);
-                flyout.style.left = left + 'px';
-                flyout.style.top = top + 'px';
+
+                flyout.style.visibility = 'hidden';
                 flyout.classList.remove('hidden');
+                positionFlyout(triggerBtn);
+                flyout.style.visibility = '';
+
+                if (focusFirst) {
+                    const first = flyout.querySelector('a.flyout-link');
+                    first && first.focus();
+                }
             }
-            sidebar.addEventListener('click', function(e){
+
+            function scheduleShowFlyout(triggerBtn, listId) {
+                clearTimeout(flyoutCloseTimer);
+                clearTimeout(flyoutOpenTimer);
+                flyoutOpenTimer = setTimeout(function() {
+                    showFlyout(triggerBtn, listId, false);
+                }, FLYOUT_OPEN_DELAY);
+            }
+
+            function scheduleHideFlyout() {
+                clearTimeout(flyoutOpenTimer);
+                clearTimeout(flyoutCloseTimer);
+                flyoutCloseTimer = setTimeout(hideFlyout, FLYOUT_CLOSE_DELAY);
+            }
+
+            sidebar.addEventListener('click', function(e) {
+                const btn = e.target.closest('[data-dropdown]');
+                if (!btn || !sidebar.contains(btn)) return;
+                if (!isCollapsed() || isSmallScreen()) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const listId = btn.getAttribute('data-dropdown');
+                if (flyout && !flyout.classList.contains('hidden') && flyoutTrigger === btn) {
+                    hideFlyout();
+                } else {
+                    showFlyout(btn, listId, true);
+                }
+            });
+
+            sidebar.addEventListener('mouseover', function(e) {
+                if (!isCollapsed() || isSmallScreen()) return;
+                const btn = e.target.closest('[data-dropdown]');
+                if (!btn || !sidebar.contains(btn)) return;
+                scheduleShowFlyout(btn, btn.getAttribute('data-dropdown'));
+            });
+            sidebar.addEventListener('mouseout', function(e) {
+                if (!isCollapsed() || isSmallScreen()) return;
                 const btn = e.target.closest('[data-dropdown]');
                 if (!btn) return;
-                const listId = btn.getAttribute('data-dropdown');
-                const isCollapsed = appShell.classList.contains('sidebar-collapsed') || document.documentElement.classList.contains('sidebar-collapsed');
-                if (isCollapsed){
-                    e.preventDefault();
-                    e.stopPropagation();
-                    showFlyout(btn, listId);
-                }
+                const related = e.relatedTarget;
+                if (related && (btn.contains(related) || (flyout && flyout.contains(related)))) return;
+                scheduleHideFlyout();
             });
         })();
     </script>
@@ -793,198 +799,58 @@
         });
 
         function toggleDropdown(id, event) {
-            if (event) {
-                event.stopPropagation(); // Prevent event bubbling for nested dropdowns
-            }
+            if (event) event.stopPropagation();
+            const sidebar = document.getElementById('sidebar');
             const dropdown = document.getElementById(id);
-            const isCurrentlyHidden = dropdown.classList.contains('hidden');
+            const btn = (sidebar && sidebar.querySelector('[data-dropdown="' + id + '"]'))
+                || document.querySelector('[data-dropdown="' + id + '"]');
+            if (!dropdown || !btn) return;
 
-            // Define nested dropdowns and their parent dropdowns
-            // All admin submenus should keep the parent adminDropdown open
-            // pdfDropdown is directly under adminDropdown so it opens without needing System Settings open
-            const nestedDropdowns = {
-                'pdfDropdown': 'adminDropdown',
-                'adminUserMgmtDropdown': 'adminDropdown',
-                'adminSettingsDropdown': 'adminDropdown',
-                'adminSecurityDropdown': 'adminDropdown',
-                'adminIntegrationsDropdown': 'adminDropdown',
-                'adminDataDropdown': 'adminDropdown',
-                'adminMaintenanceDropdown': 'adminDropdown',
-                'reportsDropdown': 'financeDropdown'  // Reports is nested under Finance
-            };
+            const collapsed = document.documentElement.classList.contains('sidebar-collapsed')
+                || (document.getElementById('appShell') || {}).classList.contains('sidebar-collapsed');
+            if (collapsed && window.innerWidth >= 768) return;
 
-            // Prevent parent dropdowns from closing when clicking inside nested dropdowns
-            // Add click handlers to nested dropdowns to stop propagation
-            if (id in nestedDropdowns) {
-                const nestedDropdown = document.getElementById(id);
-                if (nestedDropdown) {
-                    // Remove existing handler if any to avoid duplicates
-                    nestedDropdown.removeEventListener('click', nestedDropdown._stopPropagationHandler);
-                    // Add new handler
-                    nestedDropdown._stopPropagationHandler = function(e) {
-                        e.stopPropagation();
-                    };
-                    nestedDropdown.addEventListener('click', nestedDropdown._stopPropagationHandler);
-                }
+            const willOpen = dropdown.classList.contains('hidden');
+
+            if (sidebar) {
+                sidebar.querySelectorAll('[data-dropdown]').forEach(function(otherBtn) {
+                    const otherId = otherBtn.getAttribute('data-dropdown');
+                    if (otherId === id) return;
+                    const other = document.getElementById(otherId);
+                    if (other) other.classList.add('hidden');
+                    otherBtn.setAttribute('aria-expanded', 'false');
+                });
             }
 
-            // If this is a nested dropdown, don't close its parent
-            const parentDropdown = nestedDropdowns[id];
-
-            // Special handling for reportsDropdown: keep it open if already open and on a reports page
-            if (id === 'reportsDropdown' && !isCurrentlyHidden) {
-                // Check if we're on a reports page by checking the current URL
-                const currentPath = window.location.pathname;
-                const isReportsPage = currentPath.includes('/reports/') || currentPath.includes('/scheduled') || currentPath.includes('/builder');
-                if (isReportsPage) {
-                    // Don't close if we're on a reports page
-                    return;
-                }
-            }
-
-            // Close all other top-level dropdowns in the sidebar (accordion behavior)
-            // Note: Nested dropdowns (like pdfDropdown) are not in this list, so they work independently
-            const allSidebarDropdowns = ['workDropdown', 'financeDropdown', 'adminDropdown', 'crmDropdown', 'toolsDropdown'];
-
-            // Build a list of all ancestor dropdowns that should stay open
-            const ancestorsToKeepOpen = [];
-            if (parentDropdown) {
-                ancestorsToKeepOpen.push(parentDropdown);
-                // Check if parent has a grandparent
-                const grandparent = nestedDropdowns[parentDropdown];
-                if (grandparent) {
-                    ancestorsToKeepOpen.push(grandparent);
-                }
-            }
-
-            allSidebarDropdowns.forEach(dropdownId => {
-                // Don't close if this dropdown is an ancestor of the nested dropdown being opened
-                if (ancestorsToKeepOpen.includes(dropdownId)) {
-                    return;
-                }
-                // Don't close adminDropdown if clicking on any of its submenus
-                if (dropdownId === 'adminDropdown' && parentDropdown === 'adminDropdown') {
-                    return;
-                }
-                // Don't close financeDropdown if clicking on reportsDropdown
-                if (dropdownId === 'financeDropdown' && parentDropdown === 'financeDropdown') {
-                    return;
-                }
-                if (dropdownId !== id) {
-                    const otherDropdown = document.getElementById(dropdownId);
-                    if (otherDropdown) {
-                        otherDropdown.classList.add('hidden');
-                        // Rotate chevron back for closed dropdowns
-                        const otherBtn = document.querySelector(`[data-dropdown="${dropdownId}"]`);
-                        if (otherBtn) {
-                            const otherChevron = otherBtn.querySelector('.fa-chevron-down');
-                            if (otherChevron) {
-                                otherChevron.style.transform = 'rotate(0deg)';
-                            }
-                        }
-                    }
-                }
-            });
-
-            // Toggle the clicked dropdown
-            if (isCurrentlyHidden) {
+            if (willOpen) {
                 dropdown.classList.remove('hidden');
-                // If this is a nested dropdown, ensure all ancestor dropdowns are open
-                if (parentDropdown) {
-                    // Open the direct parent
-                    const parent = document.getElementById(parentDropdown);
-                    if (parent) {
-                        parent.classList.remove('hidden');
-                    }
-                    // Check if parent has a grandparent and open it too
-                    const grandparent = nestedDropdowns[parentDropdown];
-                    if (grandparent) {
-                        const grandparentDropdown = document.getElementById(grandparent);
-                        if (grandparentDropdown) {
-                            grandparentDropdown.classList.remove('hidden');
-                        }
-                    }
-                }
+                btn.setAttribute('aria-expanded', 'true');
             } else {
                 dropdown.classList.add('hidden');
-            }
-
-            // Rotate chevron icon for visual feedback
-            const btn = document.querySelector(`[data-dropdown="${id}"]`);
-            if (btn) {
-                const chevron = btn.querySelector('.fa-chevron-down');
-                if (chevron) {
-                    chevron.style.transition = 'transform 0.2s ease';
-                    chevron.style.transform = isCurrentlyHidden ? 'rotate(180deg)' : 'rotate(0deg)';
-                }
+                btn.setAttribute('aria-expanded', 'false');
             }
         }
 
-        // Delegated event listeners (replaces inline onclick handlers)
+        (function() {
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar) return;
+            sidebar.querySelectorAll('[data-dropdown]').forEach(function(btn) {
+                const id = btn.getAttribute('data-dropdown');
+                const panel = document.getElementById(id);
+                if (!panel) return;
+                btn.setAttribute('aria-expanded', panel.classList.contains('hidden') ? 'false' : 'true');
+            });
+        })();
+
         document.addEventListener('click', function(e) {
-            // Handle dropdown toggles via data-dropdown attribute
-            var dropdownBtn = e.target.closest('[data-dropdown]');
+            var dropdownBtn = e.target.closest('#sidebar [data-dropdown]');
             if (dropdownBtn) {
                 toggleDropdown(dropdownBtn.getAttribute('data-dropdown'), e);
                 return;
             }
-            // Prevent propagation for links/elements inside dropdown menus
             var noPropEl = e.target.closest('[data-no-propagation]');
-            if (noPropEl) {
-                e.stopPropagation();
-            }
+            if (noPropEl) e.stopPropagation();
         });
-
-        // Prevent parent dropdowns from closing when clicking inside nested dropdowns
-        // This handles clicks on links and other elements inside nested dropdowns
-        document.addEventListener('click', function(e) {
-            // Check if the click is inside a nested dropdown
-            const clickedInsideNested = e.target.closest('#pdfDropdown') ||
-                                       e.target.closest('#reportsDropdown') ||
-                                       e.target.closest('#adminUserMgmtDropdown') ||
-                                       e.target.closest('#adminSecurityDropdown') ||
-                                       e.target.closest('#adminIntegrationsDropdown') ||
-                                       e.target.closest('#adminDataDropdown') ||
-                                       e.target.closest('#adminMaintenanceDropdown');
-
-            if (clickedInsideNested) {
-                // Find the parent dropdown and keep it open
-                const nestedDropdowns = {
-                    'pdfDropdown': 'adminDropdown',
-                    'adminUserMgmtDropdown': 'adminDropdown',
-                    'adminSettingsDropdown': 'adminDropdown',
-                    'adminSecurityDropdown': 'adminDropdown',
-                    'adminIntegrationsDropdown': 'adminDropdown',
-                    'adminDataDropdown': 'adminDropdown',
-                    'adminMaintenanceDropdown': 'adminDropdown',
-                    'reportsDropdown': 'financeDropdown'
-                };
-
-                // Find which nested dropdown was clicked
-                let clickedDropdownId = null;
-                for (const [nestedId, parentId] of Object.entries(nestedDropdowns)) {
-                    if (e.target.closest('#' + nestedId)) {
-                        clickedDropdownId = nestedId;
-                        break;
-                    }
-                }
-
-                if (clickedDropdownId && nestedDropdowns[clickedDropdownId]) {
-                    const parentId = nestedDropdowns[clickedDropdownId];
-                    const parentDropdown = document.getElementById(parentId);
-                    if (parentDropdown) {
-                        parentDropdown.classList.remove('hidden');
-                    }
-                    // Also keep adminDropdown open if parent is adminSettingsDropdown
-                    if (parentId === 'adminSettingsDropdown') {
-                        const adminDropdown = document.getElementById('adminDropdown');
-                        if (adminDropdown) {
-                            adminDropdown.classList.remove('hidden');
-                        }
-                    }
-                }
-            }
-        }, true); // Use capture phase to catch events early
     </script>
 
     <!-- Enhanced UI Scripts -->
