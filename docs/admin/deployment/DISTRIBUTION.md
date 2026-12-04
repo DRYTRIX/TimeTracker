@@ -171,6 +171,16 @@ Manual (works today):
 
 One-click: publish a Railway marketplace template (app + Postgres), then add the Deploy button — full steps in [`docs/deploy/RAILWAY.md`](../../deploy/RAILWAY.md).
 
+### Dockhold
+
+1. Create an app at [dockhold.eu](https://dockhold.eu) from Docker image `ghcr.io/drytrix/timetracker:latest`
+2. Enable **managed database** (injects `DATABASE_URL` — do not override it)
+3. Enable **App storage** (Size tab) so uploads persist via `DATA_DIR`
+4. Set `SECRET_KEY`, `FLASK_ENV=production`, `AUTH_METHOD=local`, `REDIS_ENABLED=false`, `ALLOW_SELF_REGISTER=false`
+5. Before first visit on a paid plan: Access → **Private**, complete `/setup` and admin password, then switch to Public if needed
+
+Full steps: [`docs/deploy/DOCKHOLD.md`](../../deploy/DOCKHOLD.md).
+
 ### Fly.io
 
 ```bash

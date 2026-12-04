@@ -22,18 +22,29 @@ CENSUS_CONSENT_VERSION = 1
 class InstallationConfig:
     """Manages installation-specific configuration"""
 
-    CONFIG_DIR = "/data"  # default; overridden by INSTALLATION_CONFIG_DIR when set
+    CONFIG_DIR = "/data"  # default; overridden by INSTALLATION_CONFIG_DIR or DATA_DIR when set
     CONFIG_FILE = "installation.json"
 
+    @classmethod
+    def _resolve_config_dir(cls) -> str:
+        """Resolve INSTALLATION_CONFIG_DIR, else DATA_DIR, else CONFIG_DIR (/data)."""
+        explicit = (os.environ.get("INSTALLATION_CONFIG_DIR") or "").strip()
+        if explicit:
+            return explicit
+        data_dir = (os.environ.get("DATA_DIR") or "").strip()
+        if data_dir:
+            return data_dir.rstrip("/")
+        return cls.CONFIG_DIR
+
     def __init__(self):
-        effective_dir = os.environ.get("INSTALLATION_CONFIG_DIR", self.CONFIG_DIR)
+        effective_dir = self._resolve_config_dir()
         self.config_path = os.path.join(effective_dir, self.CONFIG_FILE)
         self._ensure_config_dir(effective_dir)
         self._config = self._load_config()
 
     def _ensure_config_dir(self, config_dir=None):
         """Ensure the configuration directory exists."""
-        dir_path = config_dir if config_dir is not None else os.environ.get("INSTALLATION_CONFIG_DIR", self.CONFIG_DIR)
+        dir_path = config_dir if config_dir is not None else self._resolve_config_dir()
         os.makedirs(dir_path, exist_ok=True)
 
     def _load_config(self) -> Dict:
