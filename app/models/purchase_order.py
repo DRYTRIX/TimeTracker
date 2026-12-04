@@ -30,6 +30,7 @@ class PurchaseOrder(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     po_number = db.Column(db.String(50), unique=True, nullable=False, index=True)
     supplier_id = db.Column(db.Integer, db.ForeignKey("suppliers.id"), nullable=False, index=True)
+    project_id = db.Column(db.Integer, db.ForeignKey("projects.id"), nullable=True, index=True)
     status = db.Column(
         db.String(20), default="draft", nullable=False, index=True
     )  # draft, sent, confirmed, received, cancelled
@@ -54,6 +55,7 @@ class PurchaseOrder(db.Model):
     # Relationships
     items = db.relationship("PurchaseOrderItem", backref="purchase_order", lazy="dynamic", cascade="all, delete-orphan")
     supplier = db.relationship("Supplier", backref="purchase_orders", lazy="select")
+    project = db.relationship("Project", backref="purchase_orders", lazy="select")
     created_by_user = db.relationship("User", foreign_keys=[created_by], lazy="select")
 
     def __init__(
@@ -97,13 +99,15 @@ class PurchaseOrder(db.Model):
             self.status = "sent"
             self.updated_at = datetime.utcnow()
 
-    def mark_as_received(self, received_date=None):
+    def mark_as_received(self, received_date=None, *, project_cost_user_id=None):
         """Mark purchase order as received"""
         # Allow receiving from draft, sent, or confirmed status
         if self.status not in ["received", "cancelled"]:
             self.status = "received"
             self.received_date = received_date or datetime.utcnow().date()
             self.updated_at = datetime.utcnow()
+
+            self._create_project_cost_from_receive(user_id=project_cost_user_id)
 
             # Create stock movements for received items
             for item in self.items:
@@ -138,12 +142,57 @@ class PurchaseOrder(db.Model):
             self.status = "cancelled"
             self.updated_at = datetime.utcnow()
 
+    def _received_lines_total(self):
+        total = Decimal("0")
+        for item in self.items:
+            qty = item.quantity_received or Decimal("0")
+            if qty > 0:
+                total += qty * item.unit_cost
+        return total + (self.shipping_cost or Decimal("0"))
+
+    def _create_project_cost_from_receive(self, user_id=None):
+        """Post project cost for a received PO when ``project_id`` is set."""
+        if not self.project_id or not self.received_date:
+            return
+
+        from .project_cost import ProjectCost
+
+        description = f"Purchase Order {self.po_number}"
+        existing = ProjectCost.query.filter_by(
+            project_id=self.project_id,
+            description=description,
+            cost_date=self.received_date,
+        ).first()
+        if existing:
+            return
+
+        amount = self._received_lines_total()
+        if amount <= 0:
+            amount = self.total_amount or Decimal("0")
+        if amount <= 0:
+            return
+
+        cost_user_id = user_id or self.created_by
+        cost = ProjectCost(
+            project_id=self.project_id,
+            user_id=cost_user_id,
+            description=description,
+            category="material",
+            amount=amount,
+            cost_date=self.received_date,
+            billable=True,
+            notes=f"Auto-created from purchase order {self.po_number} (id {self.id})",
+            currency_code=self.currency_code,
+        )
+        db.session.add(cost)
+
     def to_dict(self):
         """Convert purchase order to dictionary"""
         return {
             "id": self.id,
             "po_number": self.po_number,
             "supplier_id": self.supplier_id,
+            "project_id": self.project_id,
             "supplier_name": self.supplier.name if self.supplier else None,
             "status": self.status,
             "order_date": self.order_date.isoformat() if self.order_date else None,

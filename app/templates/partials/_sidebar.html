@@ -425,41 +425,53 @@
                                     <i class="fas fa-shopping-cart w-4 mr-2"></i>{{ _('Purchase Orders') }}
                                 </a>
                             </li>
+                            {% if current_user.is_admin or has_permission('view_stock_levels') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_stock_levels %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.stock_levels') }}">
                                     <i class="fas fa-list-ul w-4 mr-2"></i>{{ _('Stock Levels') }}
                                 </a>
                             </li>
+                            {% endif %}
+                            {% if current_user.is_admin or has_permission('view_stock_history') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_movements %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.list_movements') }}">
                                     <i class="fas fa-exchange-alt w-4 mr-2"></i>{{ _('Stock Movements') }}
                                 </a>
                             </li>
+                            {% endif %}
+                            {% if current_user.is_admin or has_permission('transfer_stock') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_transfers %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.list_transfers') }}">
                                     <i class="fas fa-truck w-4 mr-2"></i>{{ _('Transfers') }}
                                 </a>
                             </li>
+                            {% endif %}
+                            {% if current_user.is_admin or has_permission('view_stock_history') or has_permission('manage_stock_movements') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_adjustments %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.list_adjustments') }}">
                                     <i class="fas fa-edit w-4 mr-2"></i>{{ _('Adjustments') }}
                                 </a>
                             </li>
+                            {% endif %}
+                            {% if current_user.is_admin or has_permission('view_stock_history') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_reservations %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.list_reservations') }}">
                                     <i class="fas fa-bookmark w-4 mr-2"></i>{{ _('Reservations') }}
                                 </a>
                             </li>
+                            {% endif %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_low_stock %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.low_stock_alerts') }}">
                                     <i class="fas fa-exclamation-triangle w-4 mr-2"></i>{{ _('Low Stock Alerts') }}
                                 </a>
                             </li>
+                            {% if current_user.is_admin or has_permission('view_inventory_reports') %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if nav_active_reports %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('inventory.reports_dashboard') }}">
                                     <i class="fas fa-chart-pie w-4 mr-2"></i>{{ _('Reports') }}
                                 </a>
                             </li>
+                            {% endif %}
                         </ul>
                     </li>
                     {% endif %}

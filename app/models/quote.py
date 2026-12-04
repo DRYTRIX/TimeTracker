@@ -345,6 +345,9 @@ class Quote(db.Model):
         if self.status == "sent":
             self.status = "expired"
             self.updated_at = local_now()
+            from app.utils.inventory_reservations import cancel_quote_stock_reservations
+
+            cancel_quote_stock_reservations(self.id)
 
     def apply_signature(self, signature_data, signed_by_name=None, signed_by_email=None, signed_ip=None):
         """Store a client signature and accept the quote."""

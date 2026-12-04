@@ -242,6 +242,15 @@ def register_cli_commands(app):
         db.session.commit()
         click.echo(f"Recurring generation complete. Created {created} entries.")
 
+    @app.cli.command("expire-stock-reservations")
+    @with_appcontext
+    def expire_stock_reservations():
+        """Expire overdue stock reservations (past expires_at)."""
+        from app.models import StockReservation
+
+        count = StockReservation.expire_overdue(commit=True)
+        click.echo(f"Expired {count} stock reservation(s).")
+
     @app.cli.command()
     @with_appcontext
     def seed_permissions_cmd():

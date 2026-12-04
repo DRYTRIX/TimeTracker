@@ -108,6 +108,21 @@ class StockReservation(db.Model):
         self.status = "expired"
 
     @classmethod
+    def expire_overdue(cls, commit=True):
+        """Expire reserved rows past ``expires_at``. Returns how many were expired."""
+        now = datetime.utcnow()
+        overdue = cls.query.filter(
+            cls.status == "reserved",
+            cls.expires_at.isnot(None),
+            cls.expires_at < now,
+        ).all()
+        for reservation in overdue:
+            reservation.expire()
+        if commit and overdue:
+            db.session.commit()
+        return len(overdue)
+
+    @classmethod
     def create_reservation(
         cls,
         stock_item_id,

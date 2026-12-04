@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -12,11 +12,14 @@
     title_text='Stock Movements',
     subtitle_text='View inventory movement history',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.new_movement") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Record Movement</a>' if (current_user.is_admin or has_permission('manage_stock_movements')) else None
+    actions_html=(
+        ('<a href="' + url_for("inventory.export_movements_csv") + (('?' + request.query_string.decode('utf-8')) if request.query_string else '') + '" class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors mr-2"><i class="fas fa-file-csv mr-2"></i>' + _('Export CSV') + '</a>')
+        + ('<a href="' + url_for("inventory.new_movement") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Record Movement') + '</a>' if (current_user.is_admin or has_permission('manage_stock_movements')) else '')
+    )
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
-    <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
             <label for="type" class="form-label">{{ _('Movement Type') }}</label>
             <select name="type" id="type" class="form-input">
@@ -29,6 +32,24 @@
                 <option value="return" {% if movement_type == 'return' %}selected{% endif %}>{{ _('Return') }}</option>
                 <option value="waste" {% if movement_type == 'waste' %}selected{% endif %}>{{ _('Waste') }}</option>
                 <option value="devaluation" {% if movement_type == 'devaluation' %}selected{% endif %}>{{ _('Devaluation') }}</option>
+            </select>
+        </div>
+        <div>
+            <label for="warehouse_id" class="form-label">{{ _('Warehouse') }}</label>
+            <select name="warehouse_id" id="warehouse_id" class="form-input">
+                <option value="">{{ _('All Warehouses') }}</option>
+                {% for warehouse in warehouses %}
+                <option value="{{ warehouse.id }}" {% if warehouse_id == warehouse.id %}selected{% endif %}>{{ warehouse.code }} - {{ warehouse.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="item_id" class="form-label">{{ _('Stock Item') }}</label>
+            <select name="item_id" id="item_id" class="form-input">
+                <option value="">{{ _('All Items') }}</option>
+                {% for item in stock_items %}
+                <option value="{{ item.id }}" {% if stock_item_id == item.id %}selected{% endif %}>{{ item.sku }} - {{ item.name }}</option>
+                {% endfor %}
             </select>
         </div>
         <div>
@@ -150,11 +171,12 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.list_movements', pagination_url_params|default({}), aria_label=_('Stock movements pagination')) }}
     {% else %}
     {% set actions %}
 
     {% endset %}
-    {% if movement_type or reference_type %}
+    {% if movement_type or reference_type or warehouse_id or stock_item_id %}
         {{ empty_state('fas fa-exchange-alt', 'No Movements Match Your Filters', 'Try adjusting your filters to see more results.', actions, type='no-results') }}
     {% else %}
         {{ empty_state('fas fa-exchange-alt', 'No Stock Movements Yet', 'Stock movements appear when you receive, transfer, or adjust inventory.', actions, type='no-data') }}
