@@ -23,7 +23,11 @@ SEARCH_DIRS = [
 ]
 EXCLUDE_FILES = {
     # Intentional native fallbacks inside the shared dialog helper.
-    ROOT / "app" / "static" / "js" / "confirm-dialog.js",
+    ROOT
+    / "app"
+    / "static"
+    / "js"
+    / "confirm-dialog.js",
 }
 EXCLUDE_NAME_PARTS = {"node_modules", "vendor", "dist", "__pycache__"}
 
