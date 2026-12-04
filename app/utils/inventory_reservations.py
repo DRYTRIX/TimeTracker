@@ -93,10 +93,7 @@ def sync_invoice_line_reservation(
     if (
         previous_stock_item_id
         and previous_warehouse_id
-        and (
-            previous_stock_item_id != item.stock_item_id
-            or previous_warehouse_id != item.warehouse_id
-        )
+        and (previous_stock_item_id != item.stock_item_id or previous_warehouse_id != item.warehouse_id)
     ):
         cancel_invoice_stock_reservation(invoice.id, previous_stock_item_id, previous_warehouse_id)
 

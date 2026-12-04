@@ -4,8 +4,8 @@ Revision ID: 227_purchase_order_project_id
 Revises: 226_invoice_status_indexes
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy import inspect
 
 revision = "227_purchase_order_project_id"
