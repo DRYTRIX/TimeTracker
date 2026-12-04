@@ -649,7 +649,15 @@ curl -X POST https://your-domain.com/api/v1/projects \
 - `GET /api/v1/workflows/templates` and `GET /api/v1/workflows/templates/{id}` — workflow template library (`read:projects`)
 - `GET /api/v1/workflows/executions` — workflow run history (`read:projects`)
 - `GET|POST /api/v1/team-chat/channels` — list/create channels (`read:projects` / `write:projects`)
+- `GET|PATCH /api/v1/team-chat/channels/{id}` — channel detail / update (`read:projects` / `write:projects`)
+- `GET|POST|DELETE /api/v1/team-chat/channels/{id}/members` — list/add/remove members (`read:projects` / `write:projects`)
 - `GET|POST /api/v1/team-chat/channels/{id}/messages` — list/post messages (`read:projects` / `write:projects`)
+- `PATCH|DELETE /api/v1/team-chat/messages/{id}` — edit/delete message (`write:projects`)
+- `POST /api/v1/team-chat/messages/{id}/react` — toggle reaction (`write:projects`)
+- `POST /api/v1/team-chat/channels/{id}/read` — mark read (`write:projects`)
+- `GET /api/v1/team-chat/search` — search messages (`read:projects`)
+
+Session UI (browser cookie + CSRF, not token-scoped) mirrors most operations at `/api/chat/*`, including sidebar, browse/join, threads, pins, attachments (`POST /api/chat/channels/{id}/attachments`), group DMs, and `GET /api/chat/unread` for badges.
 
 ### Kiosk (web-only)
 Time clock **kiosk** mode is intentionally **web-only**. There is no public API v1 surface for kiosk PIN/session flows; use the browser kiosk UI. Do not grant or expect dedicated `kiosk:*` API scopes.

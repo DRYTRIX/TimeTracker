@@ -113,7 +113,14 @@ from .task_assignee import RecurringTaskAssignee, TaskAssignee
 from .task_checklist_item import TaskChecklistItem
 from .task_dependency import TaskDependency
 from .tax_rule import TaxRule
-from .team_chat import ChatChannel, ChatChannelMember, ChatMessage, ChatReadReceipt
+from .team_chat import (
+    ChatAttachment,
+    ChatChannel,
+    ChatChannelMember,
+    ChatMessage,
+    ChatMessageReaction,
+    ChatReadReceipt,
+)
 from .time_entry import TimeEntry
 from .time_entry_approval import ApprovalPolicy, ApprovalStatus, TimeEntryApproval
 from .time_entry_template import TimeEntryTemplate
@@ -286,6 +293,8 @@ __all__ = [
     "ChatChannel",
     "ChatMessage",
     "ChatChannelMember",
+    "ChatAttachment",
+    "ChatMessageReaction",
     "ChatReadReceipt",
     "ClientTimeApproval",
     "ClientApprovalPolicy",

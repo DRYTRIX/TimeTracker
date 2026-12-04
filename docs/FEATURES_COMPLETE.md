@@ -945,6 +945,17 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Round icon buttons, vertically aligned, evenly spaced
 - One-click timer start/stop from any page
 - Help button links to documentation; Chat opens team chat (when enabled)
+- Unread badge on the floating chat button and in the top bar Chat menu item
+
+#### 101b. **Team Chat workspace (`/chat`)**
+- Three-pane Slack-style workspace: sidebar (starred, channels, DMs with unread/presence), message timeline (grouping, day dividers, infinite scroll), and collapsible thread / channel info / search panel
+- Session REST API under `/api/chat/*` with CSRF; token API under `/api/v1/team-chat/*`; Socket.IO realtime (`chat_join`/`chat:message:*`) with 10s polling fallback
+- Composer: markdown (server-rendered `message_html`), `@` mentions scoped to channel members, emoji picker, multi-file upload, drag-and-drop, slash commands (`/tt`, `/task`, `/topic`, `/invite`, `/mute`), per-channel drafts in `localStorage`
+- Threads, edit/delete, reactions, pins, search, starring, and per-channel notification levels
+- Modals: create channel, browse/join public channels, new direct / group DM (escaped user list)
+- Floating widget shares the same JS core (`chat-widget` bundle): conversation list → single thread, live unread badge (widget + top bar), hidden while on `/chat`
+- Deep links: `/chat?channel={id}`; legacy `/chat/channels/{id}` redirects into the workspace
+- TimeTracker integration: auto project channels + member sync, system/card messages from task/project/invoice events, rich `#task-123` cards, log-time / create-task from a message
 
 #### 102. **Breadcrumb Navigation**
 - Context-aware breadcrumb trails

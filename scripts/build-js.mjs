@@ -119,7 +119,11 @@ const STANDALONE_GROUPS = {
 /**
  * True ES modules that need dependency resolution.
  */
-const MODULE_ENTRIES = [{ name: 'command-palette', entry: 'js/command-palette.js' }];
+const MODULE_ENTRIES = [
+  { name: 'command-palette', entry: 'js/command-palette.js' },
+  { name: 'chat-app', entry: 'js/chat/chat-app.js' },
+  { name: 'chat-widget', entry: 'js/chat/chat-widget.js' },
+];
 
 /**
  * Third-party packages that npm does not publish as a self-contained browser build,

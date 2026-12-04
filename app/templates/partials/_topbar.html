@@ -58,7 +58,9 @@
                                 {% if is_module_enabled('team_chat') %}
                                 <li role="none">
                                     <button type="button" role="menuitem" onclick="if(typeof toggleChatWidget === 'function') { toggleChatWidget(); } else { openChatUserSelector(); }" class="tt-chrome-menu-item w-full text-left">
-                                        <i class="fas fa-comments w-4" aria-hidden="true"></i>{{ _('Chat') }}
+                                        <i class="fas fa-comments w-4" aria-hidden="true"></i>
+                                        <span class="flex-1 text-left">{{ _('Chat') }}</span>
+                                        <span id="topbarChatUnread" class="ml-auto bg-rose-500 text-white text-[10px] min-w-[1.1rem] h-4 px-1 rounded-full hidden items-center justify-center" aria-hidden="true">0</span>
                                     </button>
                                 </li>
                                 {% endif %}
