@@ -38625,4 +38625,3 @@ msgstr "Toiminto suoritettu onnistuneesti"
 #, fuzzy
 msgid "You do not have permission to access this resource"
 msgstr "Sinulla ei ole lupaa käyttää tätä sivua"
-

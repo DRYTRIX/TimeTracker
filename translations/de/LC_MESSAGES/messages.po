@@ -39472,4 +39472,3 @@ msgstr "Der Vorgang wurde erfolgreich abgeschlossen"
 #, fuzzy
 msgid "You do not have permission to access this resource"
 msgstr "Sie haben keine Berechtigung, auf diese Seite zuzugreifen"
-

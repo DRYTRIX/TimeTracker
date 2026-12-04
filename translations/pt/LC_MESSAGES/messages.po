@@ -39240,4 +39240,3 @@ msgstr "Operação concluída com sucesso"
 #, fuzzy
 msgid "You do not have permission to access this resource"
 msgstr "Você não tem permissão para acessar esta página"
-

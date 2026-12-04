@@ -38521,4 +38521,3 @@ msgstr "تمت العملية بنجاح"
 #, fuzzy
 msgid "You do not have permission to access this resource"
 msgstr "ليس لديك إذن للوصول إلى هذه الصفحة"
-
