@@ -489,8 +489,13 @@ class InvoiceService:
             # Roll back the in-memory status so the session stays consistent for the caller.
             invoice.status = previous_status
             # The answer carries a code and a fixed text; the exception's own text goes to the log
+            from app.utils.error_handling import sanitize_log_value
+
             logging.getLogger(__name__).warning(
-                "Invoice %s: time entries refused the status change to %s", invoice.id, new_status, exc_info=True
+                "Invoice %s: time entries refused the status change to %s",
+                sanitize_log_value(invoice.id),
+                sanitize_log_value(new_status),
+                exc_info=True,
             )
             return {
                 **self._invoice_time_error_payload(exc),
@@ -1551,7 +1556,13 @@ class InvoiceService:
                 warnings.extend(lines.warnings)
         except InvoiceTimeError as exc:
             db.session.rollback()
-            logging.getLogger(__name__).warning("Invoice unbilled for client %s failed", client_id, exc_info=True)
+            from app.utils.error_handling import sanitize_log_value
+
+            logging.getLogger(__name__).warning(
+                "Invoice unbilled for client %s failed",
+                sanitize_log_value(client_id),
+                exc_info=True,
+            )
             return self._invoice_time_error_payload(exc)
 
         invoice.calculate_totals()

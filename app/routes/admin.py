@@ -45,6 +45,7 @@ from app.utils.installation import get_installation_config
 from app.utils.invoice_numbering import sanitize_invoice_pattern, sanitize_invoice_prefix, validate_invoice_pattern
 from app.utils.outbound_url import UnsafeOutboundURL, validate_outbound_url
 from app.utils.permissions import admin_or_permission_required
+from app.utils.safe_redirect import safe_redirect
 from app.utils.safe_template_render import render_sandboxed_string
 from app.utils.telemetry import get_telemetry_fingerprint, is_telemetry_enabled
 from app.utils.timezone import get_available_timezones
@@ -1578,7 +1579,11 @@ def census_consent():
     decision = (request.form.get("decision") or "").strip().lower()
     if decision not in ("yes", "no"):
         flash(_("Invalid consent decision."), "error")
-        return redirect(request.referrer or url_for("main.dashboard"))
+        return safe_redirect(
+            request.referrer,
+            allow_absolute_same_host=True,
+            fallback=url_for("main.dashboard"),
+        )
 
     enabled = decision == "yes"
     installation_config.set_census_consent(enabled)
@@ -1611,7 +1616,11 @@ def census_consent():
             "info",
         )
 
-    return redirect(request.referrer or url_for("main.dashboard"))
+    return safe_redirect(
+        request.referrer,
+        allow_absolute_same_host=True,
+        fallback=url_for("main.dashboard"),
+    )
 
 
 @admin_bp.route("/admin/clear-cache")
