@@ -1228,6 +1228,10 @@ def reject_quote(quote_id):
     quote.rejected_at = datetime.utcnow()
     quote.rejection_reason = reason
 
+    from app.utils.inventory_reservations import cancel_quote_stock_reservations
+
+    cancel_quote_stock_reservations(quote.id)
+
     # Notify admin users
     from app.models import User as UserModel
     from app.utils.email import send_template_email

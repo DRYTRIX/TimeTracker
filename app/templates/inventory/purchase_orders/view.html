@@ -151,9 +151,20 @@
             <h2 class="text-lg font-semibold mb-4">{{ _('Receive Purchase Order') }}</h2>
             <form method="POST" action="{{ url_for('inventory.receive_purchase_order', po_id=purchase_order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="mb-4">
-                    <label for="received_date" class="form-label">{{ _('Received Date') }}</label>
-                    <input type="date" name="received_date" id="received_date" value="{{ default_received_date }}" class="form-input">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="received_date" class="form-label">{{ _('Received Date') }}</label>
+                        <input type="date" name="received_date" id="received_date" value="{{ default_received_date }}" class="form-input">
+                    </div>
+                    <div>
+                        <label for="warehouse_id" class="form-label">{{ _('Destination Warehouse') }} *</label>
+                        <select name="warehouse_id" id="warehouse_id" class="form-input" required>
+                            <option value="">{{ _('Select Warehouse') }}</option>
+                            {% for warehouse in warehouses %}
+                            <option value="{{ warehouse.id }}" {% if default_receive_warehouse_id == warehouse.id %}selected{% endif %}>{{ warehouse.code }} - {{ warehouse.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
                 <div class="space-y-2 mb-4">
                     {% for item in purchase_order.items %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -16,7 +16,7 @@
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
-    <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
             <label for="warehouse_id" class="form-label">{{ _('Warehouse') }}</label>
             <select name="warehouse_id" id="warehouse_id" class="form-input">
@@ -34,6 +34,12 @@
                 <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
                 {% endfor %}
             </select>
+        </div>
+        <div class="flex items-end">
+            <label class="flex items-center">
+                <input type="checkbox" name="low_stock" value="true" {% if low_stock_only %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary">
+                <span class="ml-2 text-sm">{{ _('Low Stock Only') }}</span>
+            </label>
         </div>
         <div class="flex items-end">
             <button type="submit" class="btn btn-primary w-full">{{ _('Filter') }}</button>
@@ -58,7 +64,11 @@
         <tbody>
             {% for stock in stock_levels %}
             <tr>
-                <td class="p-4 font-medium mobile-card-header" data-label="{{ _('Warehouse') }}">{{ stock.warehouse.code }} - {{ stock.warehouse.name }}</td>
+                <td class="p-4 font-medium mobile-card-header" data-label="{{ _('Warehouse') }}">
+                    <a href="{{ url_for('inventory.stock_levels_by_warehouse', warehouse_id=stock.warehouse.id) }}" class="text-primary hover:underline">
+                        {{ stock.warehouse.code }} - {{ stock.warehouse.name }}
+                    </a>
+                </td>
                 <td class="p-4" data-label="{{ _('Item') }}">
                     <a href="{{ url_for('inventory.view_stock_item', item_id=stock.stock_item.id) }}" class="text-primary hover:underline">
                         {{ stock.stock_item.name }} ({{ stock.stock_item.sku }})
@@ -78,9 +88,10 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.stock_levels', pagination_url_params|default({}), aria_label=_('Stock levels pagination')) }}
     {% else %}
     {% set actions %}{% endset %}
-    {% if selected_warehouse_id or selected_category %}
+    {% if selected_warehouse_id or selected_category or low_stock_only %}
         {{ empty_state('fas fa-layer-group', 'No Stock Levels Match Your Filters', 'Try adjusting your filters to see more results.', actions, type='no-results') }}
     {% else %}
         {{ empty_state('fas fa-layer-group', 'No Stock Levels Yet', 'Stock levels appear once items are received into warehouses.', actions, type='no-data') }}

@@ -12,11 +12,12 @@
     icon_class='fas fa-coins',
     title_text='Stock Valuation Report',
     subtitle_text='Inventory value by warehouse and category',
-    breadcrumbs=breadcrumbs
+    breadcrumbs=breadcrumbs,
+    actions_html='<a href="' + url_for('inventory.export_valuation_csv') + (('?' + request.query_string.decode('utf-8')) if request.query_string else '') + '" class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors"><i class="fas fa-file-csv mr-2"></i>' + _('Export CSV') + '</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
-    <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
             <label for="warehouse_id" class="form-label">{{ _('Warehouse') }}</label>
             <select name="warehouse_id" id="warehouse_id" class="form-input">
@@ -32,6 +33,15 @@
                 <option value="">{{ _('All Categories') }}</option>
                 {% for cat in categories %}
                 <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
+            <select name="currency_code" id="currency_code" class="form-input">
+                <option value="">{{ _('All Currencies') }}</option>
+                {% for curr in currencies %}
+                <option value="{{ curr }}" {% if selected_currency == curr %}selected{% endif %}>{{ curr }}</option>
                 {% endfor %}
             </select>
         </div>

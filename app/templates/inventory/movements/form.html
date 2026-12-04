@@ -29,8 +29,6 @@
             <div>
                 <label for="movement_type" class="form-label">{{ _('Movement Type') }} *</label>
                 <select name="movement_type" id="movement_type" class="form-input" required>
-                    <option value="adjustment">{{ _('Adjustment') }}</option>
-                    <option value="transfer">{{ _('Transfer') }}</option>
                     <option value="sale">{{ _('Sale') }}</option>
                     <option value="rent">{{ _('Rent') }}</option>
                     <option value="purchase">{{ _('Purchase') }}</option>
@@ -38,6 +36,12 @@
                     <option value="waste">{{ _('Waste') }}</option>
                     <option value="devaluation">{{ _('Devaluation') }}</option>
                 </select>
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    {{ _('For transfers use') }}
+                    <a href="{{ url_for('inventory.new_transfer') }}" class="text-primary hover:underline">{{ _('Transfers') }}</a>;
+                    {{ _('for adjustments use') }}
+                    <a href="{{ url_for('inventory.new_adjustment') }}" class="text-primary hover:underline">{{ _('Adjustments') }}</a>.
+                </p>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 hidden" id="devaluation_discovery_hint">{{ _('You can apply devaluation below to record returned or wasted items at a reduced cost.') }}</p>
             </div>
             <div>

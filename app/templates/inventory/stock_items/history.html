@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header %}
+{% from "components/ui.html" import page_header, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -159,5 +159,8 @@
             {% endfor %}
         </tbody>
     </table>
+    {% if movements %}
+    {{ pagination_nav(pagination, 'inventory.stock_item_history', pagination_url_params|default({}), aria_label=_('Stock item history pagination')) }}
+    {% endif %}
 </div>
 {% endblock %}
