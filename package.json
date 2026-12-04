@@ -44,9 +44,9 @@
     "flatpickr": "4.6.13",
     "frappe-gantt": "1.2.2",
     "fullcalendar": "7.1.5",
-    "konva": "10.11.0",
+    "konva": "10.12.0",
     "socket.io-client": "4.8.4",
     "sortablejs": "1.15.7",
-    "temporal-polyfill": "1.0.8"
+    "temporal-polyfill": "1.0.9"
   }
 }
