@@ -143,16 +143,23 @@ def dashboard():
 
     gamification_points = 0
     gamification_badge_count = 0
-    try:
-        from app.services.gamification_service import GamificationService
-
-        gsvc = GamificationService()
-        gamification_points = gsvc.get_user_points(current_user.id)
-        gamification_badge_count = len(gsvc.get_user_badges(current_user.id))
-    except Exception:
-        pass
-
+    gamification_recent_badges = []
     from app.utils.module_helpers import is_module_enabled
+
+    if is_module_enabled("gamification"):
+        try:
+            from app.services.gamification_service import GamificationService
+
+            gsvc = GamificationService()
+            user_badges = gsvc.get_user_badges(current_user.id)
+            gamification_points = gsvc.get_user_points(current_user.id)
+            gamification_badge_count = len(user_badges)
+            gamification_recent_badges = [
+                (ub.get("badge") if isinstance(ub, dict) else None) for ub in user_badges[:4]
+            ]
+            gamification_recent_badges = [b for b in gamification_recent_badges if b]
+        except Exception:
+            pass
 
     active_workday_session = None
     attendance_break_active = False
@@ -552,6 +559,7 @@ def dashboard():
         "focus_today_sessions": focus_today_sessions,
         "gamification_points": gamification_points,
         "gamification_badge_count": gamification_badge_count,
+        "gamification_recent_badges": gamification_recent_badges,
         "standard_hours_per_day": standard_hours_per_day,
         "today_regular_hours": today_overtime["regular_hours"],
         "today_overtime_hours": today_overtime["overtime_hours"],

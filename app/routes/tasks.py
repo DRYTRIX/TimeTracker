@@ -932,9 +932,12 @@ def update_task_status(task_id):
         elif new_status == "done":
             task.complete_task()
             try:
-                from app.services.gamification_service import GamificationService
+                from app.services.gamification_service import GamificationService, flash_awarded_badges
 
-                GamificationService().check_and_award_badges(current_user.id, "task_completed", {"task_id": task.id})
+                awarded = GamificationService().check_and_award_badges(
+                    current_user.id, "task_completed", {"task_id": task.id}
+                )
+                flash_awarded_badges(awarded)
             except Exception:
                 current_app.logger.debug("Gamification task hook failed", exc_info=True)
             db.session.add(

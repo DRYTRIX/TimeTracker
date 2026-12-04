@@ -4,38 +4,115 @@
 {% block content %}
 {% set breadcrumbs = [
     {'text': _('Admin'), 'url': url_for('admin.admin_dashboard')},
-    {'text': _('Gamification')}
+    {'text': _('Leaderboard')}
 ] %}
-{{ page_header(icon_class='fas fa-trophy', title_text=_('Gamification Admin'), subtitle_text=_('Manage badges and leaderboards'), breadcrumbs=breadcrumbs) }}
+{{ page_header(icon_class='fas fa-trophy', title_text=_('Leaderboard Admin'), subtitle_text=_('Manage badges and leaderboards'), breadcrumbs=breadcrumbs) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md">
+  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md border border-border-light dark:border-border-dark">
     <h2 class="text-lg font-semibold mb-4">{{ _('Badges') }}</h2>
-    <ul class="space-y-2 mb-4 text-sm">
+    <ul class="space-y-3 mb-6 text-sm">
       {% for b in badges %}
-      <li>{{ b.name }} · {{ b.points }} pts · {{ b.rarity }}</li>
+      <li class="flex items-center gap-3 justify-between border-b border-border-light dark:border-border-dark pb-2">
+        <div class="flex items-center gap-3 min-w-0">
+          {% set badge = b %}
+          {% set earned = true %}
+          {% set size = 'sm' %}
+          {% set show_label = false %}
+          {% include "gamification/_badge.html" %}
+          <div class="min-w-0">
+            <p class="font-medium truncate {% if not b.is_active %}opacity-50 line-through{% endif %}">{{ b.name }}</p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark">
+              {{ b.points }} pts · {{ b.rarity }} · {{ b.badge_type }}
+              {% if not b.is_active %} · {{ _('inactive') }}{% endif %}
+            </p>
+          </div>
+        </div>
+        <form method="POST" class="shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="toggle_badge">
+          <input type="hidden" name="badge_id" value="{{ b.id }}">
+          <button class="btn btn-sm btn-secondary" type="submit">
+            {{ _('Activate') if not b.is_active else _('Deactivate') }}
+          </button>
+        </form>
+      </li>
+      {% else %}
+      <li class="text-text-muted-light dark:text-text-muted-dark">{{ _('No badges yet.') }}</li>
       {% endfor %}
     </ul>
-    <form method="POST" class="space-y-2">
+    <form method="POST" class="space-y-2" id="badge-create-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="badge">
       <input class="form-input w-full" name="name" placeholder="{{ _('Name') }}" required>
       <input class="form-input w-full" name="description" placeholder="{{ _('Description') }}">
-      <input class="form-input w-full" name="points" type="number" value="10">
+      <div class="grid grid-cols-2 gap-2">
+        <input class="form-input w-full" name="icon" placeholder="fa-medal" value="fa-medal">
+        <input class="form-input w-full" name="points" type="number" value="10" min="0">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <select class="form-input w-full" name="badge_type">
+          <option value="achievement">achievement</option>
+          <option value="milestone">milestone</option>
+          <option value="streak">streak</option>
+          <option value="special">special</option>
+        </select>
+        <select class="form-input w-full" name="rarity">
+          <option value="common">common</option>
+          <option value="rare">rare</option>
+          <option value="epic">epic</option>
+          <option value="legendary">legendary</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <select class="form-input w-full" name="criteria_type" id="criteria_type">
+          <option value="time_tracked">time_tracked</option>
+          <option value="tasks_completed">tasks_completed</option>
+          <option value="projects_completed">projects_completed</option>
+          <option value="streak">streak</option>
+          <option value="milestone">milestone</option>
+        </select>
+        <input class="form-input w-full" name="target" id="criteria_target" type="number" value="10" min="1" placeholder="{{ _('Target') }}">
+      </div>
+      <select class="form-input w-full hidden" name="milestone_type" id="milestone_type">
+        <option value="first_time_entry">first_time_entry</option>
+        <option value="first_task">first_task</option>
+        <option value="first_project">first_project</option>
+        <option value="first_invoice">first_invoice</option>
+      </select>
       <button class="btn btn-primary" type="submit">{{ _('Add badge') }}</button>
     </form>
   </div>
-  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md">
+  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md border border-border-light dark:border-border-dark">
     <h2 class="text-lg font-semibold mb-4">{{ _('Leaderboards') }}</h2>
-    <ul class="space-y-2 mb-4 text-sm">
+    <ul class="space-y-3 mb-6 text-sm">
       {% for b in boards %}
-      <li>{{ b.name }} · {{ b.leaderboard_type }} · {{ b.period }}</li>
+      <li class="flex items-center justify-between gap-3 border-b border-border-light dark:border-border-dark pb-2">
+        <div class="min-w-0">
+          <p class="font-medium truncate {% if not b.is_active %}opacity-50 line-through{% endif %}">{{ b.name }}</p>
+          <p class="text-xs text-text-muted-light dark:text-text-muted-dark">
+            {{ b.leaderboard_type }} · {{ b.period }}
+            {% if not b.is_active %} · {{ _('inactive') }}{% endif %}
+          </p>
+        </div>
+        <form method="POST" class="shrink-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="toggle_leaderboard">
+          <input type="hidden" name="board_id" value="{{ b.id }}">
+          <button class="btn btn-sm btn-secondary" type="submit">
+            {{ _('Activate') if not b.is_active else _('Deactivate') }}
+          </button>
+        </form>
+      </li>
+      {% else %}
+      <li class="text-text-muted-light dark:text-text-muted-dark">{{ _('No leaderboards yet.') }}</li>
       {% endfor %}
     </ul>
     <form method="POST" class="space-y-2">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="leaderboard">
       <input class="form-input w-full" name="name" placeholder="{{ _('Name') }}" required>
+      <input class="form-input w-full" name="description" placeholder="{{ _('Description') }}">
       <select class="form-input w-full" name="leaderboard_type">
         <option value="time_tracked">time_tracked</option>
         <option value="tasks_completed">tasks_completed</option>
@@ -53,4 +130,23 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+(function () {
+  var typeEl = document.getElementById('criteria_type');
+  var targetEl = document.getElementById('criteria_target');
+  var milestoneEl = document.getElementById('milestone_type');
+  if (!typeEl) return;
+  function sync() {
+    var isMilestone = typeEl.value === 'milestone';
+    milestoneEl.classList.toggle('hidden', !isMilestone);
+    targetEl.classList.toggle('hidden', isMilestone);
+    targetEl.required = !isMilestone;
+  }
+  typeEl.addEventListener('change', sync);
+  sync();
+})();
+</script>
 {% endblock %}

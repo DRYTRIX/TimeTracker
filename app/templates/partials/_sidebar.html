@@ -20,7 +20,7 @@
                 {% set inventory_open = ep.startswith('inventory.') %}
                 {% set analytics_open = ep.startswith('analytics.') %}
                 {% set tools_open = ep.startswith('import_export.') or ep.startswith('saved_filters.') or ep.startswith('integrations.') or ep == 'integrations.list_integrations' or ep == 'integrations.manage_integration' or ep == 'integrations.view_integration' or ep == 'integrations.connect_integration' or ep == 'integrations.caldav_setup' %}
-                {% set admin_open = ep.startswith('admin.') or ep.startswith('permissions.') or (ep.startswith('expense_categories.') and current_user.is_admin) or (ep.startswith('per_diem.list_rates') and current_user.is_admin) or ep.startswith('time_entry_templates.') or ep.startswith('audit_logs.') or ep.startswith('webhooks.') or ep.startswith('custom_field_definitions.') or ep.startswith('link_templates.') %}
+                {% set admin_open = ep.startswith('admin.') or ep.startswith('permissions.') or (ep.startswith('expense_categories.') and current_user.is_admin) or (ep.startswith('per_diem.list_rates') and current_user.is_admin) or ep.startswith('time_entry_templates.') or ep.startswith('audit_logs.') or ep.startswith('webhooks.') or ep.startswith('custom_field_definitions.') or ep.startswith('link_templates.') or ep == 'gamification.admin_gamification' %}
                 <div class="sidebar-toolbar mb-3">
                     <span class="text-xs font-medium text-text-muted-light dark:text-text-muted-dark uppercase tracking-wider sidebar-label">{{ _('Navigation') }}</span>
                 </div>
@@ -84,9 +84,9 @@
                     </li>
                     {% if is_module_enabled('gamification') %}
                     <li class="mt-1">
-                        <a href="{{ url_for('gamification.leaderboard_page') }}" class="sidebar-nav-item flex items-center p-2 rounded-lg border-l-4 {% if ep.startswith('gamification.') %}border-primary bg-primary/5 dark:bg-primary/10 text-primary font-semibold{% else %}border-transparent text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" title="{{ _('Gamification') }}">
+                        <a href="{{ url_for('gamification.leaderboard_page') }}" class="sidebar-nav-item flex items-center p-2 rounded-lg border-l-4 {% if ep.startswith('gamification.') %}border-primary bg-primary/5 dark:bg-primary/10 text-primary font-semibold{% else %}border-transparent text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" title="{{ _('Leaderboard') }}">
                             <i class="fas fa-trophy w-6 text-center"></i>
-                            <span class="ml-3 sidebar-label">{{ _('Gamification') }}</span>
+                            <span class="ml-3 sidebar-label">{{ _('Leaderboard') }}</span>
                         </a>
                     </li>
                     {% endif %}
@@ -589,6 +589,13 @@
                                     <i class="fas fa-puzzle-piece w-4 mr-2"></i>{{ _('Modules') }}
                                 </a>
                             </li>
+                            {% if is_module_enabled('gamification') %}
+                            <li>
+                                <a class="block px-2 py-1 rounded {% if ep == 'gamification.admin_gamification' %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('gamification.admin_gamification') }}">
+                                    <i class="fas fa-trophy w-4 mr-2"></i>{{ _('Leaderboard') }}
+                                </a>
+                            </li>
+                            {% endif %}
                             <li>
                                 <a class="block px-2 py-1 rounded {% if ep == 'admin.pdf_layout' or ep.startswith('invoice_templates.') %}text-primary font-semibold bg-background-light dark:bg-background-dark{% else %}text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark{% endif %}" href="{{ url_for('invoice_templates.list_templates') }}">
                                     <i class="fas fa-file-invoice w-4 mr-2"></i>{{ _('Invoice templates') }}

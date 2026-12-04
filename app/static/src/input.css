@@ -1299,3 +1299,65 @@ html[dir="rtl"] #fabDock {
 /* Shared list filter collapse (was duplicated in page <style> blocks) */
 .filter-collapsed { display: none !important; }
 .filter-toggle-transition { transition: all 0.3s ease-in-out; }
+
+/* ----- Gamification achievement badges ----- */
+.gamification-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  vertical-align: top;
+}
+.gamification-badge__ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background: #f1f5f9;
+  color: #475569;
+}
+.dark .gamification-badge__ring {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+.gamification-badge--sm .gamification-badge__ring { width: 2rem; height: 2rem; font-size: 0.75rem; }
+.gamification-badge--md .gamification-badge__ring { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+.gamification-badge--lg .gamification-badge__ring { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; }
+.gamification-badge--common .gamification-badge__ring { border-color: #94a3b8; }
+.gamification-badge--rare .gamification-badge__ring { border-color: #3b82f6; color: #2563eb; background: #eff6ff; }
+.dark .gamification-badge--rare .gamification-badge__ring { background: #1e3a5f; color: #93c5fd; }
+.gamification-badge--epic .gamification-badge__ring { border-color: #a855f7; color: #7e22ce; background: #faf5ff; }
+.dark .gamification-badge--epic .gamification-badge__ring { background: #3b0764; color: #d8b4fe; }
+.gamification-badge--legendary .gamification-badge__ring { border-color: #f59e0b; color: #b45309; background: #fffbeb; }
+.dark .gamification-badge--legendary .gamification-badge__ring { background: #451a03; color: #fcd34d; }
+.gamification-badge--locked { opacity: 0.55; }
+.gamification-badge--locked .gamification-badge__ring {
+  filter: grayscale(1);
+  border-color: #94a3b8;
+  color: #64748b;
+}
+.gamification-badge__lock {
+  position: absolute;
+  right: -0.15rem;
+  bottom: -0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.45rem;
+  border: 1px solid #e2e8f0;
+}
+.dark .gamification-badge__lock { background: #020617; border-color: #334155; }
+.gamification-badge__label {
+  font-size: 0.7rem;
+  line-height: 1.1;
+  text-align: center;
+  max-width: 5.5rem;
+  color: inherit;
+}
