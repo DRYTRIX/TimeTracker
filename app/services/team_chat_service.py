@@ -7,13 +7,15 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from flask import current_app
-from sqlalchemy import and_, func, inspect as sa_inspect, or_
+from sqlalchemy import and_, func
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import or_
 from sqlalchemy.orm.attributes import flag_modified
 
+import app.models.team_chat as _team_chat_models
 from app import db
 from app.models import User
 from app.models.team_chat import ChatChannel, ChatChannelMember, ChatMessage, ChatReadReceipt
-import app.models.team_chat as _team_chat_models
 
 ChatMessageReaction = getattr(_team_chat_models, "ChatMessageReaction", None)
 ChatAttachment = getattr(_team_chat_models, "ChatAttachment", None)
@@ -216,7 +218,9 @@ class TeamChatService:
             q = q.filter(or_(ChatChannel.name.ilike(like), ChatChannel.description.ilike(like)))
         member_ids = {
             m.channel_id
-            for m in ChatChannelMember.query.filter_by(user_id=user.id).with_entities(ChatChannelMember.channel_id).all()
+            for m in ChatChannelMember.query.filter_by(user_id=user.id)
+            .with_entities(ChatChannelMember.channel_id)
+            .all()
         }
         results = []
         for channel in q.order_by(ChatChannel.name.asc()).limit(100).all():
@@ -412,13 +416,10 @@ class TeamChatService:
             .having(func.count(ChatChannelMember.id) == 2)
             .subquery()
         )
-        candidate = (
-            ChatChannel.query.filter(
-                ChatChannel.channel_type == "direct",
-                ChatChannel.id.in_(db.session.query(direct_ids.c.channel_id)),
-            )
-            .first()
-        )
+        candidate = ChatChannel.query.filter(
+            ChatChannel.channel_type == "direct",
+            ChatChannel.id.in_(db.session.query(direct_ids.c.channel_id)),
+        ).first()
         if candidate:
             member_count = ChatChannelMember.query.filter_by(channel_id=candidate.id).count()
             if member_count == 2:
@@ -514,12 +515,7 @@ class TeamChatService:
             return older + newer
 
         if after_id:
-            msgs = (
-                query.filter(ChatMessage.id > after_id)
-                .order_by(ChatMessage.id.asc())
-                .limit(limit)
-                .all()
-            )
+            msgs = query.filter(ChatMessage.id > after_id).order_by(ChatMessage.id.asc()).limit(limit).all()
             return msgs
 
         if before_id:
@@ -731,9 +727,7 @@ class TeamChatService:
 
         toggled_on = False
         if ChatMessageReaction is not None:
-            existing = ChatMessageReaction.query.filter_by(
-                message_id=message.id, user_id=user.id, emoji=emoji
-            ).first()
+            existing = ChatMessageReaction.query.filter_by(message_id=message.id, user_id=user.id, emoji=emoji).first()
             if existing:
                 db.session.delete(existing)
             else:
@@ -844,7 +838,9 @@ class TeamChatService:
 
         allowed_ids = [
             m.channel_id
-            for m in ChatChannelMember.query.filter_by(user_id=user.id).with_entities(ChatChannelMember.channel_id).all()
+            for m in ChatChannelMember.query.filter_by(user_id=user.id)
+            .with_entities(ChatChannelMember.channel_id)
+            .all()
         ]
         if channel_id:
             if channel_id not in allowed_ids and not (
@@ -1013,13 +1009,10 @@ class TeamChatService:
         }
 
     def _dm_peer(self, channel: ChatChannel, viewer_id: int) -> Optional[Dict[str, Any]]:
-        other_member = (
-            ChatChannelMember.query.filter(
-                ChatChannelMember.channel_id == channel.id,
-                ChatChannelMember.user_id != viewer_id,
-            )
-            .first()
-        )
+        other_member = ChatChannelMember.query.filter(
+            ChatChannelMember.channel_id == channel.id,
+            ChatChannelMember.user_id != viewer_id,
+        ).first()
         if not other_member or not other_member.user:
             return None
         u = other_member.user
@@ -1166,7 +1159,9 @@ class TeamChatService:
                 if result.get("success"):
                     task = result.get("task")
                     return self._system_note(user, channel, f"Task created: {getattr(task, 'name', sub[1])}")
-                raise TeamChatError(result.get("message") or "Could not create task", code="chat_error", status_code=400)
+                raise TeamChatError(
+                    result.get("message") or "Could not create task", code="chat_error", status_code=400
+                )
         return None
 
     def _system_note(self, user: User, channel: ChatChannel, text: str) -> Dict[str, Any]:

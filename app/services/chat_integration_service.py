@@ -94,9 +94,7 @@ def sync_project_channel_members(project_id: int) -> None:
 
     from app.models.team_chat import ChatChannelMember
 
-    existing = {
-        m.user_id: m for m in ChatChannelMember.query.filter_by(channel_id=channel.id).all()
-    }
+    existing = {m.user_id: m for m in ChatChannelMember.query.filter_by(channel_id=channel.id).all()}
     actor = User.query.get(channel.created_by) or User.query.filter_by(is_admin=True).first()
     if not actor:
         return

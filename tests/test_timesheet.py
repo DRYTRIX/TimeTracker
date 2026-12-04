@@ -268,7 +268,13 @@ def test_module_off_hides_the_timesheet_and_track_goes_to_the_dashboard(app, aut
     assert authenticated_client.get("/timesheet").status_code in (302, 403, 404)
     html = authenticated_client.get("/dashboard").get_data(as_text=True)
     assert 'href="/timesheet"' not in html
-    track = re.search(r'<a [^>]*href="([^"]*)"[^>]*>\s*<i class="fas fa-play w-4', html)
+    submenu = re.search(r'id="timeDropdown"[\s\S]*?</div>\s*</li>', html)
+    assert submenu, "Time submenu missing from sidebar"
+    track = re.search(
+        r'href="([^"]+)"[^>]*>\s*<span class="sb-sub-label">\s*Track\s*</span>',
+        submenu.group(0),
+        re.I,
+    )
     assert track and track.group(1) == "/dashboard"
 
 

@@ -203,7 +203,9 @@ def api_mark_read(channel_id):
         channel = _chat.require_view(channel_id, current_user)
         data = request.get_json(silent=True) or {}
         membership = _chat.mark_read(current_user, channel, data.get("message_id"))
-        return jsonify({"success": True, "membership": membership.to_dict(), "unread_total": _chat.total_unread(current_user)})
+        return jsonify(
+            {"success": True, "membership": membership.to_dict(), "unread_total": _chat.total_unread(current_user)}
+        )
     except TeamChatError as e:
         return _json_error(e)
 
@@ -297,9 +299,7 @@ def api_list_messages(channel_id):
         )
         if not after_id and messages and not thread_root_id:
             _chat.mark_read(current_user, channel, messages[-1].id)
-        return jsonify(
-            {"messages": [_chat.serialize_message(m, viewer_id=current_user.id) for m in messages]}
-        )
+        return jsonify({"messages": [_chat.serialize_message(m, viewer_id=current_user.id) for m in messages]})
     except TeamChatError as e:
         return _json_error(e)
 
@@ -480,11 +480,7 @@ def api_chat_users():
             .all()
         )
     if q:
-        users = [
-            u
-            for u in users
-            if q in (u.username or "").lower() or q in (u.display_name or "").lower()
-        ]
+        users = [u for u in users if q in (u.username or "").lower() or q in (u.display_name or "").lower()]
     return jsonify(
         {
             "users": [
@@ -562,9 +558,7 @@ def api_upload_attachments(channel_id):
     for file in files:
         if not file or not file.filename:
             continue
-        is_valid, error_msg = validate_file_upload(
-            file, allowed_extensions=normalized_allowed, max_size=MAX_FILE_SIZE
-        )
+        is_valid, error_msg = validate_file_upload(file, allowed_extensions=normalized_allowed, max_size=MAX_FILE_SIZE)
         if not is_valid:
             return jsonify({"error": _(error_msg)}), 400
 
