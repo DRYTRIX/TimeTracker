@@ -8,14 +8,38 @@
     {'text': item.name}
 ] %}
 
+{% set item_actions %}
+{% if current_user.is_admin or has_permission('manage_stock_items') %}
+<a href="{{ url_for('inventory.edit_stock_item', item_id=item.id) }}" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>{{ _('Edit') }}</a>
+{% endif %}
+{% if current_user.is_admin or has_permission('view_stock_history') %}
+<a href="{{ url_for('inventory.stock_item_history', item_id=item.id) }}" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-history mr-2"></i>{{ _('History') }}</a>
+{% endif %}
+{% if current_user.is_admin or has_permission('view_stock_levels') %}
+<a href="{{ url_for('inventory.stock_levels_by_item', item_id=item.id) }}" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-list-ul mr-2"></i>{{ _('Stock Levels') }}</a>
+{% endif %}
+{% if current_user.is_admin or has_permission('manage_stock_items') %}
+{% if item.is_active %}
+<form method="POST" action="{{ url_for('inventory.deactivate_stock_item', item_id=item.id) }}" class="inline mr-2"
+      onsubmit="event.preventDefault(); window.showConfirm({{ _('Deactivate this stock item? It will no longer appear in active lists.')|tojson }}, { title: {{ _('Deactivate Stock Item')|tojson }}, confirmText: {{ _('Deactivate')|tojson }} }).then(ok => { if (ok) this.submit(); });">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition-colors"><i class="fas fa-ban mr-2"></i>{{ _('Deactivate') }}</button>
+</form>
+{% endif %}
+<form method="POST" action="{{ url_for('inventory.delete_stock_item', item_id=item.id) }}" class="inline"
+      onsubmit="event.preventDefault(); window.showConfirm({{ _('Permanently delete this stock item? This is only possible when there is no stock or movement history.')|tojson }}, { title: {{ _('Delete Stock Item')|tojson }}, confirmText: {{ _('Delete')|tojson }}, danger: true }).then(ok => { if (ok) this.submit(); });">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="bg-rose-600 text-white px-4 py-2 rounded-lg hover:bg-rose-700 transition-colors"><i class="fas fa-trash mr-2"></i>{{ _('Delete') }}</button>
+</form>
+{% endif %}
+{% endset %}
+
 {{ page_header(
     icon_class='fas fa-cube',
     title_text=item.name,
     subtitle_text=item.sku,
     breadcrumbs=breadcrumbs,
-    actions_html=('<a href="' + url_for("inventory.edit_stock_item", item_id=item.id) + '" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_stock_items')) else '') +
-                  ('<a href="' + url_for("inventory.stock_item_history", item_id=item.id) + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors mr-2"><i class="fas fa-history mr-2"></i>History</a>' if (current_user.is_admin or has_permission('view_stock_history')) else '') +
-                  ('<a href="' + url_for("inventory.stock_levels_by_item", item_id=item.id) + '" class="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"><i class="fas fa-list-ul mr-2"></i>Stock Levels</a>' if (current_user.is_admin or has_permission('view_stock_levels')) else '')
+    actions_html=item_actions
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

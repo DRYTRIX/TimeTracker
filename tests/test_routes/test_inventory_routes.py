@@ -190,14 +190,13 @@ class TestStockMovementsRoutes:
         assert b"Stock Movements" in response.data
 
     def test_create_movement(self, client, test_user, test_stock_item, test_warehouse):
-        """Test creating a stock movement"""
+        """Test creating a stock adjustment via the dedicated adjustments flow."""
         with client.session_transaction() as sess:
             sess["_user_id"] = str(test_user.id)
 
         response = client.post(
-            url_for("inventory.new_movement"),
+            url_for("inventory.new_adjustment"),
             data={
-                "movement_type": "adjustment",
                 "stock_item_id": test_stock_item.id,
                 "warehouse_id": test_warehouse.id,
                 "quantity": "50.00",

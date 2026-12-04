@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -87,6 +87,7 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.list_adjustments', pagination_url_params|default({}), aria_label=_('Stock adjustments pagination')) }}
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_stock_movements') %}

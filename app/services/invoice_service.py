@@ -3,6 +3,7 @@ Service for invoice business logic.
 """
 
 import logging
+import os
 import time
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -525,6 +526,9 @@ class InvoiceService:
             new_status == "paid" and reduce_on_paid and previous_status != "paid"
         )
         if should_reduce_stock:
+            from app.utils.inventory_reservations import ensure_invoice_stock_reservations
+
+            warnings.extend(ensure_invoice_stock_reservations(invoice, reserved_by=actor_id))
             warnings.extend(self._reduce_stock_for_invoice(invoice, actor_id=actor_id))
 
         return {

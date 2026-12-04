@@ -218,6 +218,7 @@ def api_info():
                     "stock_levels": "/api/v1/inventory/stock-levels",
                     "movements": "/api/v1/inventory/movements",
                     "transfers": "/api/v1/inventory/transfers",
+                    "reservations": "/api/v1/inventory/reservations",
                     "suppliers": "/api/v1/inventory/suppliers",
                     "purchase_orders": "/api/v1/inventory/purchase-orders",
                     "reports": {
@@ -4092,6 +4093,10 @@ def get_stock_availability_api(item_id):
 @require_api_token(("read:inventory", "read:projects"))
 def list_warehouses_api():
     """List warehouses"""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
     active_only = request.args.get("active_only", "true").lower() == "true"
 
     query = Warehouse.query
@@ -4102,6 +4107,136 @@ def list_warehouses_api():
     result["items"] = [wh.to_dict() for wh in result["items"]]
 
     return jsonify(result)
+
+
+@api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["GET"])
+@require_api_token(("read:inventory", "read:projects"))
+def get_warehouse_api(warehouse_id):
+    """Get a single warehouse"""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    warehouse = Warehouse.query.get_or_404(warehouse_id)
+    return jsonify({"warehouse": warehouse.to_dict()})
+
+
+@api_v1_bp.route("/inventory/warehouses", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def create_warehouse_api():
+    """Create a warehouse"""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    data = request.get_json() or {}
+    required_fields = ["code", "name"]
+    missing = [f for f in required_fields if not data.get(f)]
+    if missing:
+        return jsonify({"error": f"Missing required fields: {', '.join(missing)}"}), 400
+
+    code = str(data["code"]).strip().upper()
+    if Warehouse.query.filter_by(code=code).first():
+        return jsonify({"error": f"Warehouse with code '{code}' already exists"}), 400
+
+    try:
+        warehouse = Warehouse(
+            name=str(data["name"]).strip(),
+            code=code,
+            created_by=g.api_user.id,
+            address=data.get("address"),
+            contact_person=data.get("contact_person"),
+            contact_email=data.get("contact_email"),
+            contact_phone=data.get("contact_phone"),
+            is_active=bool(data.get("is_active", True)),
+            notes=data.get("notes"),
+        )
+        db.session.add(warehouse)
+        db.session.commit()
+        return jsonify({"message": "Warehouse created successfully", "warehouse": warehouse.to_dict()}), 201
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error creating warehouse: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["PUT", "PATCH"])
+@require_api_token(("write:inventory", "write:projects"))
+def update_warehouse_api(warehouse_id):
+    """Update a warehouse"""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    warehouse = Warehouse.query.get_or_404(warehouse_id)
+    data = request.get_json() or {}
+
+    try:
+        if "code" in data and data["code"]:
+            new_code = str(data["code"]).strip().upper()
+            if new_code != warehouse.code:
+                existing = Warehouse.query.filter_by(code=new_code).first()
+                if existing:
+                    return jsonify({"error": f"Warehouse with code '{new_code}' already exists"}), 400
+                warehouse.code = new_code
+        if "name" in data and data["name"]:
+            warehouse.name = str(data["name"]).strip()
+        if "address" in data:
+            warehouse.address = data.get("address")
+        if "contact_person" in data:
+            warehouse.contact_person = data.get("contact_person")
+        if "contact_email" in data:
+            warehouse.contact_email = data.get("contact_email")
+        if "contact_phone" in data:
+            warehouse.contact_phone = data.get("contact_phone")
+        if "notes" in data:
+            warehouse.notes = data.get("notes")
+        if "is_active" in data:
+            warehouse.is_active = bool(data["is_active"])
+        warehouse.updated_at = datetime.utcnow()
+        db.session.commit()
+        return jsonify({"message": "Warehouse updated successfully", "warehouse": warehouse.to_dict()})
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error updating warehouse: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["DELETE"])
+@require_api_token(("write:inventory", "write:projects"))
+def delete_warehouse_api(warehouse_id):
+    """Deactivate a warehouse (soft delete). Hard-delete only when empty and ?hard=true."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    warehouse = Warehouse.query.get_or_404(warehouse_id)
+    hard = request.args.get("hard", "false").lower() == "true"
+
+    try:
+        if hard:
+            has_stock = WarehouseStock.query.filter_by(warehouse_id=warehouse_id).first()
+            if has_stock:
+                return (
+                    jsonify(
+                        {
+                            "error": "Cannot delete warehouse with existing stock. Transfer or remove stock first, or omit hard=true to deactivate."
+                        }
+                    ),
+                    400,
+                )
+            db.session.delete(warehouse)
+            db.session.commit()
+            return jsonify({"message": "Warehouse deleted successfully"})
+
+        warehouse.is_active = False
+        warehouse.updated_at = datetime.utcnow()
+        db.session.commit()
+        return jsonify({"message": "Warehouse deactivated successfully", "warehouse": warehouse.to_dict()})
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error deleting warehouse: {e}", exc_info=True)
+        return client_error_response(status=400)
 
 
 @api_v1_bp.route("/inventory/stock-levels", methods=["GET"])
@@ -5018,6 +5153,11 @@ def create_purchase_order_api():
             internal_notes=data.get("internal_notes"),
             currency_code=data.get("currency_code", "EUR"),
         )
+        if data.get("project_id") is not None:
+            project = Project.query.get(data["project_id"])
+            if not project:
+                return jsonify({"error": "project_id does not reference an existing project"}), 400
+            purchase_order.project_id = project.id
         db.session.add(purchase_order)
         db.session.flush()
         purchase_order.po_number = f"PO-{order_date.strftime('%Y%m%d')}-{purchase_order.id:04d}"
@@ -5100,6 +5240,15 @@ def update_purchase_order_api(po_id):
             purchase_order.internal_notes = data.get("internal_notes")
         if "currency_code" in data:
             purchase_order.currency_code = data["currency_code"]
+        if "project_id" in data:
+            project_id = data.get("project_id")
+            if project_id is None or project_id == "":
+                purchase_order.project_id = None
+            else:
+                project = Project.query.get(int(project_id))
+                if not project:
+                    return jsonify({"error": "project_id does not reference an existing project"}), 400
+                purchase_order.project_id = project.id
 
         # Update items if provided
         if "items" in data:
@@ -5180,18 +5329,26 @@ def delete_purchase_order_api(po_id):
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/receive", methods=["POST"])
 @require_api_token(("write:inventory", "write:projects"))
 def receive_purchase_order_api(po_id):
-    """Receive a purchase order"""
+    """Receive a purchase order into a warehouse and optionally post project cost."""
     from datetime import datetime
+    from decimal import Decimal
 
-    from app.models import PurchaseOrder
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
 
     purchase_order = PurchaseOrder.query.get_or_404(po_id)
     data = request.get_json() or {}
 
     try:
-        from decimal import Decimal
+        warehouse_id = data.get("warehouse_id")
+        if warehouse_id:
+            warehouse = Warehouse.query.get(int(warehouse_id))
+            if not warehouse or not warehouse.is_active:
+                return jsonify({"error": "warehouse_id must reference an active warehouse"}), 400
+            for item in purchase_order.items:
+                item.warehouse_id = warehouse.id
 
-        # Update received quantities if provided
         items_data = data.get("items", [])
         if items_data:
             for item_data in items_data:
@@ -5201,12 +5358,14 @@ def receive_purchase_order_api(po_id):
                     item = purchase_order.items.filter_by(id=item_id).first()
                     if item:
                         item.quantity_received = Decimal(str(quantity_received))
+                        if item_data.get("warehouse_id"):
+                            item.warehouse_id = int(item_data["warehouse_id"])
 
         received_date_str = data.get("received_date")
         received_date = (
             datetime.strptime(received_date_str, "%Y-%m-%d").date() if received_date_str else datetime.now().date()
         )
-        purchase_order.mark_as_received(received_date)
+        purchase_order.mark_as_received(received_date, project_cost_user_id=g.api_user.id)
 
         db.session.commit()
 
@@ -5217,6 +5376,198 @@ def receive_purchase_order_api(po_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Error receiving purchase order: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/send", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def send_purchase_order_api(po_id):
+    """Mark a draft purchase order as sent."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    purchase_order = PurchaseOrder.query.get_or_404(po_id)
+    if purchase_order.status != "draft":
+        return jsonify({"error": f"Cannot send purchase order with status '{purchase_order.status}'"}), 400
+
+    try:
+        purchase_order.mark_as_sent()
+        db.session.commit()
+        return jsonify({"message": "Purchase order marked as sent", "purchase_order": purchase_order.to_dict()})
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error sending purchase order: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/cancel", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def cancel_purchase_order_api(po_id):
+    """Cancel a purchase order that has not been received."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    purchase_order = PurchaseOrder.query.get_or_404(po_id)
+    if purchase_order.status in ("received", "cancelled"):
+        return jsonify({"error": f"Cannot cancel purchase order with status '{purchase_order.status}'"}), 400
+
+    try:
+        purchase_order.cancel()
+        db.session.commit()
+        return jsonify({"message": "Purchase order cancelled", "purchase_order": purchase_order.to_dict()})
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error cancelling purchase order: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/pdf", methods=["GET"])
+@require_api_token(("read:inventory", "read:projects"))
+def purchase_order_pdf_api(po_id):
+    """Download purchase order PDF."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    from app.models import Settings
+    from app.utils.purchase_order_pdf import PurchaseOrderPDFGenerator
+
+    purchase_order = PurchaseOrder.query.get_or_404(po_id)
+    pdf_bytes = PurchaseOrderPDFGenerator(purchase_order, settings=Settings.get_settings()).generate_pdf()
+    filename = f"{purchase_order.po_number or f'PO-{po_id}'}.pdf".replace("/", "-")
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/email", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def email_purchase_order_api(po_id):
+    """Email the purchase order PDF to the supplier (or override recipient)."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    from app.models import Settings
+    from app.utils.email import send_email
+    from app.utils.purchase_order_pdf import PurchaseOrderPDFGenerator
+
+    purchase_order = PurchaseOrder.query.get_or_404(po_id)
+    data = request.get_json(silent=True) or {}
+    supplier = purchase_order.supplier
+    recipient = (data.get("recipient") or (supplier.email if supplier else None) or "").strip()
+    if not recipient:
+        return jsonify({"error": "Supplier has no email address; provide recipient in the request body"}), 400
+
+    try:
+        pdf_bytes = PurchaseOrderPDFGenerator(purchase_order, settings=Settings.get_settings()).generate_pdf()
+        filename = f"{purchase_order.po_number or f'PO-{po_id}'}.pdf".replace("/", "-")
+        subject = f"Purchase Order {purchase_order.po_number}"
+        text_body = f"Please find attached purchase order {purchase_order.po_number}."
+        send_email(
+            subject=subject,
+            recipients=[recipient],
+            text_body=text_body,
+            html_body=f"<p>{text_body}</p>",
+            attachments=[(filename, "application/pdf", pdf_bytes)],
+        )
+        return jsonify({"message": "Purchase order emailed successfully", "recipient": recipient})
+    except Exception as e:
+        current_app.logger.error(f"Error emailing purchase order: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+# ==================== Stock Reservations ====================
+
+
+@api_v1_bp.route("/inventory/reservations", methods=["GET"])
+@require_api_token(("read:inventory", "read:projects"))
+def list_reservations_api():
+    """List stock reservations with optional status filter."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    StockReservation.expire_overdue(commit=True)
+
+    status = request.args.get("status", "reserved")
+    reservation_type = request.args.get("reservation_type", "").strip()
+    stock_item_id = request.args.get("stock_item_id", type=int)
+    warehouse_id = request.args.get("warehouse_id", type=int)
+
+    query = StockReservation.query
+    if status and status != "all":
+        query = query.filter_by(status=status)
+    if reservation_type:
+        query = query.filter_by(reservation_type=reservation_type)
+    if stock_item_id:
+        query = query.filter_by(stock_item_id=stock_item_id)
+    if warehouse_id:
+        query = query.filter_by(warehouse_id=warehouse_id)
+
+    result = paginate_query(query.order_by(StockReservation.reserved_at.desc()))
+    result["items"] = [r.to_dict() for r in result["items"]]
+    return jsonify(result)
+
+
+@api_v1_bp.route("/inventory/reservations/<int:reservation_id>", methods=["GET"])
+@require_api_token(("read:inventory", "read:projects"))
+def get_reservation_api(reservation_id):
+    """Get a single stock reservation."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    reservation = StockReservation.query.get_or_404(reservation_id)
+    return jsonify({"reservation": reservation.to_dict()})
+
+
+@api_v1_bp.route("/inventory/reservations/<int:reservation_id>/fulfill", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def fulfill_reservation_api(reservation_id):
+    """Fulfill a reserved stock reservation."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    reservation = StockReservation.query.get_or_404(reservation_id)
+    try:
+        reservation.fulfill()
+        db.session.commit()
+        return jsonify({"message": "Reservation fulfilled", "reservation": reservation.to_dict()})
+    except ValueError as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error fulfilling reservation: {e}", exc_info=True)
+        return client_error_response(status=400)
+
+
+@api_v1_bp.route("/inventory/reservations/<int:reservation_id>/cancel", methods=["POST"])
+@require_api_token(("write:inventory", "write:projects"))
+def cancel_reservation_api(reservation_id):
+    """Cancel a stock reservation and release reserved quantity."""
+    blocked = _require_module_enabled_for_api("inventory")
+    if blocked:
+        return blocked
+
+    reservation = StockReservation.query.get_or_404(reservation_id)
+    try:
+        reservation.cancel()
+        db.session.commit()
+        return jsonify({"message": "Reservation cancelled", "reservation": reservation.to_dict()})
+    except ValueError as e:
+        db.session.rollback()
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error cancelling reservation: {e}", exc_info=True)
         return client_error_response(status=400)
 
 

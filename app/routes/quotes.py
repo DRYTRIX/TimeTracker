@@ -943,6 +943,8 @@ def send_quote(quote_id):
 
     from app.models import StockReservation
 
+    StockReservation.expire_overdue(commit=False)
+
     auto_reserve_on_send = os.getenv("INVENTORY_AUTO_RESERVE_ON_QUOTE_SENT", "false").lower() == "true"
     if auto_reserve_on_send:
         for item in quote.items:
@@ -1042,6 +1044,8 @@ def accept_quote(quote_id):
 
         from app.models import StockReservation
 
+        StockReservation.expire_overdue(commit=False)
+
         for item in quote.items:
             if item.is_stock_item and item.stock_item_id and item.warehouse_id:
                 # Check if reservation already exists
@@ -1124,6 +1128,12 @@ def reject_quote(quote_id):
     except ValueError as e:
         flash(_("Could not reject quote. Please try again."), "error")
         return redirect(url_for("quotes.view_quote", quote_id=quote_id))
+
+    from app.models import StockReservation
+    from app.utils.inventory_reservations import cancel_quote_stock_reservations
+
+    StockReservation.expire_overdue(commit=False)
+    cancel_quote_stock_reservations(quote.id)
 
     if not safe_commit("reject_quote", {"quote_id": quote_id}):
         flash(_("Could not reject quote due to a database error. Please check server logs."), "error")

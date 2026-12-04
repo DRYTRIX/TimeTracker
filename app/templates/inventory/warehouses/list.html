@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -14,6 +14,21 @@
     breadcrumbs=breadcrumbs,
     actions_html='<a href="' + url_for("inventory.new_warehouse") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Warehouse</a>' if (current_user.is_admin or has_permission('manage_warehouses')) else None
 ) }}
+
+<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+            <label for="active" class="form-label">{{ _('Status') }}</label>
+            <select name="active" id="active" class="form-input">
+                <option value="true" {% if active_only %}selected{% endif %}>{{ _('Active Only') }}</option>
+                <option value="false" {% if not active_only %}selected{% endif %}>{{ _('All') }}</option>
+            </select>
+        </div>
+        <div class="flex items-end md:col-span-2">
+            <button type="submit" class="btn btn-primary">{{ _('Filter') }}</button>
+        </div>
+    </form>
+</div>
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
     {% if warehouses %}
@@ -68,6 +83,7 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.list_warehouses', pagination_url_params|default({}), aria_label=_('Warehouses pagination')) }}
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_warehouses') %}

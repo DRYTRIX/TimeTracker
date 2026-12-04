@@ -1252,7 +1252,17 @@ class InvoiceTimeService:
             if position is not None:
                 item.position = int(position)
         if "stock_item_id" in values or "warehouse_id" in values:
+            previous_stock_item_id = item.stock_item_id
+            previous_warehouse_id = item.warehouse_id
             self._set_line_stock(item, values)
+            from app.utils.inventory_reservations import sync_invoice_line_reservation
+
+            sync_invoice_line_reservation(
+                invoice,
+                item,
+                previous_stock_item_id=previous_stock_item_id,
+                previous_warehouse_id=previous_warehouse_id,
+            )
         item.total_amount = item.line_net
         db.session.flush()
         invoice.calculate_totals()
@@ -1271,11 +1281,11 @@ class InvoiceTimeService:
             raise InvalidLineValueError(field, "unknown") from None
 
     def _set_line_stock(self, item: InvoiceItem, values: Dict) -> None:
-        """The stock item and warehouse of a line of Other items; no stock reservation is made.
+        """The stock item and warehouse of a line of Other items.
 
         Picking a stock item marks the line as a stock item and, when its price is 0, takes the
-        item's default price; clearing it clears the warehouse too. Stock goes down when the invoice is
-        sent (or paid), as for any stock line.
+        item's default price; clearing it clears the warehouse too. Reservations are optional
+        (``INVENTORY_AUTO_RESERVE_ON_INVOICE``). Stock goes down when the invoice is sent (or paid).
         """
         from app.models import StockItem, Warehouse
 
@@ -1319,6 +1329,9 @@ class InvoiceTimeService:
         freed = self.release_dropped_prepaid(invoice, hours.keys())
         # A cost line's project costs are unbilled again with it
         from app.models import ProjectCost
+        from app.utils.inventory_reservations import cancel_invoice_stock_reservation
+
+        cancel_invoice_stock_reservation(invoice.id, item.stock_item_id, item.warehouse_id)
 
         for cost in ProjectCost.query.filter(ProjectCost.invoice_item_id == item.id).all():
             cost.unmark_as_invoiced()

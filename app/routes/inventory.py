@@ -7,7 +7,7 @@ from uuid import uuid4
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
-from sqlalchemy import func, or_
+from sqlalchemy import and_, exists, func, or_
 
 from app import db, log_event
 from app.models import (
@@ -41,6 +41,12 @@ def _finalize_po_number(purchase_order):
     """Assign deterministic PO number based on persisted id."""
     order_date = purchase_order.order_date or datetime.utcnow().date()
     purchase_order.po_number = f"PO-{order_date.strftime('%Y%m%d')}-{purchase_order.id:04d}"
+
+
+def _inventory_list_pagination():
+    page = request.args.get("page", 1, type=int)
+    per_page = min(request.args.get("per_page", 50, type=int) or 50, 100)
+    return page, per_page
 
 
 # ==================== Stock Items API (for selection in forms) ====================
@@ -145,11 +151,31 @@ def list_stock_items():
     if category:
         query = query.filter_by(category=category)
 
-    items = query.order_by(StockItem.name).all()
-
-    # Filter low stock items if requested
     if low_stock_only:
-        items = [item for item in items if item.is_low_stock]
+        query = query.filter(
+            StockItem.is_trackable.is_(True),
+            StockItem.reorder_point.isnot(None),
+            exists().where(
+                and_(
+                    WarehouseStock.stock_item_id == StockItem.id,
+                    WarehouseStock.quantity_on_hand < StockItem.reorder_point,
+                )
+            ),
+        )
+
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockItem.name).paginate(page=page, per_page=per_page, error_out=False)
+    items = pagination.items
+
+    pagination_url_params = {}
+    if search:
+        pagination_url_params["search"] = search
+    if category:
+        pagination_url_params["category"] = category
+    if not active_only:
+        pagination_url_params["active"] = "false"
+    if low_stock_only:
+        pagination_url_params["low_stock"] = "true"
 
     # Get categories for filter dropdown
     categories = (
@@ -164,6 +190,8 @@ def list_stock_items():
     return render_template(
         "inventory/stock_items/list.html",
         items=items,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         search=search,
         category=category,
         active_only=active_only,
@@ -603,6 +631,28 @@ def delete_stock_item(item_id):
         return redirect(url_for("inventory.view_stock_item", item_id=item_id))
 
 
+@inventory_bp.route("/inventory/items/<int:item_id>/deactivate", methods=["POST"])
+@login_required
+@module_enabled("inventory")
+@admin_or_permission_required("manage_stock_items")
+def deactivate_stock_item(item_id):
+    """Deactivate stock item (soft delete)."""
+    item = StockItem.query.get_or_404(item_id)
+
+    try:
+        item.is_active = False
+        item.updated_at = datetime.utcnow()
+        safe_commit()
+
+        log_event("stock_item_deactivated", stock_item_id=item_id, sku=item.sku)
+        flash(_("Stock item deactivated successfully."), "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(_("Error deactivating stock item: %(error)s", error=str(e)), "error")
+
+    return redirect(url_for("inventory.view_stock_item", item_id=item_id))
+
+
 # ==================== Warehouses ====================
 
 
@@ -619,9 +669,21 @@ def list_warehouses():
     if active_only:
         query = query.filter_by(is_active=True)
 
-    warehouses = query.order_by(Warehouse.code).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(Warehouse.code).paginate(page=page, per_page=per_page, error_out=False)
+    warehouses = pagination.items
 
-    return render_template("inventory/warehouses/list.html", warehouses=warehouses, active_only=active_only)
+    pagination_url_params = {}
+    if not active_only:
+        pagination_url_params["active"] = "false"
+
+    return render_template(
+        "inventory/warehouses/list.html",
+        warehouses=warehouses,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
+        active_only=active_only,
+    )
 
 
 @inventory_bp.route("/inventory/warehouses/new", methods=["GET", "POST"])
@@ -760,6 +822,28 @@ def delete_warehouse(warehouse_id):
         return redirect(url_for("inventory.view_warehouse", warehouse_id=warehouse_id))
 
 
+@inventory_bp.route("/inventory/warehouses/<int:warehouse_id>/deactivate", methods=["POST"])
+@login_required
+@module_enabled("inventory")
+@admin_or_permission_required("manage_warehouses")
+def deactivate_warehouse(warehouse_id):
+    """Deactivate warehouse (soft delete)."""
+    warehouse = Warehouse.query.get_or_404(warehouse_id)
+
+    try:
+        warehouse.is_active = False
+        warehouse.updated_at = datetime.utcnow()
+        safe_commit()
+
+        log_event("warehouse_deactivated", warehouse_id=warehouse_id)
+        flash(_("Warehouse deactivated successfully."), "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(_("Error deactivating warehouse: %(error)s", error=str(e)), "error")
+
+    return redirect(url_for("inventory.view_warehouse", warehouse_id=warehouse_id))
+
+
 # ==================== Stock Levels ====================
 
 
@@ -781,15 +865,23 @@ def stock_levels():
     if category:
         query = query.filter(StockItem.category == category)
 
-    stock_levels = query.order_by(Warehouse.code, StockItem.name).all()
-
-    # Filter low stock if requested
     if low_stock_only:
-        stock_levels = [
-            sl
-            for sl in stock_levels
-            if sl.stock_item.reorder_point and sl.quantity_on_hand < sl.stock_item.reorder_point
-        ]
+        query = query.filter(
+            StockItem.reorder_point.isnot(None),
+            WarehouseStock.quantity_on_hand < StockItem.reorder_point,
+        )
+
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(Warehouse.code, StockItem.name).paginate(page=page, per_page=per_page, error_out=False)
+    stock_levels = pagination.items
+
+    pagination_url_params = {}
+    if warehouse_id:
+        pagination_url_params["warehouse_id"] = warehouse_id
+    if category:
+        pagination_url_params["category"] = category
+    if low_stock_only:
+        pagination_url_params["low_stock"] = "true"
 
     # Get warehouses and categories for filters
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
@@ -805,6 +897,8 @@ def stock_levels():
     return render_template(
         "inventory/stock_levels/list.html",
         stock_levels=stock_levels,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         warehouses=warehouses,
         categories=categories,
         selected_warehouse_id=warehouse_id,
@@ -967,15 +1061,109 @@ def list_movements():
     if reference_type:
         query = query.filter_by(reference_type=reference_type)
 
-    movements = query.order_by(StockMovement.moved_at.desc()).limit(100).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockMovement.moved_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    movements = pagination.items
+
+    warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+    stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
+
+    pagination_url_params = {}
+    if movement_type:
+        pagination_url_params["type"] = movement_type
+    if stock_item_id:
+        pagination_url_params["item_id"] = stock_item_id
+    if warehouse_id:
+        pagination_url_params["warehouse_id"] = warehouse_id
+    if reference_type:
+        pagination_url_params["reference_type"] = reference_type
 
     return render_template(
         "inventory/movements/list.html",
         movements=movements,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
+        warehouses=warehouses,
+        stock_items=stock_items,
         movement_type=movement_type,
         stock_item_id=stock_item_id,
         warehouse_id=warehouse_id,
         reference_type=reference_type,
+    )
+
+
+@inventory_bp.route("/inventory/movements/export.csv")
+@login_required
+@module_enabled("inventory")
+@admin_or_permission_required("view_stock_history")
+def export_movements_csv():
+    """Export filtered stock movements as CSV."""
+    import csv
+    import io
+
+    movement_type = request.args.get("type", "")
+    stock_item_id = request.args.get("item_id", type=int)
+    warehouse_id = request.args.get("warehouse_id", type=int)
+    reference_type = request.args.get("reference_type", "")
+
+    query = StockMovement.query
+
+    if movement_type:
+        query = query.filter_by(movement_type=movement_type)
+    if stock_item_id:
+        query = query.filter_by(stock_item_id=stock_item_id)
+    if warehouse_id:
+        query = query.filter_by(warehouse_id=warehouse_id)
+    if reference_type:
+        query = query.filter_by(reference_type=reference_type)
+
+    movements = query.order_by(StockMovement.moved_at.desc()).all()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "moved_at",
+            "sku",
+            "item_name",
+            "warehouse_code",
+            "movement_type",
+            "quantity",
+            "unit_cost",
+            "reference_type",
+            "reference_id",
+            "reason",
+            "moved_by_username",
+        ]
+    )
+    for movement in movements:
+        item = movement.stock_item
+        warehouse = movement.warehouse
+        mover = movement.moved_by_user if hasattr(movement, "moved_by_user") else None
+        username = getattr(mover, "username", "") if mover else ""
+        writer.writerow(
+            [
+                movement.moved_at.isoformat() if movement.moved_at else "",
+                item.sku if item else "",
+                item.name if item else "",
+                warehouse.code if warehouse else "",
+                movement.movement_type or "",
+                float(movement.quantity or 0),
+                float(movement.unit_cost) if movement.unit_cost is not None else "",
+                movement.reference_type or "",
+                movement.reference_id or "",
+                movement.reason or "",
+                username,
+            ]
+        )
+
+    data = io.BytesIO(buffer.getvalue().encode("utf-8"))
+    data.seek(0)
+    return send_file(
+        data,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=f"stock-movements-{datetime.utcnow().strftime('%Y%m%d')}.csv",
     )
 
 
@@ -985,8 +1173,25 @@ def list_movements():
 def new_movement():
     """Create a stock movement/adjustment"""
     if request.method == "POST":
+        from app.utils.inventory_reservations import (
+            inventory_require_approval_for_adjustments,
+            user_can_approve_stock_adjustments,
+        )
+
+        movement_type = request.form.get("movement_type", "purchase")
+        if movement_type == "adjustment" and inventory_require_approval_for_adjustments():
+            if not user_can_approve_stock_adjustments(current_user):
+                flash(_("You do not have permission to approve stock adjustments."), "error")
+                return redirect(url_for("inventory.list_movements"))
+
         try:
-            movement_type = request.form.get("movement_type", "adjustment")
+            if movement_type == "transfer":
+                flash(_("Use the Transfers page to record stock transfers."), "info")
+                return redirect(url_for("inventory.new_transfer"))
+            if movement_type == "adjustment":
+                flash(_("Use the Adjustments page to record stock adjustments."), "info")
+                return redirect(url_for("inventory.new_adjustment"))
+
             stock_item_id = int(request.form.get("stock_item_id"))
             warehouse_id = int(request.form.get("warehouse_id"))
             quantity = Decimal(request.form.get("quantity"))
@@ -1277,19 +1482,51 @@ def list_transfers():
         except ValueError as e:
             current_app.logger.warning(f"Invalid date_to format '{date_to}': {e}")
 
-    # Group transfers by reference_id (transfers have paired movements)
-    transfers = query.order_by(StockMovement.moved_at.desc()).limit(100).all()
+    page, per_page = _inventory_list_pagination()
 
-    # Group by reference_id to show pairs together
+    ref_query = query.filter(
+        StockMovement.reference_type == "transfer",
+        StockMovement.reference_id.isnot(None),
+    )
+    ref_subq = (
+        ref_query.with_entities(StockMovement.reference_id, func.max(StockMovement.moved_at).label("max_at"))
+        .group_by(StockMovement.reference_id)
+        .order_by(func.max(StockMovement.moved_at).desc())
+    )
+    pagination = ref_subq.paginate(page=page, per_page=per_page, error_out=False)
+    ref_ids = [row[0] for row in pagination.items]
+
     transfer_groups = {}
-    for movement in transfers:
-        if movement.reference_type == "transfer" and movement.reference_id:
+    if ref_ids:
+        transfer_movements = (
+            StockMovement.query.filter(
+                StockMovement.movement_type == "transfer",
+                StockMovement.reference_type == "transfer",
+                StockMovement.reference_id.in_(ref_ids),
+            )
+            .order_by(StockMovement.reference_id, StockMovement.moved_at.desc())
+            .all()
+        )
+        for movement in transfer_movements:
             if movement.reference_id not in transfer_groups:
                 transfer_groups[movement.reference_id] = []
             transfer_groups[movement.reference_id].append(movement)
+        ordered_groups = {ref_id: transfer_groups[ref_id] for ref_id in ref_ids if ref_id in transfer_groups}
+        transfer_groups = ordered_groups
+
+    pagination_url_params = {}
+    if date_from:
+        pagination_url_params["date_from"] = date_from
+    if date_to:
+        pagination_url_params["date_to"] = date_to
 
     return render_template(
-        "inventory/transfers/list.html", transfer_groups=transfer_groups, date_from=date_from, date_to=date_to
+        "inventory/transfers/list.html",
+        transfer_groups=transfer_groups,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
+        date_from=date_from,
+        date_to=date_to,
     )
 
 
@@ -1448,15 +1685,29 @@ def list_adjustments():
         except ValueError as e:
             current_app.logger.warning(f"Invalid date_to format '{date_to}': {e}")
 
-    adjustments = query.order_by(StockMovement.moved_at.desc()).limit(100).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockMovement.moved_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    adjustments = pagination.items
 
     # Get warehouses and items for filters
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
     stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
 
+    pagination_url_params = {}
+    if warehouse_id:
+        pagination_url_params["warehouse_id"] = warehouse_id
+    if stock_item_id:
+        pagination_url_params["stock_item_id"] = stock_item_id
+    if date_from:
+        pagination_url_params["date_from"] = date_from
+    if date_to:
+        pagination_url_params["date_to"] = date_to
+
     return render_template(
         "inventory/adjustments/list.html",
         adjustments=adjustments,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         warehouses=warehouses,
         stock_items=stock_items,
         selected_warehouse_id=warehouse_id,
@@ -1474,6 +1725,15 @@ def new_adjustment():
     """Create a stock adjustment"""
     # Reuse the movements form but force movement_type to 'adjustment'
     if request.method == "POST":
+        from app.utils.inventory_reservations import (
+            inventory_require_approval_for_adjustments,
+            user_can_approve_stock_adjustments,
+        )
+
+        if inventory_require_approval_for_adjustments() and not user_can_approve_stock_adjustments(current_user):
+            flash(_("You do not have permission to approve stock adjustments."), "error")
+            return redirect(url_for("inventory.list_adjustments"))
+
         try:
             stock_item_id = int(request.form.get("stock_item_id"))
             warehouse_id = int(request.form.get("warehouse_id"))
@@ -1564,15 +1824,29 @@ def stock_item_history(item_id):
         except ValueError as e:
             current_app.logger.warning(f"Invalid date_to format '{date_to}': {e}")
 
-    movements = query.order_by(StockMovement.moved_at.desc()).limit(200).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockMovement.moved_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    movements = pagination.items
 
     # Get warehouses for filter
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+
+    pagination_url_params = {"item_id": item_id}
+    if warehouse_id:
+        pagination_url_params["warehouse_id"] = warehouse_id
+    if movement_type:
+        pagination_url_params["movement_type"] = movement_type
+    if date_from:
+        pagination_url_params["date_from"] = date_from
+    if date_to:
+        pagination_url_params["date_to"] = date_to
 
     return render_template(
         "inventory/stock_items/history.html",
         item=item,
         movements=movements,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         warehouses=warehouses,
         selected_warehouse_id=warehouse_id,
         selected_movement_type=movement_type,
@@ -1634,6 +1908,8 @@ def low_stock_alerts():
 @admin_or_permission_required("view_stock_history")
 def list_reservations():
     """List stock reservations"""
+    StockReservation.expire_overdue(commit=True)
+
     status = request.args.get("status", "reserved")
 
     query = StockReservation.query
@@ -1641,9 +1917,23 @@ def list_reservations():
     if status != "all":
         query = query.filter_by(status=status)
 
-    reservations = query.order_by(StockReservation.reserved_at.desc()).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockReservation.reserved_at.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    reservations = pagination.items
 
-    return render_template("inventory/reservations/list.html", reservations=reservations, status=status)
+    pagination_url_params = {}
+    if status != "reserved":
+        pagination_url_params["status"] = status
+
+    return render_template(
+        "inventory/reservations/list.html",
+        reservations=reservations,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
+        status=status,
+    )
 
 
 @inventory_bp.route("/inventory/reservations/<int:reservation_id>/fulfill", methods=["POST"])
@@ -1709,9 +1999,24 @@ def list_suppliers():
         like = f"%{search}%"
         query = query.filter(or_(Supplier.code.ilike(like), Supplier.name.ilike(like), Supplier.email.ilike(like)))
 
-    suppliers = query.order_by(Supplier.name).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(Supplier.name).paginate(page=page, per_page=per_page, error_out=False)
+    suppliers = pagination.items
 
-    return render_template("inventory/suppliers/list.html", suppliers=suppliers, search=search, active_only=active_only)
+    pagination_url_params = {}
+    if search:
+        pagination_url_params["search"] = search
+    if not active_only:
+        pagination_url_params["active"] = "false"
+
+    return render_template(
+        "inventory/suppliers/list.html",
+        suppliers=suppliers,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
+        search=search,
+        active_only=active_only,
+    )
 
 
 @inventory_bp.route("/inventory/suppliers/new", methods=["GET", "POST"])
@@ -1878,17 +2183,94 @@ def list_purchase_orders():
     if supplier_id:
         query = query.filter_by(supplier_id=supplier_id)
 
-    purchase_orders = query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.po_number.desc()).limit(100).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.po_number.desc()).paginate(
+        page=page, per_page=per_page, error_out=False
+    )
+    purchase_orders = pagination.items
 
     # Get suppliers for filter
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
 
+    pagination_url_params = {}
+    if status:
+        pagination_url_params["status"] = status
+    if supplier_id:
+        pagination_url_params["supplier_id"] = supplier_id
+
     return render_template(
         "inventory/purchase_orders/list.html",
         purchase_orders=purchase_orders,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         suppliers=suppliers,
         selected_status=status,
         selected_supplier_id=supplier_id,
+    )
+
+
+@inventory_bp.route("/inventory/purchase-orders/export.csv")
+@login_required
+@module_enabled("inventory")
+@admin_or_permission_required("view_inventory")
+def export_purchase_orders_csv():
+    """Export filtered purchase orders as CSV."""
+    import csv
+    import io
+
+    status = request.args.get("status", "")
+    supplier_id = request.args.get("supplier_id", type=int)
+
+    query = PurchaseOrder.query
+    if status:
+        query = query.filter_by(status=status)
+    if supplier_id:
+        query = query.filter_by(supplier_id=supplier_id)
+
+    purchase_orders = query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.po_number.desc()).all()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "po_number",
+            "supplier_code",
+            "supplier_name",
+            "order_date",
+            "expected_delivery_date",
+            "status",
+            "currency_code",
+            "subtotal",
+            "tax_amount",
+            "shipping_cost",
+            "total_amount",
+        ]
+    )
+    for po in purchase_orders:
+        supplier = po.supplier
+        writer.writerow(
+            [
+                po.po_number or "",
+                supplier.code if supplier else "",
+                supplier.name if supplier else "",
+                po.order_date.isoformat() if po.order_date else "",
+                po.expected_delivery_date.isoformat() if po.expected_delivery_date else "",
+                po.status or "",
+                po.currency_code or "",
+                float(po.subtotal or 0),
+                float(po.tax_amount or 0),
+                float(po.shipping_cost or 0),
+                float(po.total_amount or 0),
+            ]
+        )
+
+    data = io.BytesIO(buffer.getvalue().encode("utf-8"))
+    data.seek(0)
+    return send_file(
+        data,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=f"purchase-orders-{datetime.utcnow().strftime('%Y%m%d')}.csv",
     )
 
 
@@ -1915,6 +2297,14 @@ def new_purchase_order():
                 return redirect(url_for("inventory.new_purchase_order"))
             order_date = datetime.strptime(order_date_raw, "%Y-%m-%d").date()
 
+            project_id_raw = (request.form.get("project_id") or "").strip()
+            project_id = int(project_id_raw) if project_id_raw else None
+            if project_id is not None:
+                project = Project.query.get(project_id)
+                if not project:
+                    flash(_("Project not found."), "error")
+                    return redirect(url_for("inventory.new_purchase_order"))
+
             purchase_order = PurchaseOrder(
                 po_number=_provisional_po_number(),
                 supplier_id=supplier.id,
@@ -1929,6 +2319,7 @@ def new_purchase_order():
                 internal_notes=request.form.get("internal_notes", "").strip() or None,
                 currency_code=request.form.get("currency_code", "EUR"),
             )
+            purchase_order.project_id = project_id
 
             db.session.add(purchase_order)
             db.session.flush()
@@ -2015,6 +2406,7 @@ def new_purchase_order():
 
     # Get suppliers and warehouses for form
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
+    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
     warehouses_q = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
     stock_items_q = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
     # JSON-serializable dicts for template script
@@ -2023,12 +2415,73 @@ def new_purchase_order():
         {"id": s.id, "sku": s.sku or "", "name": s.name or "", "unit": s.unit or "pcs"} for s in stock_items_q
     ]
 
+    prefill_supplier_id = request.args.get("supplier_id", type=int)
+    stock_item_id = request.args.get("stock_item_id", type=int)
+    prefill_items = []
+
+    if stock_item_id and not prefill_supplier_id:
+        preferred = SupplierStockItem.query.filter_by(
+            stock_item_id=stock_item_id, is_active=True, is_preferred=True
+        ).first()
+        if preferred:
+            prefill_supplier_id = preferred.supplier_id
+        else:
+            first_supplier_link = (
+                SupplierStockItem.query.filter_by(stock_item_id=stock_item_id, is_active=True)
+                .order_by(SupplierStockItem.id)
+                .first()
+            )
+            if first_supplier_link:
+                prefill_supplier_id = first_supplier_link.supplier_id
+
+    if stock_item_id:
+        stock_item = StockItem.query.get(stock_item_id)
+        if stock_item and stock_item.is_active:
+            quantity_arg = request.args.get("quantity", type=float)
+            if quantity_arg is not None and quantity_arg > 0:
+                prefill_qty = quantity_arg
+            elif stock_item.reorder_quantity:
+                prefill_qty = float(stock_item.reorder_quantity)
+            else:
+                prefill_qty = 1.0
+
+            warehouse_id = request.args.get("warehouse_id", type=int)
+            unit_cost = float(stock_item.default_cost or 0)
+            supplier_stock_item_id = None
+            supplier_sku = None
+            if prefill_supplier_id:
+                supplier_link = SupplierStockItem.query.filter_by(
+                    stock_item_id=stock_item_id,
+                    supplier_id=prefill_supplier_id,
+                    is_active=True,
+                ).first()
+                if supplier_link:
+                    supplier_stock_item_id = supplier_link.id
+                    supplier_sku = supplier_link.supplier_sku
+                    if supplier_link.unit_cost is not None:
+                        unit_cost = float(supplier_link.unit_cost)
+
+            prefill_items.append(
+                {
+                    "stock_item_id": stock_item.id,
+                    "description": stock_item.name,
+                    "quantity_ordered": prefill_qty,
+                    "unit_cost": unit_cost,
+                    "warehouse_id": warehouse_id,
+                    "supplier_stock_item_id": supplier_stock_item_id,
+                    "supplier_sku": supplier_sku,
+                }
+            )
+
     return render_template(
         "inventory/purchase_orders/form.html",
         purchase_order=None,
         suppliers=suppliers,
+        projects=projects,
         warehouses=warehouses,
         stock_items=stock_items,
+        prefill_supplier_id=prefill_supplier_id,
+        prefill_items=prefill_items,
     )
 
 
@@ -2039,11 +2492,20 @@ def new_purchase_order():
 def view_purchase_order(po_id):
     """View purchase order details"""
     purchase_order = PurchaseOrder.query.get_or_404(po_id)
+    warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+
+    default_receive_warehouse_id = None
+    for po_item in purchase_order.items:
+        if po_item.warehouse_id:
+            default_receive_warehouse_id = po_item.warehouse_id
+            break
 
     return render_template(
         "inventory/purchase_orders/view.html",
         purchase_order=purchase_order,
         default_received_date=date.today().isoformat(),
+        warehouses=warehouses,
+        default_receive_warehouse_id=default_receive_warehouse_id,
     )
 
 
@@ -2128,6 +2590,15 @@ def edit_purchase_order(po_id):
     if request.method == "POST":
         try:
             purchase_order.order_date = datetime.strptime(request.form.get("order_date"), "%Y-%m-%d").date()
+            project_id_raw = (request.form.get("project_id") or "").strip()
+            if project_id_raw:
+                project_id = int(project_id_raw)
+                if not Project.query.get(project_id):
+                    flash(_("Project not found."), "error")
+                    return redirect(url_for("inventory.edit_purchase_order", po_id=po_id))
+                purchase_order.project_id = project_id
+            else:
+                purchase_order.project_id = None
             purchase_order.expected_delivery_date = (
                 datetime.strptime(request.form.get("expected_delivery_date"), "%Y-%m-%d").date()
                 if request.form.get("expected_delivery_date")
@@ -2206,6 +2677,7 @@ def edit_purchase_order(po_id):
             flash(_("Error updating purchase order: %(error)s", error=str(e)), "error")
 
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
+    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
     warehouses_q = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
     stock_items_q = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
     # JSON-serializable dicts for template script
@@ -2218,6 +2690,7 @@ def edit_purchase_order(po_id):
         "inventory/purchase_orders/form.html",
         purchase_order=purchase_order,
         suppliers=suppliers,
+        projects=projects,
         warehouses=warehouses,
         stock_items=stock_items,
     )
@@ -2310,6 +2783,16 @@ def receive_purchase_order(po_id):
 
     if request.method == "POST":
         try:
+            warehouse_id = request.form.get("warehouse_id", type=int)
+            if not warehouse_id:
+                flash(_("Destination warehouse is required to receive this purchase order."), "error")
+                return redirect(url_for("inventory.view_purchase_order", po_id=po_id))
+
+            warehouse = Warehouse.query.filter_by(id=warehouse_id, is_active=True).first()
+            if not warehouse:
+                flash(_("Selected warehouse is invalid or inactive."), "error")
+                return redirect(url_for("inventory.view_purchase_order", po_id=po_id))
+
             # Update received quantities
             item_ids = request.form.getlist("item_id[]")
             received_quantities = request.form.getlist("quantity_received[]")
@@ -2319,6 +2802,7 @@ def receive_purchase_order(po_id):
                     item = PurchaseOrderItem.query.get(int(item_id))
                     if item and item.purchase_order_id == purchase_order.id:
                         item.quantity_received = Decimal(received_quantities[i])
+                        item.warehouse_id = warehouse_id
                         item.updated_at = datetime.utcnow()
 
             # Mark as received (this will create stock movements)
@@ -2328,7 +2812,7 @@ def receive_purchase_order(po_id):
                 if received_date_str
                 else datetime.utcnow().date()
             )
-            purchase_order.mark_as_received(received_date)
+            purchase_order.mark_as_received(received_date, project_cost_user_id=current_user.id)
 
             if not safe_commit("receive_purchase_order", {"purchase_order_id": po_id}):
                 flash(_("Could not receive purchase order due to a database error."), "error")
@@ -2472,6 +2956,75 @@ def reports_valuation():
     )
 
 
+@inventory_bp.route("/inventory/reports/valuation/export.csv")
+@login_required
+@module_enabled("inventory")
+@admin_or_permission_required("view_inventory_reports")
+def export_valuation_csv():
+    """Export stock valuation report as CSV."""
+    import csv
+    import io
+
+    from app.services.inventory_report_service import InventoryReportService
+
+    warehouse_id = request.args.get("warehouse_id", type=int)
+    category = request.args.get("category", "")
+    currency_code = request.args.get("currency_code", "")
+
+    service = InventoryReportService()
+    valuation_data = service.get_stock_valuation(
+        warehouse_id=warehouse_id,
+        category=category if category else None,
+        currency_code=currency_code if currency_code else None,
+    )
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "warehouse_code",
+            "warehouse_name",
+            "sku",
+            "item_name",
+            "category",
+            "quantity",
+            "unit_cost",
+            "total_value",
+            "currency_code",
+        ]
+    )
+    for item_detail in valuation_data.get("item_details", []):
+        stock = WarehouseStock.query.filter_by(
+            stock_item_id=item_detail["item_id"], warehouse_id=item_detail["warehouse_id"]
+        ).first()
+        if not stock:
+            continue
+        wh = stock.warehouse
+        item = stock.stock_item
+        writer.writerow(
+            [
+                wh.code if wh else "",
+                wh.name if wh else "",
+                item.sku if item else "",
+                item.name if item else "",
+                item.category if item else "",
+                float(item_detail.get("quantity") or stock.quantity_on_hand or 0),
+                float(item_detail.get("cost") or (item.default_cost if item else 0) or 0),
+                float(item_detail.get("value") or 0),
+                item.currency_code if item else "",
+            ]
+        )
+
+    data = io.BytesIO(buffer.getvalue().encode("utf-8"))
+    data.seek(0)
+    return send_file(
+        data,
+        mimetype="text/csv",
+        as_attachment=True,
+        download_name=f"stock-valuation-{datetime.utcnow().strftime('%Y%m%d')}.csv",
+    )
+
+
 @inventory_bp.route("/inventory/reports/movement-history")
 @login_required
 @module_enabled("inventory")
@@ -2510,14 +3063,30 @@ def reports_movement_history():
     if movement_type:
         query = query.filter_by(movement_type=movement_type)
 
-    movements = query.order_by(StockMovement.moved_at.desc()).limit(500).all()
+    page, per_page = _inventory_list_pagination()
+    pagination = query.order_by(StockMovement.moved_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    movements = pagination.items
 
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
     stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
 
+    pagination_url_params = {}
+    if date_from:
+        pagination_url_params["date_from"] = date_from
+    if date_to:
+        pagination_url_params["date_to"] = date_to
+    if warehouse_id:
+        pagination_url_params["warehouse_id"] = warehouse_id
+    if stock_item_id:
+        pagination_url_params["stock_item_id"] = stock_item_id
+    if movement_type:
+        pagination_url_params["movement_type"] = movement_type
+
     return render_template(
         "inventory/reports/movement_history.html",
         movements=movements,
+        pagination=pagination,
+        pagination_url_params=pagination_url_params,
         warehouses=warehouses,
         stock_items=stock_items,
         selected_warehouse_id=warehouse_id,
