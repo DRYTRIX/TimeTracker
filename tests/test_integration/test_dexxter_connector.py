@@ -126,10 +126,9 @@ def test_sync_respects_include_previously_exported(app, dexxter_integration, tmp
 
 
 def test_connector_registered():
-    from app.services.integration_service import IntegrationService
-
     # Ensure registry import side-effect ran
     import app.integrations.registry  # noqa: F401
+    from app.services.integration_service import IntegrationService
 
     assert "dexxter" in IntegrationService._connector_registry
     cls = IntegrationService._connector_registry["dexxter"]
