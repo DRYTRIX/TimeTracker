@@ -33,6 +33,15 @@ from app.models import (
     User,
     WeeklyTimeGoal,
 )
+from app.models.dashboard_layout import (
+    DEFAULT_GRID,
+    DEFAULT_WIDGET_ORDER,
+    VALID_WIDGET_IDS,
+    get_effective_grid,
+    get_effective_layout,
+    grid_to_order,
+    normalize_grid,
+)
 from app.models.time_entry import local_now
 from app.utils.license_utils import is_license_activated
 from app.utils.posthog_segmentation import update_user_segments_if_needed
@@ -592,7 +601,122 @@ def dashboard():
         "is_supporter_instance": is_supporter,
     }
 
+    widget_ids, widget_order = get_effective_layout(current_user)
+    dashboard_grid = get_effective_grid(current_user)
+    template_data["widget_ids"] = widget_ids
+    template_data["widget_order"] = widget_order
+    template_data["dashboard_grid"] = dashboard_grid
+    template_data["dashboard_present_ids"] = [item["id"] for item in dashboard_grid]
+    template_data["default_widget_order"] = list(DEFAULT_WIDGET_ORDER)
+    template_data["default_dashboard_grid"] = [dict(i) for i in DEFAULT_GRID]
+
     return render_template("main/dashboard.html", **template_data)
+
+
+@main_bp.route("/dashboard/preferences", methods=["GET"])
+@login_required
+def dashboard_preferences_get():
+    """Return effective main dashboard widget layout for the current user."""
+    widget_ids, widget_order = get_effective_layout(current_user)
+    grid = get_effective_grid(current_user)
+    return jsonify({"widget_ids": widget_ids, "widget_order": widget_order, "grid": grid})
+
+
+@main_bp.route("/dashboard/preferences", methods=["POST"])
+@login_required
+def dashboard_preferences_post():
+    """Save main dashboard widget preferences.
+
+    Body: { grid: [{id,x,y,w,h}, ...] } and/or { widget_ids, widget_order }
+    or { reset: true }.
+    """
+    data = request.get_json(silent=True) or {}
+    reset = data.get("reset")
+
+    if reset:
+        current_user.dashboard_widget_ids = None
+        current_user.dashboard_widget_order = None
+        current_user.dashboard_grid = None
+        db.session.commit()
+        ids, order = get_effective_layout(current_user)
+        grid = get_effective_grid(current_user)
+        return jsonify({"widget_ids": ids, "widget_order": order, "grid": grid})
+
+    raw_grid = data.get("grid")
+    if raw_grid is not None:
+        cleaned_grid = normalize_grid(raw_grid)
+        if not cleaned_grid:
+            return jsonify({"error": _("Select at least one widget.")}), 400
+        cleaned_ids = grid_to_order(cleaned_grid)
+        current_user.dashboard_grid = cleaned_grid
+        current_user.dashboard_widget_ids = cleaned_ids
+        current_user.dashboard_widget_order = cleaned_ids
+        db.session.commit()
+        return jsonify(
+            {
+                "widget_ids": cleaned_ids,
+                "widget_order": cleaned_ids,
+                "grid": cleaned_grid,
+            }
+        )
+
+    # Legacy path: ids/order only (pack into grid)
+    widget_ids = data.get("widget_ids")
+    widget_order = data.get("widget_order")
+
+    if not isinstance(widget_ids, list):
+        return jsonify({"error": _("widget_ids must be a list")}), 400
+    if len(widget_ids) == 0:
+        return jsonify({"error": _("Select at least one widget.")}), 400
+    invalid = [w for w in widget_ids if w not in VALID_WIDGET_IDS]
+    if invalid:
+        return jsonify({"error": _("Invalid widget id: %(id)s", id=invalid[0])}), 400
+
+    if widget_order is not None:
+        if not isinstance(widget_order, list):
+            return jsonify({"error": _("widget_order must be a list")}), 400
+        invalid_order = [w for w in widget_order if w not in VALID_WIDGET_IDS]
+        if invalid_order:
+            return jsonify({"error": _("Invalid widget id: %(id)s", id=invalid_order[0])}), 400
+
+    seen = set()
+    cleaned_ids = []
+    for w in widget_ids:
+        if w not in seen:
+            seen.add(w)
+            cleaned_ids.append(w)
+
+    ids_set = set(cleaned_ids)
+    if widget_order is not None:
+        cleaned_order = []
+        seen_o = set()
+        for w in widget_order:
+            if w in ids_set and w not in seen_o:
+                seen_o.add(w)
+                cleaned_order.append(w)
+        for w in cleaned_ids:
+            if w not in seen_o:
+                cleaned_order.append(w)
+    else:
+        cleaned_order = [w for w in DEFAULT_WIDGET_ORDER if w in ids_set]
+        for w in cleaned_ids:
+            if w not in cleaned_order:
+                cleaned_order.append(w)
+
+    from app.models.dashboard_layout import pack_grid_from_ids
+
+    cleaned_grid = pack_grid_from_ids(cleaned_order)
+    current_user.dashboard_widget_ids = cleaned_ids
+    current_user.dashboard_widget_order = cleaned_order
+    current_user.dashboard_grid = cleaned_grid
+    db.session.commit()
+    return jsonify(
+        {
+            "widget_ids": cleaned_ids,
+            "widget_order": cleaned_order,
+            "grid": cleaned_grid,
+        }
+    )
 
 
 @main_bp.route("/dashboard/productivity")

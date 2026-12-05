@@ -1,5 +1,5 @@
 /* TimeTracker service worker — cache static assets; never intercept /api/* (session + token auth). */
-const CACHE_NAME = 'timetracker-v1-ui1';
+const CACHE_NAME = 'timetracker-v1-ui2';
 
 const PRECACHE_URLS = [
   '/offline',
@@ -63,6 +63,23 @@ async function cacheFirst(request) {
   }
 }
 
+// Script/style URLs are not content-hashed, so cache-first would pin old code next to new templates.
+async function networkFirstAsset(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      try {
+        await cache.put(request, response.clone());
+      } catch (_) {}
+    }
+    return response;
+  } catch (e) {
+    const cached = await cache.match(request);
+    return cached || Response.error();
+  }
+}
+
 async function networkFirstDocument(request) {
   try {
     return await fetch(request);
@@ -101,7 +118,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (path.startsWith('/static/')) {
-    event.respondWith(cacheFirst(request));
+    const isCode = /\.(?:js|mjs|css)$/.test(path);
+    event.respondWith(isCode ? networkFirstAsset(request) : cacheFirst(request));
     return;
   }
 

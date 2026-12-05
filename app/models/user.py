@@ -143,6 +143,12 @@ class User(UserMixin, db.Model):
     # Keyboard shortcut overrides: JSON dict { "shortcut_id": "normalized_key" }. None/empty = use defaults.
     keyboard_shortcuts_overrides = db.Column(db.JSON, nullable=True)
 
+    # Main dashboard widget layout: JSON lists of widget keys. None = default all / default order.
+    dashboard_widget_ids = db.Column(db.JSON, nullable=True)
+    dashboard_widget_order = db.Column(db.JSON, nullable=True)
+    # Freeform GridStack cells: [{id, x, y, w, h}, ...]. None = DEFAULT_GRID.
+    dashboard_grid = db.Column(db.JSON, nullable=True)
+
     # UI feature flags - allow users to customize which features are visible
     # All default to True (enabled) for backward compatibility
     # Calendar section
