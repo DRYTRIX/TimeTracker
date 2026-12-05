@@ -1,6 +1,7 @@
 """DATEV accounting connector (file-based EXTF / Buchungsstapel export)."""
 
 import logging
+import os
 from datetime import datetime
 from typing import Any, Dict, List
 
@@ -49,6 +50,8 @@ class DatevConnector(BaseConnector):
 
     def sync_data(self, sync_type: str = "full") -> Dict[str, Any]:
         """Generate DATEV export content and store path/summary on the integration."""
+        from sqlalchemy.orm.attributes import flag_modified
+
         from app.models import Invoice
 
         config = (self.integration.config if self.integration else {}) or {}
@@ -61,6 +64,7 @@ class DatevConnector(BaseConnector):
             account_receivable=str(config.get("account_receivable") or "10000"),
         )
         filename = f"EXTF_Buchungsstapel_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
+        export_path = self._write_export_file(filename, csv_content.encode("utf-8"))
         # Persist last export in config for download via integrations UI
         if self.integration:
             cfg = dict(self.integration.config or {})
@@ -68,7 +72,9 @@ class DatevConnector(BaseConnector):
             cfg["last_export_at"] = datetime.utcnow().isoformat()
             cfg["last_export_preview"] = csv_content[:2000]
             cfg["last_export_content"] = csv_content
+            cfg["last_export_path"] = export_path
             self.integration.config = cfg
+            flag_modified(self.integration, "config")
             from app import db
 
             db.session.commit()
@@ -77,6 +83,18 @@ class DatevConnector(BaseConnector):
             "success": True,
             "synced": len(invoices),
             "filename": filename,
+            "path": export_path,
             "message": f"Generated DATEV export with {len(invoices)} invoices",
             "content": csv_content,
         }
+
+    def _write_export_file(self, filename: str, content: bytes) -> str:
+        from flask import current_app
+
+        upload = current_app.config.get("UPLOAD_FOLDER") or "/data/uploads"
+        export_dir = os.path.join(upload, "integration_exports", "datev")
+        os.makedirs(export_dir, exist_ok=True)
+        path = os.path.join(export_dir, filename)
+        with open(path, "wb") as fh:
+            fh.write(content)
+        return path
