@@ -91,8 +91,7 @@ def test_upgrade_adds_start_date_and_backfills(engine):
 
     with engine.connect() as conn:
         rows = {
-            r[0]: str(r[1])
-            for r in conn.execute(sa.text("SELECT id, start_date FROM recurring_invoices ORDER BY id"))
+            r[0]: str(r[1]) for r in conn.execute(sa.text("SELECT id, start_date FROM recurring_invoices ORDER BY id"))
         }
     # First invoice issue_date restores the original 31st for drifted templates
     assert rows[1] == "2026-01-31"

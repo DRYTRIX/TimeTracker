@@ -6,7 +6,6 @@ import pytest
 
 from app.models import RecurringInvoice, RecurringProjectCost
 
-
 pytestmark = [pytest.mark.unit]
 
 

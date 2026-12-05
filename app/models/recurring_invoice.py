@@ -105,9 +105,7 @@ class RecurringInvoice(db.Model):
         elif self.frequency == "monthly":
             return from_date + relativedelta(months=self.interval, day=anchor.day)
         elif self.frequency == "yearly":
-            return from_date + relativedelta(
-                years=self.interval, month=anchor.month, day=anchor.day
-            )
+            return from_date + relativedelta(years=self.interval, month=anchor.month, day=anchor.day)
         else:
             raise ValueError(f"Invalid frequency: {self.frequency}")
 

@@ -85,9 +85,7 @@ class RecurringProjectCost(ExpenseCategoryLinkMixin, db.Model):
         if self.frequency == "monthly":
             return from_date + relativedelta(months=self.interval, day=anchor.day)
         if self.frequency == "yearly":
-            return from_date + relativedelta(
-                years=self.interval, month=anchor.month, day=anchor.day
-            )
+            return from_date + relativedelta(years=self.interval, month=anchor.month, day=anchor.day)
         raise ValueError(f"Invalid frequency: {self.frequency}")
 
     def should_generate_today(self):
