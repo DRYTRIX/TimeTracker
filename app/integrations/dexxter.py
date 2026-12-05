@@ -159,10 +159,8 @@ class DexxterConnector(BaseConnector):
                     )
 
             mark_dexxter_exported(inv, batch=batch, filename=pdf_name)
-            try:
+            if hasattr(inv, "_sa_instance_state"):
                 flag_modified(inv, "integration_metadata")
-            except Exception:
-                pass
             exported.append(inv)
 
         if not exported:
@@ -188,10 +186,8 @@ class DexxterConnector(BaseConnector):
             # Keep a short preview only (not the ZIP) for the UI
             cfg["last_export_preview"] = manifest[:2000]
             self.integration.config = cfg
-            try:
+            if hasattr(self.integration, "_sa_instance_state"):
                 flag_modified(self.integration, "config")
-            except Exception:
-                pass
             db.session.commit()
 
         msg = f"Generated Dexxter export with {len(exported)} invoice(s)"

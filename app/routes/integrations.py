@@ -1096,17 +1096,14 @@ def download_integration_export(integration_id):
 
     if export_path and os.path.isfile(export_path):
         # Stay inside UPLOAD_FOLDER/integration_exports when possible
-        try:
-            from flask import current_app
+        from flask import current_app
 
-            upload_root = os.path.realpath(current_app.config.get("UPLOAD_FOLDER") or "/data/uploads")
-            real_path = os.path.realpath(export_path)
-            if not real_path.startswith(upload_root + os.sep) and real_path != upload_root:
-                flash(_("Export file path is invalid."), "error")
-                return redirect(url_for("integrations.view_integration", integration_id=integration_id))
-        except Exception:
-            pass
-        return send_file(export_path, as_attachment=True, download_name=os.path.basename(filename))
+        upload_root = os.path.realpath(current_app.config.get("UPLOAD_FOLDER") or "/data/uploads")
+        real_path = os.path.realpath(export_path)
+        if not real_path.startswith(upload_root + os.sep) and real_path != upload_root:
+            flash(_("Export file path is invalid."), "error")
+            return redirect(url_for("integrations.view_integration", integration_id=integration_id))
+        return send_file(real_path, as_attachment=True, download_name=os.path.basename(filename))
 
     # Fallback: DATEV (and similar) may still store text content in config
     content = config.get("last_export_content")
