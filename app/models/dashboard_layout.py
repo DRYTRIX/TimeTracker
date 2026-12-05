@@ -103,7 +103,7 @@ def _default_item_for(widget_id):
 def pack_grid_from_ids(widget_ids):
     """Build a packed grid from an ordered list of widget ids (legacy prefs)."""
     if not widget_ids:
-        return [ _clone_grid_item(i) for i in DEFAULT_GRID ]
+        return [_clone_grid_item(i) for i in DEFAULT_GRID]
 
     items = []
     y = 0
@@ -125,7 +125,7 @@ def pack_grid_from_ids(widget_ids):
             item["h"] = default["h"]
         y += item["h"]
         items.append(item)
-    return items or [ _clone_grid_item(i) for i in DEFAULT_GRID ]
+    return items or [_clone_grid_item(i) for i in DEFAULT_GRID]
 
 
 def normalize_grid_item(raw):
@@ -185,7 +185,7 @@ def get_effective_layout(user):
 
 def get_effective_grid(user):
     """Return effective GridStack layout list for the user."""
-    default = [ _clone_grid_item(i) for i in DEFAULT_GRID ]
+    default = [_clone_grid_item(i) for i in DEFAULT_GRID]
     if user is None:
         return default
 
@@ -214,7 +214,7 @@ def get_effective_grid(user):
                     order.append(w)
         # Prefer DEFAULT_GRID subset when all visible widgets exist there (preserves side-by-side).
         if set(order) == set(DEFAULT_WIDGET_ORDER) or not raw_order:
-            filtered = [ _clone_grid_item(i) for i in DEFAULT_GRID if i["id"] in ids_set ]
+            filtered = [_clone_grid_item(i) for i in DEFAULT_GRID if i["id"] in ids_set]
             if filtered and len(filtered) == len(ids_set):
                 return filtered
         return pack_grid_from_ids(order)

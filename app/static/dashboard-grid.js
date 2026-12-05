@@ -14,6 +14,7 @@
   var minSizes = {};
   var defaultGrid = [];
   var allWidgetIds = [];
+  // Live Element prototypes for re-adding widgets (never HTML strings — avoids XSS sinks).
   var hiddenTemplates = {};
   var snapshotLayout = null;
   var sessionAdded = [];
@@ -21,6 +22,23 @@
   var reflowTimer = null;
   var emptyItems = [];
   var contentObserver = null;
+
+  function cloneWidget(el) {
+    if (!el) return null;
+    var copy = el.cloneNode(true);
+    delete copy.gridstackNode;
+    return copy;
+  }
+
+  function rememberTemplate(id, el) {
+    if (!id || !el || hiddenTemplates[id]) return;
+    hiddenTemplates[id] = cloneWidget(el);
+  }
+
+  function takeTemplate(id) {
+    var proto = hiddenTemplates[id];
+    return proto ? cloneWidget(proto) : null;
+  }
 
   function csrfToken() {
     var meta = document.querySelector('meta[name="csrf-token"]');
@@ -94,19 +112,18 @@
   }
 
   function detachEmptyItems(root) {
+    emptyItems = [];
     root.querySelectorAll(':scope > .grid-stack-item[data-grid-empty="1"]').forEach(function (el) {
-      emptyItems.push(el.outerHTML);
+      emptyItems.push(el);
       el.remove();
     });
   }
 
   function attachEmptyItems() {
     if (!grid || !emptyItems.length) return;
-    emptyItems.forEach(function (html) {
-      var wrap = document.createElement('div');
-      wrap.innerHTML = html.trim();
-      var el = wrap.firstElementChild;
+    emptyItems.forEach(function (el) {
       if (!el) return;
+      delete el.gridstackNode;
       // Park at the bottom; compaction pulls it up under the existing cards.
       el.setAttribute('gs-y', '100000');
       grid.el.appendChild(el);
@@ -334,10 +351,8 @@
     });
     if (reusedIdx >= 0) {
       item = sessionRemoved.splice(reusedIdx, 1)[0];
-    } else if (hiddenTemplates[id]) {
-      var wrap = document.createElement('div');
-      wrap.innerHTML = hiddenTemplates[id].trim();
-      item = wrap.firstElementChild;
+    } else {
+      item = takeTemplate(id);
       if (item) sessionAdded.push(item);
     }
     if (!item) return;
@@ -367,7 +382,7 @@
     if (!grid) return;
     var el = findItem(id);
     if (!el) return;
-    if (!hiddenTemplates[id]) hiddenTemplates[id] = el.outerHTML;
+    rememberTemplate(id, el);
     var addedIdx = sessionAdded.indexOf(el);
     grid.removeWidget(el, false, false);
     el.remove();
@@ -394,10 +409,18 @@
         minSizes = cfg.minSizes || {};
         defaultGrid = cfg.defaultGrid || [];
         allWidgetIds = cfg.allWidgetIds || [];
-        hiddenTemplates = cfg.hiddenTemplates || {};
       } catch (_) {
         /* ignore */
       }
+    }
+
+    var store = document.getElementById('dashboard-hidden-widget-templates');
+    if (store) {
+      store.querySelectorAll('[data-widget-template]').forEach(function (node) {
+        var id = node.getAttribute('data-widget-template');
+        var item = node.querySelector('.grid-stack-item');
+        if (id && item) rememberTemplate(id, item);
+      });
     }
 
     detachEmptyItems(el);

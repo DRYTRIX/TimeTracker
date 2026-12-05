@@ -415,7 +415,7 @@
 {% endfor %}
 </div>
 
-<script type="application/json" id="dashboard-grid-config">
+<script type="application/json" id="dashboard-grid-config" nonce="{{ csp_nonce() }}">
 {
   "prefsUrl": {{ url_for('main.dashboard_preferences_post')|tojson }},
   "allWidgetIds": {{ (default_widget_order | default([]))|tojson }},
@@ -449,27 +449,8 @@
     "top_projects": {{ _('Top projects')|tojson }},
     "recent_activity": {{ _('Recent activity')|tojson }},
     "support": {{ _('Support')|tojson }}
-  },
-  "hiddenTemplates": {}
+  }
 }
-</script>
-<script nonce="{{ csp_nonce() }}">
-(function() {
-  var cfgEl = document.getElementById('dashboard-grid-config');
-  if (!cfgEl) return;
-  try {
-    var cfg = JSON.parse(cfgEl.textContent);
-    var store = document.getElementById('dashboard-hidden-widget-templates');
-    if (store) {
-      store.querySelectorAll('[data-widget-template]').forEach(function(node) {
-        var id = node.getAttribute('data-widget-template');
-        var item = node.querySelector('.grid-stack-item');
-        if (id && item) cfg.hiddenTemplates[id] = item.outerHTML;
-      });
-    }
-    cfgEl.textContent = JSON.stringify(cfg);
-  } catch (e) {}
-})();
 </script>
 
 <!-- Delete Entry Confirmation Dialogs -->
