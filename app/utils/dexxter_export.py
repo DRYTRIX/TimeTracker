@@ -62,8 +62,10 @@ def manifest_row_for_invoice(invoice: Any) -> Dict[str, str]:
     else:
         issue_s = ""
 
-    number = getattr(invoice, "printed_number", None) or getattr(invoice, "invoice_number", None) or str(
-        getattr(invoice, "id", "")
+    number = (
+        getattr(invoice, "printed_number", None)
+        or getattr(invoice, "invoice_number", None)
+        or str(getattr(invoice, "id", ""))
     )
     return {
         "invoice_number": str(number),
@@ -124,8 +126,10 @@ def build_dexxter_zip(
 
 
 def invoice_base_filename(invoice: Any) -> str:
-    number = getattr(invoice, "printed_number", None) or getattr(invoice, "invoice_number", None) or str(
-        getattr(invoice, "id", "invoice")
+    number = (
+        getattr(invoice, "printed_number", None)
+        or getattr(invoice, "invoice_number", None)
+        or str(getattr(invoice, "id", "invoice"))
     )
     return _safe_filename(str(number))
 

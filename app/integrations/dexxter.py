@@ -295,8 +295,9 @@ class DexxterConnector(BaseConnector):
                 endpoint_scheme_id="0208",
                 name=(getattr(invoice, "client_name", None) or getattr(client, "name", None) or "Customer").strip(),
                 tax_id=vat if vat != "UNKNOWN" else None,
-                address_line=(getattr(invoice, "client_address", None) or getattr(client, "address", None) or "")
-                .strip()
+                address_line=(
+                    getattr(invoice, "client_address", None) or getattr(client, "address", None) or ""
+                ).strip()
                 or None,
                 country_code="BE",
                 email=(getattr(invoice, "client_email", None) or getattr(client, "email", None) or "").strip() or None,
