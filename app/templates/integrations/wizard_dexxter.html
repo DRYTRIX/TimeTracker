@@ -1,0 +1,50 @@
+{% extends "integrations/wizard_base.html" %}
+
+{% block wizard_steps %}
+<input type="hidden" name="wizard_final_step" value="true">
+
+<div class="wizard-step" data-step="1">
+    <h2 class="text-xl font-semibold mb-4">{{ _('Step 1: Export options') }}</h2>
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
+        {{ _('Dexxter has no public API. TimeTracker builds a ZIP of sales invoices for you to upload into Dexxter manually.') }}
+    </p>
+    <div class="space-y-4">
+        <label class="flex items-start gap-3">
+            <input type="checkbox" name="include_ubl" class="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                   {% if current_config.get('include_ubl', True) %}checked{% endif %}>
+            <span>
+                <span class="block text-sm font-medium">{{ _('Include UBL XML') }}</span>
+                <span class="block text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ _('Add Peppol BIS UBL alongside each PDF when possible (helps structured data entry).') }}
+                </span>
+            </span>
+        </label>
+        <label class="flex items-start gap-3">
+            <input type="checkbox" name="include_previously_exported" class="mt-1 h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                   {% if current_config.get('include_previously_exported') %}checked{% endif %}>
+            <span>
+                <span class="block text-sm font-medium">{{ _('Include previously exported invoices') }}</span>
+                <span class="block text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ _('By default Sync only packs invoices not yet marked as exported to Dexxter.') }}
+                </span>
+            </span>
+        </label>
+    </div>
+</div>
+
+<div class="wizard-step hidden" data-step="2">
+    <h2 class="text-xl font-semibold mb-4">{{ _('Step 2: How to upload in Dexxter') }}</h2>
+    <ol class="list-decimal list-inside space-y-3 text-sm text-text-light dark:text-text-dark">
+        <li>{{ _('Finish this wizard, then open the Dexxter integration and click Sync Now.') }}</li>
+        <li>{{ _('Download the generated ZIP (PDFs, optional UBL, and manifest.csv).') }}</li>
+        <li>{{ _('In Dexxter go to Inkomsten → Verkoopfacturen → Factuur uploaden and upload each PDF.') }}</li>
+        <li>{{ _('Complete the bookkeeping fields Dexxter asks for (use manifest.csv as a reference).') }}</li>
+    </ol>
+    <div class="mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+        <p class="text-sm text-amber-900 dark:text-amber-100">
+            <i class="fas fa-info-circle mr-2"></i>
+            {{ _('Peppol delivery to clients stays in TimeTracker. Do not re-send the same invoices via Peppol from Dexxter if TimeTracker already delivered them — this export is only for your own sales journal.') }}
+        </p>
+    </div>
+</div>
+{% endblock %}

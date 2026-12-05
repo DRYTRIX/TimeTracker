@@ -6,7 +6,7 @@ import logging
 import os
 import secrets
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
@@ -1073,6 +1073,56 @@ def sync_integration(integration_id):
     return redirect(url_for("integrations.view_integration", integration_id=integration_id))
 
 
+@integrations_bp.route("/integrations/<int:integration_id>/export/download")
+@login_required
+@module_enabled("integrations")
+def download_integration_export(integration_id):
+    """Download the last file-based export (Dexxter ZIP, DATEV CSV, etc.)."""
+    import io
+
+    service = IntegrationService()
+    integration = service.get_integration(
+        integration_id,
+        current_user.id if not current_user.is_admin else None,
+        allow_admin_override=current_user.is_admin,
+    )
+    if not integration:
+        flash(_("Integration not found."), "error")
+        return redirect(url_for("integrations.list_integrations"))
+
+    config = integration.config or {}
+    filename = config.get("last_export_filename") or "export.bin"
+    export_path = config.get("last_export_path")
+
+    if export_path and os.path.isfile(export_path):
+        # Stay inside UPLOAD_FOLDER/integration_exports when possible
+        try:
+            from flask import current_app
+
+            upload_root = os.path.realpath(current_app.config.get("UPLOAD_FOLDER") or "/data/uploads")
+            real_path = os.path.realpath(export_path)
+            if not real_path.startswith(upload_root + os.sep) and real_path != upload_root:
+                flash(_("Export file path is invalid."), "error")
+                return redirect(url_for("integrations.view_integration", integration_id=integration_id))
+        except Exception:
+            pass
+        return send_file(export_path, as_attachment=True, download_name=os.path.basename(filename))
+
+    # Fallback: DATEV (and similar) may still store text content in config
+    content = config.get("last_export_content")
+    if content:
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        return send_file(
+            io.BytesIO(data),
+            as_attachment=True,
+            download_name=os.path.basename(filename),
+            mimetype="application/octet-stream",
+        )
+
+    flash(_("No export available yet. Run Sync Now first."), "error")
+    return redirect(url_for("integrations.view_integration", integration_id=integration_id))
+
+
 @integrations_bp.route("/integrations/caldav_calendar/setup", methods=["GET", "POST"])
 @login_required
 @module_enabled("integrations")
@@ -1617,6 +1667,26 @@ def setup_wizard(provider):
                         }
                     )
 
+        # File-based connectors (no OAuth): activate with a stub token so Sync works
+        if provider in ("dexxter", "datev") and integration:
+            stub = f"{provider}-file-export"
+            key_result = service.save_credentials(
+                integration_id=integration.id,
+                access_token=stub,
+                refresh_token=None,
+                expires_at=None,
+                token_type="none",
+                scope="file_export",
+                extra_data={"auth_type": "file_export"},
+            )
+            if not key_result.get("success"):
+                return jsonify(
+                    {
+                        "success": False,
+                        "message": key_result.get("message", _("Could not activate file export.")),
+                    }
+                )
+
         # Update integration config
         integration.config = current_config
         from sqlalchemy.orm.attributes import flag_modified
@@ -1627,7 +1697,7 @@ def setup_wizard(provider):
         # Individual wizard templates will handle determining the last step
         if safe_commit("save_wizard_config", {"provider": provider}):
             # Check if this was the final step (wizard template should set this)
-            if request.form.get("wizard_final_step") == "true":
+            if request.form.get("wizard_final_step") == "true" or provider in ("dexxter", "datev"):
                 flash(_("Integration configured successfully!"), "success")
                 return jsonify(
                     {"success": True, "redirect_url": url_for("integrations.manage_integration", provider=provider)}
@@ -1665,6 +1735,8 @@ def setup_wizard(provider):
         "linear": [_("API Key"), _("Sync Config"), _("Test & Finish")],
         "outlook_calendar": [_("Tenant ID"), _("OAuth"), _("Review")],
         "microsoft_teams": [_("Tenant ID"), _("OAuth"), _("Review")],
+        "datev": [_("Firm data"), _("Accounts")],
+        "dexxter": [_("Export options"), _("How to upload")],
     }
 
     step_labels = step_labels_map.get(provider, [])

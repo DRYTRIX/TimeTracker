@@ -62,7 +62,7 @@
     </div>
     {% endif %}
 
-    {% if current_user.is_admin and provider not in ('caldav_calendar', 'activitywatch', 'linear') %}
+    {% if current_user.is_admin and provider not in ('caldav_calendar', 'activitywatch', 'linear', 'datev', 'dexxter') %}
     <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
         <h2 class="text-lg font-semibold mb-4">
             <i class="fas fa-key mr-2"></i>{{ _('OAuth Credentials Setup') }}
@@ -630,10 +630,28 @@
                         <i class="fas fa-sync mr-2"></i>{{ _('Sync Now') }}
                     </button>
                 </form>
+                {% set _cfg = active_integration.config or {} %}
+                {% if _cfg.get('last_export_filename') and (_cfg.get('last_export_path') or _cfg.get('last_export_content')) %}
+                <a href="{{ url_for('integrations.download_integration_export', integration_id=active_integration.id) }}"
+                   class="bg-indigo-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-indigo-700 transition-colors inline-flex items-center">
+                    <i class="fas fa-download mr-2"></i>{{ _('Download export') }}
+                </a>
+                {% endif %}
                 <a href="{{ url_for('integrations.view_integration', integration_id=active_integration.id) }}" class="bg-gray-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-gray-700 transition-colors inline-flex items-center">
                     <i class="fas fa-eye mr-2"></i>{{ _('View Details') }}
                 </a>
             </div>
+            {% endif %}
+        </div>
+        {% elif provider in ('dexxter', 'datev') %}
+        <div class="space-y-4">
+            <p class="text-text-muted-light dark:text-text-muted-dark">
+                {{ _('This is a file-based export. Use the setup wizard to configure options, then Sync Now to generate a downloadable pack.') }}
+            </p>
+            {% if has_setup_wizard(provider) %}
+            <a href="{{ url_for('integrations.setup_wizard', provider=provider) }}" class="inline-block bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90 transition-colors">
+                <i class="fas fa-magic mr-2"></i>{{ _('Launch Setup Wizard') }}
+            </a>
             {% endif %}
         </div>
         {% elif provider == 'caldav_calendar' %}
