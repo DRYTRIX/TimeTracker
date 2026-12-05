@@ -45,6 +45,7 @@ def test_should_generate_today_uses_app_timezone_east_of_utc(app, recurring_invo
         assert datetime.utcnow().date() == date(2026, 11, 23)
 
         recurring_invoice.next_run_date = app_today
+        recurring_invoice.start_date = app_today
         recurring_invoice.is_active = True
         db.session.commit()
 
@@ -54,3 +55,54 @@ def test_should_generate_today_uses_app_timezone_east_of_utc(app, recurring_invo
         assert invoice is not None
         assert invoice.issue_date == app_today
         assert invoice.id is not None
+
+
+@pytest.mark.integration
+def test_generate_advances_from_scheduled_date_not_issue_date(app, recurring_invoice):
+    """Late run keeps cadence from next_run_date and start_date day (issue #1044)."""
+    settings = Settings.get_settings()
+    settings.timezone = "UTC"
+    db.session.commit()
+
+    recurring_invoice.frequency = "monthly"
+    recurring_invoice.interval = 1
+    recurring_invoice.next_run_date = date(2026, 1, 31)
+    recurring_invoice.start_date = date(2026, 1, 31)
+    recurring_invoice.is_active = True
+    recurring_invoice.auto_include_time_entries = False
+    db.session.commit()
+
+    # Job runs three days late
+    with freeze_time(datetime(2026, 2, 3, 12, 0, 0, tzinfo=timezone.utc)):
+        invoice = RecurringInvoiceService().generate_invoice(recurring_invoice)
+        assert invoice is not None
+        assert invoice.issue_date == date(2026, 2, 3)
+        # Next is Feb 28 (Jan 31 + 1 month, day=31), not Mar 3
+        assert recurring_invoice.next_run_date == date(2026, 2, 28)
+        assert recurring_invoice.start_date == date(2026, 1, 31)
+
+    # Subsequent step restores the 31st
+    assert recurring_invoice.calculate_next_run_date(date(2026, 2, 28)) == date(2026, 3, 31)
+
+
+@pytest.mark.integration
+def test_generate_force_advances_from_real_schedule(app, recurring_invoice):
+    """Manual generate with force=True does not re-anchor from today."""
+    settings = Settings.get_settings()
+    settings.timezone = "UTC"
+    db.session.commit()
+
+    recurring_invoice.frequency = "monthly"
+    recurring_invoice.next_run_date = date(2026, 3, 31)
+    recurring_invoice.start_date = date(2026, 1, 31)
+    recurring_invoice.is_active = True
+    recurring_invoice.auto_include_time_entries = False
+    db.session.commit()
+
+    with freeze_time(datetime(2026, 3, 10, 12, 0, 0, tzinfo=timezone.utc)):
+        # Not due yet (due Mar 31), but force generates early
+        assert recurring_invoice.should_generate_today() is False
+        invoice = RecurringInvoiceService().generate_invoice(recurring_invoice, force=True)
+        assert invoice is not None
+        assert invoice.issue_date == date(2026, 3, 10)
+        assert recurring_invoice.next_run_date == date(2026, 4, 30)

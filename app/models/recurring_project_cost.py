@@ -72,17 +72,20 @@ class RecurringProjectCost(ExpenseCategoryLinkMixin, db.Model):
         return f"<RecurringProjectCost {self.description} ({self.frequency})>"
 
     def calculate_next_run_date(self, from_date=None):
+        """Calculate the next run date; monthly/yearly keep the preferred day from start_date."""
         if from_date is None:
             from_date = datetime.utcnow().date()
+
+        anchor = self.start_date or from_date
 
         if self.frequency == "daily":
             return from_date + timedelta(days=self.interval)
         if self.frequency == "weekly":
             return from_date + timedelta(weeks=self.interval)
         if self.frequency == "monthly":
-            return from_date + relativedelta(months=self.interval)
+            return from_date + relativedelta(months=self.interval, day=anchor.day)
         if self.frequency == "yearly":
-            return from_date + relativedelta(years=self.interval)
+            return from_date + relativedelta(years=self.interval, month=anchor.month, day=anchor.day)
         raise ValueError(f"Invalid frequency: {self.frequency}")
 
     def should_generate_today(self):
@@ -94,10 +97,10 @@ class RecurringProjectCost(ExpenseCategoryLinkMixin, db.Model):
             return False
         return today >= self.next_run_date
 
-    def generate_cost(self):
+    def generate_cost(self, force=False):
         from app.services.recurring_project_cost_service import RecurringProjectCostService
 
-        return RecurringProjectCostService().generate_cost(self)
+        return RecurringProjectCostService().generate_cost(self, force=force)
 
     def to_dict(self):
         return {
