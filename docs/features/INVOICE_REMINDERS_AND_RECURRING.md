@@ -82,19 +82,19 @@ Configurable multi-step dunning is **shipped**. Policies define ordered levels w
 
 ### Flow
 
-1. User creates a recurring template with frequency, interval, and `next_run_date`.
+1. User creates a recurring template with frequency, interval, `next_run_date`, and `start_date` (defaults to `next_run_date`).
 2. Daily at **08:00**, `generate_recurring_invoices` runs.
-3. For each active template with `next_run_date <= today`, it generates a draft invoice (optional time lines), advances `next_run_date`, and optionally emails the client.
+3. For each active template with `next_run_date <= today`, it generates a draft invoice (optional time lines), advances `next_run_date` from the scheduled due date (keeping the preferred day-of-month from `start_date`), and optionally emails the client.
 
 ```mermaid
 flowchart TD
-  A[User creates RecurringInvoice] --> B[Stored with next_run_date]
+  A[User creates RecurringInvoice] --> B["Stored with next_run_date and start_date"]
   B --> C["APScheduler daily 08:00"]
   C --> D{"is_active AND next_run_date <= today"}
   D -->|end_date passed| E[Deactivate template]
   D -->|due| F[RecurringInvoiceService.generate_invoice]
   F --> G["Draft Invoice + optional unbilled time lines"]
-  G --> H["Advance next_run_date from issue_date"]
+  G --> H["Advance next_run_date from scheduled date with day anchor"]
   H --> I{"auto_send?"}
   I -->|yes| J[send_invoice_email]
 ```
@@ -103,7 +103,7 @@ flowchart TD
 
 | Piece | Location |
 |-------|----------|
-| Model | [`RecurringInvoice`](../../app/models/recurring_invoice.py) — `frequency` (`daily` / `weekly` / `monthly` / `yearly`), `interval`, `next_run_date`, optional `end_date`, client/project/tax/currency, `auto_send`, `auto_include_time_entries` |
+| Model | [`RecurringInvoice`](../../app/models/recurring_invoice.py) — `frequency` (`daily` / `weekly` / `monthly` / `yearly`), `interval`, `next_run_date`, `start_date` (day-of-month anchor), optional `end_date`, client/project/tax/currency, `auto_send`, `auto_include_time_entries` |
 | Generation | [`RecurringInvoiceService.generate_invoice`](../../app/services/recurring_invoice_service.py) → draft `Invoice` with `recurring_invoice_id` |
 | Line items | Unbilled billable time on the project when `auto_include_time_entries` is on — **no fixed subscription line items** on the template |
 | Job | `generate_recurring_invoices()` in [`app/utils/scheduled_tasks.py`](../../app/utils/scheduled_tasks.py) at **08:00** |
@@ -112,13 +112,14 @@ flowchart TD
 
 ### Manual generate
 
-- **Web “Generate Now”:** forces the template due today, creates the invoice, redirects to edit. Does **not** auto-send email.
-- **API `POST /api/v1/recurring-invoices/<id>/generate`:** generates when the template is due (no force-today hack). Auto-send still applies only via the scheduled job path.
+- **Web “Generate Now”:** calls `generate_invoice(force=True)` without mutating `next_run_date` first; advances from the real scheduled date. Does **not** auto-send email.
+- **API `POST /api/v1/recurring-invoices/<id>/generate`:** generates when the template is due; pass `{"force": true}` to generate early. Auto-send still applies only via the scheduled job path.
 
 ### Cadence notes
 
 - At most **one invoice per template per scheduler run**.
-- After generation, `next_run_date` is computed from the generation `issue_date` (not from the previous `next_run_date`), so late runs re-anchor the cadence.
+- After generation, `next_run_date` advances from the **scheduled** due date (not from `issue_date`), so a late run does not permanently shift the cadence.
+- Monthly/yearly steps re-apply the preferred day (and month for yearly) from `start_date`, so a series starting on the 31st stays on month-end after February (e.g. 01-31 → 02-28 → 03-31).
 - Empty drafts can still be created and the schedule advanced (no unbilled time, or auto-include off).
 - `template_id` exists on the model/API but is not exposed in the web create/edit forms.
 

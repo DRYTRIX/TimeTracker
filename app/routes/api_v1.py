@@ -2205,7 +2205,13 @@ def update_recurring_project_cost(project_id, rid):
     if "next_run_date" in data:
         parsed = _parse_date(data["next_run_date"])
         if parsed:
+            if parsed != recurring.next_run_date:
+                recurring.start_date = parsed
             recurring.next_run_date = parsed
+    if "start_date" in data:
+        parsed_start = _parse_date(data["start_date"])
+        if parsed_start:
+            recurring.start_date = parsed_start
     if "end_date" in data:
         recurring.end_date = _parse_date(data["end_date"])
     for bfield in ("billable", "is_active"):
@@ -2234,11 +2240,10 @@ def delete_recurring_project_cost(project_id, rid):
 @require_api_token("write:projects")
 def generate_recurring_project_cost(project_id, rid):
     recurring = RecurringProjectCost.query.filter_by(id=rid, project_id=project_id).first_or_404()
-    original_next_run_date = recurring.next_run_date
-    recurring.next_run_date = datetime.utcnow().date()
-    cost = recurring.generate_cost()
+    data = request.get_json(silent=True) or {}
+    force = bool(data.get("force", True))  # API generate was always a manual force
+    cost = recurring.generate_cost(force=force)
     if not cost:
-        recurring.next_run_date = original_next_run_date
         return jsonify({"message": "No cost generated (not due yet or inactive)"}), 200
     db.session.commit()
     return jsonify({"message": "Project cost generated successfully", "cost": cost.to_dict()}), 201
@@ -2775,12 +2780,14 @@ def create_recurring_invoice():
     next_date = _parse_date(data.get("next_run_date"))
     if not next_date:
         return jsonify({"error": "Invalid next_run_date (YYYY-MM-DD)"}), 400
+    start_date = _parse_date(data.get("start_date")) or next_date
     ri = RecurringInvoice(
         name=data["name"],
         project_id=data["project_id"],
         client_id=data["client_id"],
         frequency=freq,
         next_run_date=next_date,
+        start_date=start_date,
         created_by=g.api_user.id,
         interval=data.get("interval", 1),
         end_date=_parse_date(data.get("end_date")),
@@ -2832,7 +2839,13 @@ def update_recurring_invoice(ri_id):
     if "next_run_date" in data:
         parsed = _parse_date(data["next_run_date"])
         if parsed:
+            if parsed != ri.next_run_date:
+                ri.start_date = parsed
             ri.next_run_date = parsed
+    if "start_date" in data:
+        parsed_start = _parse_date(data["start_date"])
+        if parsed_start:
+            ri.start_date = parsed_start
     if "end_date" in data:
         ri.end_date = _parse_date(data["end_date"])
     for bfield in ("auto_send", "auto_include_time_entries", "is_active"):
@@ -2871,13 +2884,18 @@ def delete_recurring_invoice(ri_id):
 @api_v1_bp.route("/recurring-invoices/<int:ri_id>/generate", methods=["POST"])
 @require_api_token("write:recurring_invoices")
 def generate_from_recurring_invoice(ri_id):
-    """Generate an invoice from a recurring template"""
+    """Generate an invoice from a recurring template.
+
+    Pass ``{"force": true}`` to generate even when not due (manual generate).
+    """
     from app.utils.api_object_auth import api_user_is_admin, not_found
 
     ri = RecurringInvoice.query.get(ri_id)
     if not ri or (not api_user_is_admin() and ri.created_by != g.api_user.id):
         return not_found("Recurring invoice not found")
-    invoice = ri.generate_invoice()
+    data = request.get_json(silent=True) or {}
+    force = bool(data.get("force", False))
+    invoice = ri.generate_invoice(force=force)
     if not invoice:
         return jsonify({"message": "No invoice generated (not due yet or inactive)"}), 200
     db.session.commit()

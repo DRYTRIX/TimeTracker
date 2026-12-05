@@ -20,6 +20,8 @@ class RecurringInvoice(db.Model):
     frequency = db.Column(db.String(20), nullable=False)  # 'daily', 'weekly', 'monthly', 'yearly'
     interval = db.Column(db.Integer, nullable=False, default=1)  # Every N periods (e.g., every 2 weeks)
     next_run_date = db.Column(db.Date, nullable=False)  # Next date to generate invoice
+    # Preferred series origin / day-of-month (and month for yearly); kept across short months
+    start_date = db.Column(db.Date, nullable=True)
     end_date = db.Column(db.Date, nullable=True)  # Optional end date for recurrence
 
     # Invoice template settings (copied to generated invoices)
@@ -61,6 +63,7 @@ class RecurringInvoice(db.Model):
         self.client_id = client_id
         self.frequency = frequency
         self.next_run_date = next_run_date
+        self.start_date = kwargs.get("start_date") or next_run_date
         self.created_by = created_by
 
         # Set optional fields
@@ -83,20 +86,28 @@ class RecurringInvoice(db.Model):
         return f"<RecurringInvoice {self.name} ({self.frequency})>"
 
     def calculate_next_run_date(self, from_date=None):
-        """Calculate the next run date based on frequency and interval"""
+        """Calculate the next run date based on frequency and interval.
+
+        Monthly/yearly steps keep the preferred day (and month for yearly) from
+        ``start_date`` so short months do not permanently drift the schedule.
+        """
         if from_date is None:
             from app.utils.timezone import now_in_app_timezone
 
             from_date = now_in_app_timezone().date()
+
+        anchor = self.start_date or from_date
 
         if self.frequency == "daily":
             return from_date + timedelta(days=self.interval)
         elif self.frequency == "weekly":
             return from_date + timedelta(weeks=self.interval)
         elif self.frequency == "monthly":
-            return from_date + relativedelta(months=self.interval)
+            return from_date + relativedelta(months=self.interval, day=anchor.day)
         elif self.frequency == "yearly":
-            return from_date + relativedelta(years=self.interval)
+            return from_date + relativedelta(
+                years=self.interval, month=anchor.month, day=anchor.day
+            )
         else:
             raise ValueError(f"Invalid frequency: {self.frequency}")
 
@@ -116,11 +127,11 @@ class RecurringInvoice(db.Model):
         # Check if it's time to generate
         return today >= self.next_run_date
 
-    def generate_invoice(self):
+    def generate_invoice(self, force=False):
         """Generate an invoice from this recurring template. Delegates to RecurringInvoiceService."""
         from app.services.recurring_invoice_service import RecurringInvoiceService
 
-        return RecurringInvoiceService().generate_invoice(self)
+        return RecurringInvoiceService().generate_invoice(self, force=force)
 
     def to_dict(self):
         """Convert recurring invoice to dictionary"""
@@ -132,6 +143,7 @@ class RecurringInvoice(db.Model):
             "frequency": self.frequency,
             "interval": self.interval,
             "next_run_date": self.next_run_date.isoformat() if self.next_run_date else None,
+            "start_date": self.start_date.isoformat() if self.start_date else None,
             "end_date": self.end_date.isoformat() if self.end_date else None,
             "client_name": self.client_name,
             "client_email": self.client_email,

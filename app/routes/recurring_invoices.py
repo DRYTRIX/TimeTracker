@@ -111,13 +111,14 @@ def create_recurring_invoice():
         if not client_email:
             client_email = client.email
 
-        # Create recurring invoice
+        # Create recurring invoice (start_date anchors preferred day-of-month)
         recurring = RecurringInvoice(
             name=name,
             project_id=project_id,
             client_id=client_id,
             frequency=frequency,
             next_run_date=next_run_date,
+            start_date=next_run_date,
             created_by=current_user.id,
             interval=interval,
             end_date=end_date,
@@ -197,7 +198,11 @@ def edit_recurring_invoice(recurring_id):
         recurring.name = request.form.get("name", "").strip()
         recurring.frequency = request.form.get("frequency", "").strip()
         recurring.interval = request.form.get("interval", type=int, default=1)
-        recurring.next_run_date = datetime.strptime(request.form.get("next_run_date"), "%Y-%m-%d").date()
+        new_next_run = datetime.strptime(request.form.get("next_run_date"), "%Y-%m-%d").date()
+        if new_next_run != recurring.next_run_date:
+            # Prefer the day the user set as the new series anchor
+            recurring.start_date = new_next_run
+        recurring.next_run_date = new_next_run
 
         end_date_str = request.form.get("end_date", "").strip()
         recurring.end_date = datetime.strptime(end_date_str, "%Y-%m-%d").date() if end_date_str else None
@@ -274,20 +279,12 @@ def generate_invoice_now(recurring_id):
         return jsonify({"error": "Permission denied"}), 403
 
     try:
-        # Temporarily set next_run_date to today to allow generation
-        from app.utils.timezone import now_in_app_timezone
-
-        original_next_run_date = recurring.next_run_date
-        recurring.next_run_date = now_in_app_timezone().date()
-
-        invoice = recurring.generate_invoice()
+        invoice = recurring.generate_invoice(force=True)
         if invoice:
             db.session.commit()
             flash(f"Invoice {invoice.invoice_number} generated successfully", "success")
             return jsonify({"success": True, "invoice_id": invoice.id, "invoice_number": invoice.invoice_number})
-        else:
-            recurring.next_run_date = original_next_run_date
-            return jsonify({"error": "Failed to generate invoice"}), 400
+        return jsonify({"error": "Failed to generate invoice"}), 400
 
     except Exception as e:
         logger.error(f"Error generating invoice from recurring template: {e}")

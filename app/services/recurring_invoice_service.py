@@ -38,22 +38,25 @@ class RecurringInvoiceService:
         """Get a recurring invoice by id."""
         return self.repo.get_by_id(recurring_invoice_id)
 
-    def generate_invoice(self, recurring_invoice):
+    def generate_invoice(self, recurring_invoice, force=False):
         """
         Generate an invoice from a recurring invoice template.
 
         Args:
             recurring_invoice: RecurringInvoice model instance.
+            force: If True, generate even when not due (manual "Generate now").
 
         Returns:
-            Invoice instance if generated, None if should_generate_today() is False.
+            Invoice instance if generated, None if should_generate_today() is False
+            and force is False.
         """
-        if not recurring_invoice.should_generate_today():
+        if not force and not recurring_invoice.should_generate_today():
             return None
 
         settings = Settings.get_settings()
         currency_code = recurring_invoice.currency_code or (settings.currency if settings else "EUR")
 
+        scheduled = recurring_invoice.next_run_date
         issue_date = now_in_app_timezone().date()
         due_date = issue_date + timedelta(days=recurring_invoice.due_date_days)
 
@@ -84,7 +87,9 @@ class RecurringInvoiceService:
         invoice.calculate_totals()
 
         recurring_invoice.last_generated_at = datetime.utcnow()
-        recurring_invoice.next_run_date = recurring_invoice.calculate_next_run_date(issue_date)
+        # Advance from the scheduled due date (not issue_date) so late runs
+        # and short months do not permanently shift the cadence (#1044).
+        recurring_invoice.next_run_date = recurring_invoice.calculate_next_run_date(scheduled)
 
         return invoice
 

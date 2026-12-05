@@ -2265,6 +2265,8 @@ def edit_recurring_cost(project_id, rid):
                 **_cost_form_context(recurring),
             )
 
+        if data["next_run_date"] != recurring.next_run_date:
+            recurring.start_date = data["next_run_date"]
         for field in (
             "description",
             "amount",
@@ -2334,13 +2336,10 @@ def generate_recurring_cost_now(project_id, rid):
         return jsonify({"error": "Permission denied"}), 403
 
     try:
-        original_next_run_date = recurring.next_run_date
-        recurring.next_run_date = datetime.utcnow().date()
-        cost = recurring.generate_cost()
+        cost = recurring.generate_cost(force=True)
         if cost:
             db.session.commit()
             return jsonify({"success": True, "cost_id": cost.id})
-        recurring.next_run_date = original_next_run_date
         return jsonify({"error": "Failed to generate cost"}), 400
     except Exception as e:
         current_app.logger.error(f"Error generating cost from recurring template: {e}")

@@ -13,10 +13,11 @@ logger = logging.getLogger(__name__)
 class RecurringProjectCostService:
     """Service for recurring project cost operations."""
 
-    def generate_cost(self, recurring_cost: RecurringProjectCost) -> Optional[ProjectCost]:
-        if not recurring_cost.should_generate_today():
+    def generate_cost(self, recurring_cost: RecurringProjectCost, force: bool = False) -> Optional[ProjectCost]:
+        if not force and not recurring_cost.should_generate_today():
             return None
 
+        scheduled = recurring_cost.next_run_date
         cost_date = datetime.utcnow().date()
         cost = ProjectCost(
             project_id=recurring_cost.project_id,
@@ -34,7 +35,8 @@ class RecurringProjectCostService:
         db.session.add(cost)
 
         recurring_cost.last_generated_at = datetime.utcnow()
-        recurring_cost.next_run_date = recurring_cost.calculate_next_run_date(cost_date)
+        # Advance from the scheduled due date so late runs / short months keep cadence (#1044).
+        recurring_cost.next_run_date = recurring_cost.calculate_next_run_date(scheduled)
         return cost
 
     def generate_due_recurring_costs(self) -> int:
