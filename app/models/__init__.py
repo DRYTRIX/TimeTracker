@@ -26,13 +26,6 @@ from .client_note import ClientNote
 from .client_notification import ClientNotification, ClientNotificationPreferences, NotificationType
 from .client_portal_customization import ClientPortalCustomization
 from .client_portal_dashboard_preference import DEFAULT_WIDGET_ORDER, VALID_WIDGET_IDS, ClientPortalDashboardPreference
-from .dashboard_layout import (
-    ALWAYS_VISIBLE as MAIN_DASHBOARD_ALWAYS_VISIBLE,
-    DEFAULT_WIDGET_ORDER as MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER,
-    VALID_WIDGET_IDS as MAIN_DASHBOARD_VALID_WIDGET_IDS,
-    WIDGET_LABEL_KEYS as MAIN_DASHBOARD_WIDGET_LABEL_KEYS,
-    get_effective_layout as get_main_dashboard_layout,
-)
 from .client_prepaid_consumption import ClientPrepaidConsumption
 from .client_survey import ClientSurvey
 from .client_time_approval import ClientApprovalPolicy, ClientApprovalStatus, ClientTimeApproval
@@ -44,6 +37,11 @@ from .crm_communication_template import CrmCommunicationTemplate
 from .currency import Currency, ExchangeRate
 from .custom_field_definition import CustomFieldDefinition
 from .custom_report import CustomReportConfig
+from .dashboard_layout import ALWAYS_VISIBLE as MAIN_DASHBOARD_ALWAYS_VISIBLE
+from .dashboard_layout import DEFAULT_WIDGET_ORDER as MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER
+from .dashboard_layout import VALID_WIDGET_IDS as MAIN_DASHBOARD_VALID_WIDGET_IDS
+from .dashboard_layout import WIDGET_LABEL_KEYS as MAIN_DASHBOARD_WIDGET_LABEL_KEYS
+from .dashboard_layout import get_effective_layout as get_main_dashboard_layout
 from .deal import Deal
 from .deal_activity import DealActivity
 from .deleted_username import DeletedUsername
