@@ -1,0 +1,72 @@
+{# Main dashboard widget: recent_entries #}
+<!-- Recent Entries (above the fold) -->
+<div class="bg-card-light dark:bg-card-dark p-5 rounded-tt border border-border-light dark:border-border-dark dashboard-widget" data-dashboard-widget="recent_entries">
+    <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-primary/10 dark:bg-primary/20 p-2.5 rounded-lg">
+                <i class="fas fa-history text-primary"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-text-light dark:text-text-dark">{{ _('Recent Entries') }}</h2>
+        </div>
+        <a href="{{ url_for('timer.time_entries_overview') }}" class="text-sm font-medium text-primary hover:underline">{{ _('View all') }}</a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left responsive-cards">
+            <thead class="border-b border-border-light dark:border-border-dark">
+                <tr>
+                    <th class="p-3 text-sm font-semibold text-text-muted-light dark:text-text-muted-dark">{{ _('Project') }}</th>
+                    <th class="p-3 text-sm font-semibold text-text-muted-light dark:text-text-muted-dark">{{ _('Duration') }}</th>
+                    <th class="p-3 text-sm font-semibold text-text-muted-light dark:text-text-muted-dark">{{ _('Date') }}</th>
+                    <th class="p-3 text-sm font-semibold text-text-muted-light dark:text-text-muted-dark">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in recent_entries %}
+                <tr class="border-b border-border-light dark:border-border-dark hover:bg-background-light dark:hover:bg-background-dark transition-colors">
+                    <td class="p-3" data-label="{{ _('Project') }}">
+                        <div>
+                            {% if entry.project %}
+                                <a href="{{ url_for('projects.view_project', project_id=entry.project.id) }}" class="text-primary hover:underline font-medium">{{ entry.project.name }}</a>
+                            {% elif entry.client %}
+                                <a href="{{ url_for('clients.view_client', client_id=entry.client.id) }}" class="text-primary hover:underline font-medium">{{ entry.client.name }} <span class="text-xs opacity-75">({{ _('Direct') }})</span></a>
+                            {% else %}
+                                <span class="text-text-muted-light dark:text-text-muted-dark">{{ _('N/A') }}</span>
+                            {% endif %}
+                            {% if entry.task or entry.notes %}
+                            <div class="text-sm text-text-muted-light dark:text-text-muted-dark mt-0.5">
+                                {% if entry.task %}{{ entry.task.name }}{% endif %}
+                                {% if entry.task and entry.notes %}<span class="opacity-60"> · </span>{% endif %}
+                                {% if entry.notes %}
+                                    {% set notes_first_line = entry.notes.split('\n')[0] %}
+                                    {{ notes_first_line[:80] }}{% if notes_first_line|length > 80 %}…{% endif %}
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="p-3" data-label="{{ _('Duration') }}">
+                        {% if active_timer and entry.id == active_timer.id %}<span class="dashboard-live-duration" data-timer-start="{{ active_timer.start_time.isoformat() }}">{{ entry.duration_formatted }}</span>{% else %}{{ entry.duration_formatted }}{% endif %}
+                    </td>
+                    <td class="p-3 text-sm text-text-light dark:text-text-dark" data-label="{{ _('Date') }}">{{ entry.start_time|user_datetime }}</td>
+                    <td class="p-3" data-label="{{ _('Actions') }}">
+                        <div class="flex flex-wrap gap-2">
+                            <a href="{{ url_for('timer.resume_timer_by_id', timer_id=entry.id) }}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-green-100 hover:bg-green-200 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-600 dark:text-green-400" aria-label="{{ _('Resume') }}" title="{{ _('Resume') }}"><i class="fas fa-play text-xs" aria-hidden="true"></i></a>
+                            <a href="{{ url_for('timer.edit_timer', timer_id=entry.id) }}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-primary/10 hover:bg-primary/20 text-primary" aria-label="{{ _('Edit entry') }}" title="{{ _('Edit entry') }}"><i class="fas fa-edit text-xs" aria-hidden="true"></i></a>
+                            {% if current_user.is_admin or entry.user_id == current_user.id %}
+                            <form id="confirmDeleteEntry-{{ entry.id }}-form" method="POST" action="{{ url_for('timer.delete_timer', timer_id=entry.id) }}" class="hidden">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            </form>
+                            <button type="button" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-lg bg-red-100 hover:bg-red-200 dark:bg-red-900/30 text-red-600" aria-label="{{ _('Delete entry') }}" title="{{ _('Delete entry') }}" onclick="document.getElementById('confirmDeleteEntry-{{ entry.id }}').classList.remove('hidden')"><i class="fas fa-trash text-xs" aria-hidden="true"></i></button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="4" class="p-8 text-center text-text-muted-light dark:text-text-muted-dark">{{ _('No entries in the last 7 days.') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

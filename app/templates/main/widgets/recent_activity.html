@@ -1,0 +1,44 @@
+{# Main dashboard widget: recent_activity #}
+    <!-- Activity Timeline Widget - reduced visual weight -->
+    <div class="bg-card-light dark:bg-card-dark p-5 rounded-xl border border-border-light dark:border-border-dark shadow-sm dashboard-widget" data-dashboard-widget="recent_activity">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+                <div class="bg-indigo-500/10 dark:bg-indigo-400/10 p-2 rounded-lg">
+                    <i class="fas fa-stream text-indigo-600 dark:text-indigo-400"></i>
+                </div>
+                <h2 class="text-base font-semibold text-text-light dark:text-text-dark">{{ _('Recent Activity') }}</h2>
+            </div>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                <span class="w-1.5 h-1.5 bg-green-600 dark:bg-green-400 rounded-full mr-1.5"></span>
+                {{ _('Live') }}
+            </span>
+        </div>
+        <div id="activityTimeline" class="activity-timeline">
+            {% if recent_activities %}
+                {% for activity in recent_activities %}
+                    <div class="activity-timeline-item group">
+                        <div class="flex items-start gap-3">
+                            <div class="flex-shrink-0 relative">
+                                <div class="w-8 h-8 rounded-full bg-indigo-500/20 dark:bg-indigo-400/20 flex items-center justify-center">
+                                    <i class="fas fa-circle text-xs text-indigo-500 dark:text-indigo-400"></i>
+                                </div>
+                                {% if not loop.last %}
+                                <div class="absolute left-1/2 top-8 w-0.5 h-4 bg-border-light dark:bg-border-dark transform -translate-x-1/2"></div>
+                                {% endif %}
+                            </div>
+                            <div class="flex-1 pb-4 group-last:pb-0">
+                                <p class="text-sm font-medium text-text-light dark:text-text-dark mb-0.5">{{ activity.description or 'Activity' }}</p>
+                                <p class="text-xs text-text-muted-light dark:text-text-muted-dark">
+                                    <i class="fas fa-clock mr-1"></i>{{ activity.created_at|local_datetime_short }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="text-center py-8">
+                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('No recent activity') }}</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>

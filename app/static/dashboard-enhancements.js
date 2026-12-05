@@ -299,6 +299,7 @@
         // Start real-time update interval — skip while tab is hidden (#703)
         realTimeUpdateInterval = setInterval(() => {
             if (typeof document !== 'undefined' && document.hidden) return;
+            if (typeof window !== 'undefined' && window.__TT_DASHBOARD_EDITING) return;
             updateDashboardData();
         }, 30000); // Update every 30 seconds
 

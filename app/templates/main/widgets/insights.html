@@ -1,0 +1,189 @@
+{# Main dashboard widget: insights #}
+<!-- Insights: secondary stats, focus, badges, value (collapsed) -->
+<details class="group bg-card-light dark:bg-card-dark rounded-tt border border-border-light dark:border-border-dark" data-dashboard-widget="insights">
+    <summary class="cursor-pointer list-none flex items-center justify-between gap-3 p-4 text-sm font-medium text-text-light dark:text-text-dark hover:bg-background-light dark:hover:bg-background-dark rounded-tt">
+        <span class="flex items-center gap-2">
+            <i class="fas fa-chevron-right text-xs text-text-muted-light dark:text-text-muted-dark transition-transform group-open:rotate-90" aria-hidden="true"></i>
+            {{ _('Insights') }}
+        </span>
+        <span class="text-xs font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('Week/month stats, focus, badges, and trends') }}</span>
+    </summary>
+    <div class="px-4 pb-4 border-t border-border-light dark:border-border-dark pt-4 space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="todayHours">
+            <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget" id="weekHours">
+                <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Project hours this week') }}</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-semibold text-text-light dark:text-text-dark stat-value" id="weekHoursValue">{{ "%.2f"|format(week_hours) }}</span>
+                    <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('hours') }}</span>
+                </div>
+                {% if standard_hours_per_day is defined and week_overtime_hours is defined and week_overtime_hours > 0 %}
+                <div id="weekOvertimeLine" class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    <span class="font-medium">+ {{ "%.2f"|format(week_overtime_hours) }}h {{ _('overtime') }}</span>
+                </div>
+                {% else %}
+                <div id="weekOvertimeLine" class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark" style="display: none;"></div>
+                {% endif %}
+                {% if week_utilization is defined and week_utilization.total_hours %}
+                <div class="mt-2 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ '%.1f'|format(week_utilization.billable_hours or 0) }}h {{ _('billable') }} / {{ '%.1f'|format(week_utilization.total_hours or 0) }}h
+                </div>
+                {% endif %}
+                <div class="sparkline-container mt-3" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="week" data-color="#10b981" id="sparkline-week" aria-label="{{ _('Loading...') }}"></div>
+            </div>
+            <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget" id="monthHours">
+                <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Month\'s Hours') }}</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-semibold text-text-light dark:text-text-dark stat-value" id="monthHoursValue">{{ "%.2f"|format(month_hours) }}</span>
+                    <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('hours') }}</span>
+                </div>
+                {% if overtime_ytd_hours is defined %}
+                <div class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ _('Overtime (YTD)') }}: <span class="font-medium">{{ "%.2f"|format(overtime_ytd_hours) }}h</span>
+                </div>
+                {% endif %}
+                <div class="sparkline-container mt-3" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="month" data-color="#8b5cf6" id="sparkline-month" aria-label="{{ _('Loading...') }}"></div>
+            </div>
+            {% if utilization is defined %}
+            <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget">
+                <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Utilization this month') }}</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-semibold text-text-light dark:text-text-dark">{{ "%.1f"|format(utilization.rate) }}%</span>
+                </div>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ "%.1f"|format(utilization.billable_hours) }}h {{ _('billable') }} / {{ "%.1f"|format(utilization.total_hours) }}h</p>
+                <a href="{{ url_for('reports.utilization_report') }}" class="text-xs text-primary hover:underline mt-2 inline-block">{{ _('Open report') }}</a>
+            </div>
+            {% endif %}
+            <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget" id="focusTodayCard">
+                <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Focus today') }}</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-semibold text-text-light dark:text-text-dark" id="focusTodayCycles">{{ focus_today_cycles|default(0) }}</span>
+                    <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('cycles') }}</span>
+                </div>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ focus_today_minutes|default(0) }} {{ _('min') }} · {{ focus_today_sessions|default(0) }} {{ _('sessions') }}
+                </p>
+                <div class="mt-2 flex flex-wrap gap-3">
+                    <a href="{{ url_for('timer.focus_mode') }}" class="text-xs text-primary hover:underline">{{ _('Start Focus session') }}</a>
+                    <a href="{{ url_for('timer.timer_page') }}" class="text-xs text-primary hover:underline">{{ _('Open timer') }}</a>
+                </div>
+            </div>
+            {% if is_module_enabled('gamification') %}
+            <div class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark p-4 rounded-tt dashboard-widget">
+                <p class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Badges') }}</p>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-semibold text-text-light dark:text-text-dark">{{ gamification_points|default(0) }}</span>
+                    <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('pts') }}</span>
+                </div>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ gamification_badge_count|default(0) }} {{ _('earned') }}</p>
+                {% if gamification_recent_badges %}
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  {% for badge in gamification_recent_badges[:4] %}
+                    {% set earned = true %}
+                    {% set size = 'sm' %}
+                    {% set show_label = false %}
+                    {% include "gamification/_badge.html" %}
+                  {% endfor %}
+                </div>
+                {% endif %}
+                <a href="{{ url_for('gamification.leaderboard_page') }}" class="text-xs text-primary hover:underline mt-2 inline-block">{{ _('Leaderboard') }}</a>
+            </div>
+            {% endif %}
+            {# Keep sparkline hook for today (live updates use workday strip #todayHoursValue) #}
+            <div class="hidden" aria-hidden="true">
+                <div class="sparkline-container" data-sparkline='[0,0,0,0,0,0,0]' data-sparkline-id="today" data-color="#1B4D89" id="sparkline-today"></div>
+                <div id="todayOvertimeLine"></div>
+            </div>
+        </div>
+
+        <!-- Value Dashboard: productivity insights (filled via /api/stats/value-dashboard) -->
+        <div id="valueDashboardRoot" class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-tt p-5 dashboard-widget" data-support-msg="{{ _('If this saved you even 1 hour, consider supporting ❤️') }}" data-empty-msg="{{ _('Start tracking to see your productivity insights here.') }}" data-loading-msg="{{ _('Loading insights…') }}">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="bg-background-light dark:bg-background-dark p-2.5 rounded-lg">
+                    <i class="fas fa-chart-line text-text-muted-light dark:text-text-muted-dark" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-semibold text-text-light dark:text-text-dark">{{ _('Value insights') }}</h2>
+                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Your tracked time at a glance') }}</p>
+                </div>
+            </div>
+            <p id="valueDashboardLoading" class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Loading insights…') }}</p>
+            <div id="valueDashboardEmpty" class="hidden text-center py-6 text-text-muted-light dark:text-text-muted-dark">
+                <p id="valueDashboardEmptyText" class="mb-3"></p>
+                <a href="{{ url_for('timer.time_entries_overview') }}" class="btn btn-primary btn-sm">{{ _('View time entries') }}</a>
+            </div>
+            <div id="valueDashboardContent" class="hidden">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    <div class="rounded-tt border border-border-light dark:border-border-dark p-4">
+                        <p class="text-xs font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Total hours tracked') }}</p>
+                        <p class="text-2xl font-semibold text-text-light dark:text-text-dark"><span id="valueDashboardTotalHours">0</span> <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">h</span></p>
+                    </div>
+                    <div class="rounded-tt border border-border-light dark:border-border-dark p-4">
+                        <p class="text-xs font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Time entries') }}</p>
+                        <p class="text-2xl font-semibold text-text-light dark:text-text-dark" id="valueDashboardEntriesCount">0</p>
+                    </div>
+                    <div class="rounded-tt border border-border-light dark:border-border-dark p-4">
+                        <p class="text-xs font-medium text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Active days') }}</p>
+                        <p class="text-2xl font-semibold text-text-light dark:text-text-dark" id="valueDashboardActiveDays">0</p>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <p class="text-sm font-medium text-text-light dark:text-text-dark mb-2">{{ _('Hours per day (last 7 days)') }}</p>
+                    <div id="valueDashboardChart" class="flex items-end justify-between gap-1 sm:gap-2 min-h-[140px] pt-2 border-t border-border-light dark:border-border-dark" role="img" aria-label="{{ _('Hours per day last seven days') }}"></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 text-sm">
+                    <div class="rounded-tt bg-background-light dark:bg-background-dark p-4 border border-border-light dark:border-border-dark">
+                        <p class="text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Most productive day') }}</p>
+                        <p class="font-semibold text-text-light dark:text-text-dark" id="valueDashboardMostProductiveDay">—</p>
+                    </div>
+                    <div class="rounded-tt bg-background-light dark:bg-background-dark p-4 border border-border-light dark:border-border-dark">
+                        <p class="text-text-muted-light dark:text-text-muted-dark mb-1">{{ _('Avg session length') }}</p>
+                        <p class="font-semibold text-text-light dark:text-text-dark"><span id="valueDashboardAvgSession">0</span> h</p>
+                    </div>
+                </div>
+                <div id="valueDashboardEstimated" class="hidden mb-4 rounded-tt border border-border-light dark:border-border-dark p-4">
+                    <p class="text-sm font-medium text-text-light dark:text-text-dark">{{ _('Estimated value tracked') }} (<span id="valueDashboardCurrency"></span>)</p>
+                    <p class="text-xl font-semibold text-text-light dark:text-text-dark" id="valueDashboardEstimatedAmount"></p>
+                </div>
+                <p id="valueDashboardSupport" class="text-sm text-text-muted-light dark:text-text-muted-dark text-center sm:text-left"></p>
+            </div>
+        </div>
+
+        <!-- This week vs last week -->
+        <div id="weekComparisonRoot" class="bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-tt p-5 dashboard-widget"
+             data-api-url="{{ url_for('api.week_comparison') }}"
+             data-title="{{ _('This week vs last week') }}"
+             data-subtitle="{{ _('Hours per day (Mon–today vs same days last week)') }}"
+             data-hrs-suffix="{{ _('hrs this week') }}"
+             data-vs-last-week="{{ _('vs last week') }}"
+             data-legend-this="{{ _('This week') }}"
+             data-legend-last="{{ _('Last week') }}"
+             data-error-msg="{{ _('Could not load comparison.') }}"
+             data-no-prior-pct="{{ _('—') }}">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="bg-background-light dark:bg-background-dark p-2.5 rounded-lg">
+                    <i class="fas fa-chart-column text-text-muted-light dark:text-text-muted-dark" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-semibold text-text-light dark:text-text-dark">{{ _('This week vs last week') }}</h2>
+                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Hours per day (Mon–today vs same days last week)') }}</p>
+                </div>
+            </div>
+            <div id="weekComparisonSkeleton" class="min-h-[220px] rounded-lg bg-background-light dark:bg-background-dark p-4 animate-pulse flex items-end justify-between gap-2 sm:gap-3" aria-hidden="true">
+                <div class="flex-1 h-24 sm:h-32 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                <div class="flex-1 h-32 sm:h-40 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                <div class="flex-1 h-20 sm:h-28 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                <div class="flex-1 h-28 sm:h-36 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                <div class="flex-1 h-16 sm:h-24 bg-gray-200 dark:bg-gray-700 rounded hidden sm:block"></div>
+                <div class="flex-1 h-36 sm:h-44 bg-gray-200 dark:bg-gray-700 rounded hidden sm:block"></div>
+                <div class="flex-1 h-24 sm:h-32 bg-gray-200 dark:bg-gray-700 rounded hidden lg:block"></div>
+            </div>
+            <p id="weekComparisonError" class="hidden text-sm text-text-muted-light dark:text-text-muted-dark"></p>
+            <div id="weekComparisonBody" class="hidden">
+                <p id="weekComparisonSummary" class="text-sm font-medium mb-3 text-text-light dark:text-text-dark" aria-live="polite"></p>
+                <div class="relative" style="height: 220px;">
+                    <canvas id="weekComparisonChart" aria-label="{{ _('This week and last week hours by day') }}"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</details>

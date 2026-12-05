@@ -1,0 +1,31 @@
+{# Main dashboard widget: tasks_due_today #}
+        <!-- Tasks Due Today -->
+        {% if is_module_enabled('tasks') and tasks_due_today %}
+        <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 dashboard-widget animated-card" data-dashboard-widget="tasks_due_today">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-amber-500/10 dark:bg-amber-400/10 p-3 rounded-lg">
+                        <i class="fas fa-tasks text-amber-600 dark:text-amber-400 text-xl"></i>
+                    </div>
+                    <h2 class="text-lg font-semibold text-text-light dark:text-text-dark">{{ _('Tasks Due Today') }}</h2>
+                </div>
+                <a href="{{ url_for('tasks.list_tasks') }}" class="text-sm font-medium text-primary hover:text-primary-dark hover:underline">{{ _('View all') }}</a>
+            </div>
+            <ul class="space-y-2" id="tasksDueTodayList">
+                {% for task in tasks_due_today %}
+                <li class="flex items-center gap-3 p-3 rounded-lg border border-border-light dark:border-border-dark hover:bg-background-light dark:hover:bg-background-dark transition-colors" data-task-id="{{ task.id }}">
+                    <input type="checkbox" class="task-due-complete w-5 h-5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer" aria-label="{{ _('Mark complete') }}: {{ task.name }}" data-task-id="{{ task.id }}">
+                    <div class="flex-1 min-w-0">
+                        <a href="{{ url_for('tasks.view_task', task_id=task.id) }}" class="font-medium text-text-light dark:text-text-dark hover:text-primary truncate block">{{ task.name }}</a>
+                        <div class="text-xs text-text-muted-light dark:text-text-muted-dark flex flex-wrap gap-2 mt-0.5">
+                            {% if task.project %}<span><i class="fas fa-folder mr-1"></i>{{ task.project.name }}</span>{% endif %}
+                            <span class="{% if task.is_overdue %}text-red-600 dark:text-red-400 font-medium{% endif %}">
+                                {% if task.is_overdue %}{{ _('Overdue') }} · {% endif %}{{ task.due_date|local_date }}
+                            </span>
+                        </div>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}

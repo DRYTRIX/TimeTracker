@@ -26,6 +26,13 @@ from .client_note import ClientNote
 from .client_notification import ClientNotification, ClientNotificationPreferences, NotificationType
 from .client_portal_customization import ClientPortalCustomization
 from .client_portal_dashboard_preference import DEFAULT_WIDGET_ORDER, VALID_WIDGET_IDS, ClientPortalDashboardPreference
+from .dashboard_layout import (
+    ALWAYS_VISIBLE as MAIN_DASHBOARD_ALWAYS_VISIBLE,
+    DEFAULT_WIDGET_ORDER as MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER,
+    VALID_WIDGET_IDS as MAIN_DASHBOARD_VALID_WIDGET_IDS,
+    WIDGET_LABEL_KEYS as MAIN_DASHBOARD_WIDGET_LABEL_KEYS,
+    get_effective_layout as get_main_dashboard_layout,
+)
 from .client_prepaid_consumption import ClientPrepaidConsumption
 from .client_survey import ClientSurvey
 from .client_time_approval import ClientApprovalPolicy, ClientApprovalStatus, ClientTimeApproval
@@ -283,6 +290,11 @@ __all__ = [
     "ClientPortalDashboardPreference",
     "DEFAULT_WIDGET_ORDER",
     "VALID_WIDGET_IDS",
+    "MAIN_DASHBOARD_ALWAYS_VISIBLE",
+    "MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER",
+    "MAIN_DASHBOARD_VALID_WIDGET_IDS",
+    "MAIN_DASHBOARD_WIDGET_LABEL_KEYS",
+    "get_main_dashboard_layout",
     "ChatChannel",
     "ChatMessage",
     "ChatChannelMember",

@@ -1,0 +1,60 @@
+{# One GridStack cell for the main dashboard. Expects `w` (widget id) and optional `item` (x/y/w/h). #}
+{% set grid_labels = {
+  'workday': _('Workday'),
+  'today_progress': _("Today's progress"),
+  'quick_start': _('Quick start'),
+  'recent_entries': _('Recent entries'),
+  'insights': _('Insights'),
+  'quick_log': _('Log time'),
+  'weekly_goal': _('Weekly goal'),
+  'tasks_due_today': _('Tasks due today'),
+  'upcoming_deadlines': _('Upcoming deadlines'),
+  'time_by_project': _('Time by project'),
+  'top_projects': _('Top projects'),
+  'recent_activity': _('Recent activity'),
+  'support': _('Support'),
+} %}
+{% set min_w = 6 if w in ['insights', 'recent_entries'] else (4 if w in ['workday', 'today_progress', 'quick_log', 'time_by_project', 'top_projects', 'recent_activity'] else 3) %}
+{% set body %}
+  {% if w == 'workday' %}{% include 'main/widgets/workday.html' %}
+  {% elif w == 'today_progress' %}{% include 'main/widgets/today_progress.html' %}
+  {% elif w == 'quick_start' %}{% include 'main/widgets/quick_start.html' %}
+  {% elif w == 'recent_entries' %}{% include 'main/widgets/recent_entries.html' %}
+  {% elif w == 'insights' %}{% include 'main/widgets/insights.html' %}
+  {% elif w == 'quick_log' %}{% include 'main/widgets/quick_log.html' %}
+  {% elif w == 'weekly_goal' %}{% include 'main/widgets/weekly_goal.html' %}
+  {% elif w == 'tasks_due_today' %}{% include 'main/widgets/tasks_due_today.html' %}
+  {% elif w == 'upcoming_deadlines' %}{% include 'main/widgets/upcoming_deadlines.html' %}
+  {% elif w == 'time_by_project' %}{% include 'main/widgets/time_by_project.html' %}
+  {% elif w == 'top_projects' %}{% include 'main/widgets/top_projects.html' %}
+  {% elif w == 'recent_activity' %}{% include 'main/widgets/recent_activity.html' %}
+  {% elif w == 'support' %}{% include 'main/widgets/support.html' %}
+  {% endif %}
+{% endset %}
+{% set is_empty = 'data-dashboard-widget' not in body %}
+<div class="grid-stack-item"
+     gs-id="{{ w }}"
+     {% if item %}gs-x="{{ item.x }}" gs-y="{{ item.y }}" gs-w="{{ item.w }}" gs-h="{{ item.h }}"{% endif %}
+     gs-min-w="{{ min_w }}"
+     {% if is_empty %}data-grid-empty="1"{% endif %}>
+  <div class="grid-stack-item-content">
+    <div class="dashboard-grid-inner">
+      <div class="dashboard-grid-chrome dashboard-grid-drag-handle" title="{{ _('Drag to move') }}">
+        <i class="fas fa-grip-vertical text-xs opacity-60" aria-hidden="true"></i>
+        <span class="dashboard-grid-chrome-label">{{ grid_labels.get(w, w) }}</span>
+        <button type="button" class="dashboard-grid-remove" data-widget-id="{{ w }}" aria-label="{{ _('Remove widget') }}" title="{{ _('Remove') }}">
+          <i class="fas fa-times text-xs" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="dashboard-grid-body">
+        {% if is_empty %}
+        <div class="dashboard-grid-empty rounded-xl border border-dashed border-border-light dark:border-border-dark bg-card-light/60 dark:bg-card-dark/60 px-4 py-5 text-sm text-text-muted-light dark:text-text-muted-dark">
+          {{ _('Nothing to show right now. This widget appears on your dashboard when it has data.') }}
+        </div>
+        {% else %}
+        {{ body }}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>

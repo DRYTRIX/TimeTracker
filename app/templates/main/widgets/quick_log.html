@@ -1,0 +1,59 @@
+{# Main dashboard widget: quick_log #}
+<!-- Quick Log Time -->
+<div class="bg-card-light dark:bg-card-dark rounded-tt border border-border-light dark:border-border-dark dashboard-widget" data-dashboard-widget="quick_log">
+            <button type="button" id="quickLogToggle" class="w-full flex items-center justify-between p-4 text-left hover:bg-background-light dark:hover:bg-background-dark rounded-tt transition-colors" aria-expanded="false" aria-controls="quickLogPanel">
+                <div class="flex items-center gap-3">
+                    <div class="bg-primary/10 dark:bg-primary/20 p-3 rounded-lg">
+                        <i class="fas fa-plus-circle text-primary text-xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-semibold text-text-light dark:text-text-dark">{{ _('Log Time') }}</h2>
+                        <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Record past hours without starting a timer') }}</p>
+                    </div>
+                </div>
+                <i class="fas fa-chevron-down text-text-muted-light dark:text-text-muted-dark transition-transform" id="quickLogChevron"></i>
+            </button>
+            <div id="quickLogPanel" class="hidden px-4 pb-4 border-t border-border-light dark:border-border-dark">
+                <form id="quickLogForm" class="pt-4 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="quickLogDuration" class="form-label">{{ _('Duration') }} *</label>
+                            <input type="text" id="quickLogDuration" name="duration" class="form-input w-full" placeholder="{{ _('e.g. 2h 30m or 2.5') }}" required autocomplete="off">
+                            <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Hours and minutes, or decimal hours') }}</p>
+                        </div>
+                        <div>
+                            <label for="quickLogDate" class="form-label">{{ _('Date') }}</label>
+                            <input type="date" id="quickLogDate" name="date" class="form-input w-full" value="{{ today_date.strftime('%Y-%m-%d') }}">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="quickLogProject" class="form-label">{{ _('Project') }} *</label>
+                            <select id="quickLogProject" name="project_id" class="form-input w-full" required>
+                                <option value="">{{ _('Select a project') }}</option>
+                                {% for project in active_projects %}
+                                <option value="{{ project.id }}">{{ project.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="quickLogTask" class="form-label">{{ _('Task (optional)') }}</label>
+                            <select id="quickLogTask" name="task_id" class="form-input w-full">
+                                <option value="">{{ _('No task') }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="quickLogNotes" class="form-label">{{ _('Notes (optional)') }}</label>
+                        <textarea id="quickLogNotes" name="notes" class="form-input w-full" rows="2" placeholder="{{ _('What did you work on?') }}"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" id="quickLogCancel" class="btn btn-secondary btn-sm">{{ _('Cancel') }}</button>
+                        <button type="submit" id="quickLogSubmit" class="btn btn-primary btn-sm">
+                            <i class="fas fa-save mr-1"></i>{{ _('Log Time') }}
+                        </button>
+                    </div>
+                    <p id="quickLogError" class="hidden text-sm text-red-600 dark:text-red-400"></p>
+                </form>
+            </div>
+        </div>
