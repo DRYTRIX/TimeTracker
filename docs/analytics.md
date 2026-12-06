@@ -24,8 +24,10 @@ See [telemetry-architecture.md](telemetry-architecture.md). The census service i
 ## Configuration
 
 ```bash
-# Opt-in install census (also toggle in Admin → Settings / Usage statistics)
-ENABLE_TELEMETRY=true
+# Prefer Admin → Settings / Usage statistics for opt-in.
+# Optional ops override / kill-switch (when set, overrides UI preference):
+# ENABLE_TELEMETRY=true
+# ENABLE_TELEMETRY=false
 
 # Optional error monitoring
 SENTRY_DSN=

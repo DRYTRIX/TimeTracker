@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 
+- **Census consent v2 re-ask** — Admins who previously declined anonymous usage statistics (or never answered after the opt-in switch) see the share card again once. Installs already sharing are not prompted. Compose no longer injects `ENABLE_TELEMETRY=false` by default, so Admin → Usage statistics opt-in works without an env override; set `ENABLE_TELEMETRY` only as an ops kill-switch. Toggle also syncs `Settings.allow_analytics`.
 - **Census re-consent for legacy installs** — After the switch from always-on base telemetry to an opt-in census, upgrades that still had `telemetry_enabled: false` stopped reporting. Admins on those installs see a one-time card to share anonymous usage statistics (or decline). Consent is stamped with `census_consent_version` so the prompt does not return. Opting in (or enabling under Admin → Usage statistics) sends a census ping immediately; startups that already sent `first_seen` also send a heartbeat so installs appear without waiting for the daily job.
 - **Declarative `data-confirm` dialogs** — Shared `ttConfirm` / `ttAlert` gain a capture-phase handler for `data-confirm` on forms, links and buttons; client portal and kiosk load `confirm-dialog.js`. CI guard `scripts/check_native_dialogs.py` and Playwright smoke `tests/e2e/confirm-dialog.spec.mjs`.
 

@@ -99,8 +99,9 @@ services:
       - ENABLE_TRACING=${ENABLE_TRACING:-true}
       - ENABLE_METRICS=${ENABLE_METRICS:-true}
       - OTEL_METRICS_EXPORT_INTERVAL_MS=${OTEL_METRICS_EXPORT_INTERVAL_MS:-60000}
-      # Opt-in anonymous install census (also toggle in Admin). Official images embed CENSUS_URL.
-      - ENABLE_TELEMETRY=${ENABLE_TELEMETRY:-false}
+      # Opt-in anonymous install census: leave unset so Admin/setup preference applies.
+      # Set ENABLE_TELEMETRY=true|false only as an ops override/kill-switch.
+      # Official images embed CENSUS_URL.
       # Optional salt for local fingerprint helpers. Generate: openssl rand -hex 32
       - TELE_SALT=${TELE_SALT:-}
       # AI helper (off by default; use Compose profile "ai" for bundled Ollama or set AI_ENABLED=true for external API)

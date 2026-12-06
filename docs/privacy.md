@@ -75,7 +75,7 @@ When enabled, sends error reports to Sentry.
 **Access:** Team members with Sentry access
 
 #### 4. Install census - Optional & Opt-In
-**Default:** Disabled (setup wizard / Admin → Usage statistics / `ENABLE_TELEMETRY`)  
+**Default:** Disabled (setup wizard / Admin → Usage statistics; leave `ENABLE_TELEMETRY` unset unless you need an ops override)  
 **Purpose:** Anonymous active-install counts and version/platform mix for the TimeTracker project.
 
 **Data collected (no PII):**
@@ -165,7 +165,7 @@ Data automatically expires based on retention settings.
 Use Sentry's data deletion features or contact support.
 
 #### Install census
-Set `ENABLE_TELEMETRY=false` (or disable in Admin) to stop sending. Idle census rows expire after ~60 days; contact the project with your `install_id` for earlier deletion.
+Disable in Admin → Usage statistics (or set `ENABLE_TELEMETRY=false` as an ops kill-switch) to stop sending. Idle census rows expire after ~60 days; contact the project with your `install_id` for earlier deletion.
 
 ### 4. Export Your Data
 All data can be exported:

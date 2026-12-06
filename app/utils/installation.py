@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Dict, Optional
 
 # Bump when the meaning of census/telemetry consent changes and existing
-# installs should be asked again (e.g. always-on base telemetry -> opt-in census).
-CENSUS_CONSENT_VERSION = 1
+# installs should be asked again (e.g. always-on base telemetry -> opt-in census,
+# or a deliberate re-ask of installs that previously declined).
+CENSUS_CONSENT_VERSION = 2
 
 
 class InstallationConfig:
@@ -172,14 +173,18 @@ class InstallationConfig:
     def needs_census_consent(self) -> bool:
         """
         True when this install completed setup under an older consent model
-        and has not yet answered the current census opt-in prompt.
+        (or a prior decline) and has not yet answered the current census opt-in
+        prompt while sharing is still off.
 
-        Suppressed when ENABLE_TELEMETRY is set in the environment (tests/ops override).
+        Suppressed when ENABLE_TELEMETRY is set in the environment (tests/ops override),
+        or when the install is already sharing usage statistics.
         """
         if os.getenv("ENABLE_TELEMETRY") is not None:
             return False
         data = self._load_config()
         if not data.get("setup_complete", False):
+            return False
+        if data.get("telemetry_enabled", False):
             return False
         try:
             version = int(data.get("census_consent_version", 0) or 0)

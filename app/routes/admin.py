@@ -1547,6 +1547,17 @@ def toggle_telemetry():
 
     installation_config.set_census_consent(new_state)
 
+    # Keep Settings.allow_analytics in sync when the column exists
+    try:
+        settings_obj = Settings.get_settings()
+        if hasattr(settings_obj, "allow_analytics"):
+            settings_obj.allow_analytics = new_state
+            if settings_obj not in db.session:
+                db.session.add(settings_obj)
+            safe_commit("admin_telemetry_toggle")
+    except Exception as e:
+        safe_log(current_app.logger, "debug", "Could not sync allow_analytics on toggle: %s", e)
+
     if new_state:
         try:
             from app.utils.telemetry import send_census_on_opt_in
