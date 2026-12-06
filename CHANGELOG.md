@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [5.24.0] - 2026-12-06
 ### Added
 
 - **Census consent v2 re-ask** — Admins who previously declined anonymous usage statistics (or never answered after the opt-in switch) see the share card again once. Installs already sharing are not prompted. Compose no longer injects `ENABLE_TELEMETRY=false` by default, so Admin → Usage statistics opt-in works without an env override; set `ENABLE_TELEMETRY` only as an ops kill-switch. Toggle also syncs `Settings.allow_analytics`.
