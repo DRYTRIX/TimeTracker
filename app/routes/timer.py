@@ -339,11 +339,12 @@ def start_timer():
 
     from app.utils.billable import resolve_billable_for_ids
 
-    timer_billable, _, _ = resolve_billable_for_ids(
+    # Do not unpack into "_" — that shadows flask_babel.gettext as _
+    timer_billable = resolve_billable_for_ids(
         project_id=project_id if project_id else None,
         client_id=client_id if client_id and not project_id else None,
         requested=None,
-    )
+    )[0]
     new_timer = TimeEntry(
         user_id=current_user.id,
         project_id=project_id if project_id else None,

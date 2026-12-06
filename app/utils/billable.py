@@ -82,12 +82,13 @@ def resolve_billable_for_ids(
     requested: Optional[bool] = None,
 ) -> Tuple[bool, Optional[object], Optional[object]]:
     """Load project/client by id and resolve billable. Returns (billable, project, client)."""
+    from app import db
     from app.models import Client, Project
 
-    project = Project.query.get(project_id) if project_id else None
+    project = db.session.get(Project, project_id) if project_id else None
     client = None
     if client_id:
-        client = Client.query.get(client_id)
+        client = db.session.get(Client, client_id)
     elif project is not None:
         client = getattr(project, "client_obj", None)
 
