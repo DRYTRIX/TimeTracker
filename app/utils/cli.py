@@ -60,7 +60,15 @@ def register_cli_commands(app):
             click.echo(f"User {username} already exists")
             return
 
+        from app.models import Role
+
         user = User(username=username, role="admin")
+        super_admin_role = Role.query.filter_by(name="super_admin").first()
+        admin_role = Role.query.filter_by(name="admin").first()
+        if super_admin_role:
+            user.roles.append(super_admin_role)
+        elif admin_role:
+            user.roles.append(admin_role)
         db.session.add(user)
         db.session.commit()
         click.echo(f"Created admin user: {username}")

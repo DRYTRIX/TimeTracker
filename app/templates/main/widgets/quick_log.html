@@ -32,7 +32,7 @@
                             <select id="quickLogProject" name="project_id" class="form-input w-full" required>
                                 <option value="">{{ _('Select a project') }}</option>
                                 {% for project in active_projects %}
-                                <option value="{{ project.id }}">{{ project.name }}</option>
+                                <option value="{{ project.id }}" data-billable="{{ 'true' if project.billable and (not project.client_obj or project.client_obj.billable) else 'false' }}">{{ project.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>

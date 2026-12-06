@@ -731,13 +731,15 @@
                 }
                 // send the day and the hours; the server places the entry after that day's
                 // last entry (a fixed 12:00 end made every second entry of a day overlap)
+                var projectOpt = projectSelect.options[projectSelect.selectedIndex];
+                var projectBillable = !projectOpt || projectOpt.getAttribute('data-billable') !== 'false';
                 var payload = {
                     project_id: parseInt(projectId, 10),
                     task_id: taskSelect && taskSelect.value ? parseInt(taskSelect.value, 10) : null,
                     date: dateVal,
                     duration_seconds: durationSec,
                     notes: (document.getElementById('quickLogNotes').value || '').trim() || null,
-                    billable: true
+                    billable: projectBillable
                 };
                 var submitBtn = document.getElementById('quickLogSubmit');
                 if (submitBtn) submitBtn.disabled = true;

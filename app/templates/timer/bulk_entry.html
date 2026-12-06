@@ -135,7 +135,7 @@
                                             data-search-placeholder="{{ _('Type to search projects…') }}">
                                         <option value="">{{ _('Select a project') }}</option>
                                         {% for project in projects %}
-                                            <option value="{{ project.id }}" data-client-id="{{ project.client_id }}" data-parent-id="{{ project.client_id }}" {% if selected_project_id and (selected_project_id|string) == (project.id|string) %}selected{% endif %}>{{ project.name }}</option>
+                                            <option value="{{ project.id }}" data-client-id="{{ project.client_id }}" data-parent-id="{{ project.client_id }}" data-billable="{{ 'true' if project.billable and (not project.client_obj or project.client_obj.billable) else 'false' }}" data-client-billable="{{ 'true' if not project.client_obj or project.client_obj.billable else 'false' }}" {% if selected_project_id and (selected_project_id|string) == (project.id|string) %}selected{% endif %}>{{ project.name }}</option>
                                         {% endfor %}
                                     </select>
                                     <div class="form-text">{{ _('Filtered by client. Required for bulk entries.') }}</div>
@@ -248,6 +248,7 @@
                                         <input class="form-check-input" type="checkbox" id="billable" name="billable" {% if request.form.get('billable') %}checked{% else %}checked{% endif %}>
                                         <span class="ms-2 text-muted small">{{ _('Include in invoices') }}</span>
                                     </div>
+                                    <p id="billableLockedHint" class="text-xs text-amber-600 dark:text-amber-400 mt-1 hidden">{{ _('This client is non-billable; time entries cannot be marked billable.') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -516,6 +517,39 @@ document.addEventListener('DOMContentLoaded', function() {
         loadTasksForProject(projectSelect.value);
     }
 
+    const billableCheckbox = document.getElementById('billable');
+    const billableLockedHint = document.getElementById('billableLockedHint');
+    function syncBillableFromSelection() {
+        if (!billableCheckbox) return;
+        let defaultBillable = true;
+        let locked = false;
+        if (projectSelect && projectSelect.value) {
+            const opt = projectSelect.options[projectSelect.selectedIndex];
+            if (opt) {
+                locked = opt.getAttribute('data-client-billable') === 'false';
+                defaultBillable = opt.getAttribute('data-billable') !== 'false';
+            }
+        } else if (clientSelect && clientSelect.value) {
+            if (clientSelect.tagName === 'SELECT') {
+                const opt = clientSelect.options[clientSelect.selectedIndex];
+                locked = opt && opt.getAttribute('data-billable') === 'false';
+                defaultBillable = !locked;
+            } else {
+                locked = clientSelect.getAttribute('data-billable') === 'false';
+                defaultBillable = !locked;
+            }
+        }
+        if (locked) {
+            billableCheckbox.checked = false;
+            billableCheckbox.disabled = true;
+            if (billableLockedHint) billableLockedHint.classList.remove('hidden');
+        } else {
+            billableCheckbox.disabled = false;
+            billableCheckbox.checked = defaultBillable;
+            if (billableLockedHint) billableLockedHint.classList.add('hidden');
+        }
+    }
+
     // Reload tasks when project changes
     if (projectSelect) {
         projectSelect.addEventListener('change', function() {
@@ -526,6 +560,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 taskSelect.setAttribute('data-selected-task-id', '');
             }
             loadTasksForProject(this.value);
+            syncBillableFromSelection();
         });
     }
 
@@ -538,6 +573,17 @@ document.addEventListener('DOMContentLoaded', function() {
             if (projectSelect.value && pid && pid !== cid) {
                 projectSelect.value = '';
                 try { projectSelect.dispatchEvent(new Event('change', { bubbles: true })); } catch (_) {}
+            }
+            syncBillableFromSelection();
+        });
+    }
+    syncBillableFromSelection();
+    const bulkForm = document.querySelector('form');
+    if (bulkForm && billableCheckbox) {
+        bulkForm.addEventListener('submit', function() {
+            if (billableCheckbox.disabled) {
+                billableCheckbox.disabled = false;
+                billableCheckbox.checked = false;
             }
         });
     }

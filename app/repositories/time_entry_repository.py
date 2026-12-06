@@ -171,6 +171,7 @@ class TimeEntryRepository(BaseRepository[TimeEntry]):
         task_id: Optional[int] = None,
         notes: Optional[str] = None,
         source: str = TimeEntrySource.AUTO.value,
+        billable: bool = True,
     ) -> TimeEntry:
         """Create a new timer (active time entry)"""
         from app.models.time_entry import local_now
@@ -184,6 +185,7 @@ class TimeEntryRepository(BaseRepository[TimeEntry]):
             start_time=now,
             notes=notes,
             source=source,
+            billable=billable,
         )
         entry.last_heartbeat_at = now
         db.session.add(entry)

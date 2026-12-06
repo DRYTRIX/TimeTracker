@@ -126,6 +126,8 @@ def settings():
             if theme_preference in ["light", "dark", None, ""]:
                 current_user.theme_preference = theme_preference if theme_preference else None
 
+            current_user.expand_time_entry_details = "expand_time_entry_details" in request.form
+
             # Regional settings
             timezone = request.form.get("timezone")
             if timezone is not None:
