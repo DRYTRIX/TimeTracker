@@ -174,6 +174,8 @@ class TimeTrackingService:
         if project_id:
             client_id = None
 
+        project = None
+        client = None
         if project_id:
             project = self.project_repo.get_by_id(project_id)
             if not project:
@@ -226,6 +228,10 @@ class TimeTrackingService:
         if err:
             return err
 
+        from app.utils.billable import resolve_default_billable
+
+        timer_billable = resolve_default_billable(client=client, project=project, requested=None)
+
         timer = self.time_entry_repo.create_timer(
             user_id=user_id,
             project_id=project_id,
@@ -233,6 +239,7 @@ class TimeTrackingService:
             task_id=task_id,
             notes=notes,
             source=TimeEntrySource.AUTO.value,
+            billable=timer_billable,
         )
 
         commit_data = {"user_id": user_id}
@@ -530,6 +537,7 @@ class TimeTrackingService:
             client_id = None
 
         # Validate project if provided
+        project = None
         if project_id:
             project = self.project_repo.get_by_id(project_id)
             if not project:
@@ -551,6 +559,7 @@ class TimeTrackingService:
             project.touch_last_used()
 
         # Validate client if provided
+        client = None
         if client_id:
             from app.repositories import ClientRepository
 
@@ -566,6 +575,14 @@ class TimeTrackingService:
                     "message": "Tasks can only be assigned to project-based time entries",
                     "error": "task_not_allowed",
                 }
+
+        from app.utils.billable import resolve_default_billable
+
+        billable = resolve_default_billable(
+            client=client,
+            project=project,
+            requested=billable,
+        )
 
         # Validate time entry requirements (task, description) - skip for imports
         if not skip_entry_requirements:
@@ -860,7 +877,17 @@ class TimeTrackingService:
         if tags is not None:
             entry.tags = tags
         if billable is not None:
-            entry.billable = billable
+            from app.utils.billable import resolve_default_billable
+
+            entry_project = entry.project if entry.project_id else None
+            entry_client = entry.client if entry.client_id else None
+            if entry_project is not None and entry_client is None:
+                entry_client = getattr(entry_project, "client_obj", None)
+            entry.billable = resolve_default_billable(
+                client=entry_client,
+                project=entry_project,
+                requested=billable,
+            )
         if paid is not None:
             entry.paid = paid
             # Clear invoice number if marking as unpaid

@@ -119,7 +119,7 @@
                                     {% if not selected_client_id %}disabled{% endif %}>
                                 <option value="">{{ _('Select a project (optional)') }}</option>
                                 {% for project in projects %}
-                                <option value="{{ project.id }}" data-client-id="{{ project.client_id }}" data-parent-id="{{ project.client_id }}" {% if selected_project_id == project.id %}selected{% endif %}>{{ project.name }}</option>
+                                <option value="{{ project.id }}" data-client-id="{{ project.client_id }}" data-parent-id="{{ project.client_id }}" data-billable="{{ 'true' if project.billable and (not project.client_obj or project.client_obj.billable) else 'false' }}" data-client-billable="{{ 'true' if not project.client_obj or project.client_obj.billable else 'false' }}" {% if selected_project_id == project.id %}selected{% endif %}>{{ project.name }}</option>
                                 {% endfor %}
                             </select>
                             <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Pick a client first, then choose one of their projects. Leave empty for a client-only entry.') }}</p>
@@ -191,7 +191,8 @@
             {# Progressive disclosure: notes / tags / billable #}
             {% set _require_notes = getattr(settings, 'time_entry_require_description', false) %}
             {% set _has_more_prefill = (prefill_notes or '')|trim or (prefill_tags or '')|trim %}
-            <details class="group rounded-xl border border-border-light dark:border-border-dark"{% if _require_notes or _has_more_prefill %} open{% endif %}>
+            {% set _expand_details = getattr(current_user, 'expand_time_entry_details', false) %}
+            <details class="group rounded-xl border border-border-light dark:border-border-dark"{% if _require_notes or _has_more_prefill or _expand_details %} open{% endif %}>
                 <summary class="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3 select-none">
                     <span class="text-sm font-semibold text-text-light dark:text-text-dark uppercase tracking-wide flex items-center gap-2">
                         <i class="fas fa-align-left text-primary"></i>{{ _('More details') }}
@@ -216,6 +217,7 @@
                                 <input type="checkbox" id="billable" name="billable" class="h-5 w-5 rounded border-gray-300 text-primary focus:ring-0" {% if prefill_billable is not defined or prefill_billable %}checked{% endif %}>
                                 <label for="billable" class="text-sm font-medium text-text-light dark:text-text-dark">{{ _('Billable') }}</label>
                             </div>
+                            <p id="billableLockedHint" class="text-xs text-amber-600 dark:text-amber-400 hidden">{{ _('This client is non-billable; time entries cannot be marked billable.') }}</p>
                         </div>
                     </div>
                 </div>
@@ -454,9 +456,42 @@ document.addEventListener('DOMContentLoaded', async function(){
     const projectSelect = document.getElementById('project_id');
     const clientSelect = document.getElementById('client_id');
     const taskSelect = document.getElementById('task_id');
+    const billableCheckbox = document.getElementById('billable');
+    const billableLockedHint = document.getElementById('billableLockedHint');
     const noTaskText = {{ _('No task')|tojson }};
     const failedToLoadTasksText = {{ _('Failed to load tasks')|tojson }};
     const scriptRoot = {{ request.script_root|default('')|tojson }};
+
+    function syncBillableFromSelection() {
+        if (!billableCheckbox) return;
+        let defaultBillable = true;
+        let locked = false;
+        if (projectSelect && projectSelect.value) {
+            const opt = projectSelect.options[projectSelect.selectedIndex];
+            if (opt) {
+                locked = opt.getAttribute('data-client-billable') === 'false';
+                defaultBillable = opt.getAttribute('data-billable') !== 'false';
+            }
+        } else if (clientSelect && clientSelect.value) {
+            if (clientSelect.tagName === 'SELECT') {
+                const opt = clientSelect.options[clientSelect.selectedIndex];
+                locked = opt && opt.getAttribute('data-billable') === 'false';
+                defaultBillable = !locked;
+            } else {
+                locked = clientSelect.getAttribute('data-billable') === 'false';
+                defaultBillable = !locked;
+            }
+        }
+        if (locked) {
+            billableCheckbox.checked = false;
+            billableCheckbox.disabled = true;
+            if (billableLockedHint) billableLockedHint.classList.remove('hidden');
+        } else {
+            billableCheckbox.disabled = false;
+            billableCheckbox.checked = defaultBillable;
+            if (billableLockedHint) billableLockedHint.classList.add('hidden');
+        }
+    }
 
     // Hierarchy: project auto-fills client; client clears mismatched project
     if (projectSelect && taskSelect) {
@@ -470,6 +505,7 @@ document.addEventListener('DOMContentLoaded', async function(){
                 }
             }
             loadTasks(projectId);
+            syncBillableFromSelection();
         });
     }
 
@@ -506,6 +542,17 @@ document.addEventListener('DOMContentLoaded', async function(){
                         try { projectSelect.dispatchEvent(new Event('change', { bubbles: true })); } catch (_) {}
                     }
                 }
+            }
+            syncBillableFromSelection();
+        });
+    }
+    syncBillableFromSelection();
+    const manualEntryForm = document.querySelector('form');
+    if (manualEntryForm && billableCheckbox) {
+        manualEntryForm.addEventListener('submit', function() {
+            if (billableCheckbox.disabled) {
+                billableCheckbox.disabled = false;
+                billableCheckbox.checked = false;
             }
         });
     }

@@ -130,8 +130,12 @@ def ensure_bootstrap_users(app: Flask) -> None:
                 admin_user.set_password(bootstrap_password)
                 admin_user.password_change_required = True
 
+                # Bootstrap as super_admin so they can promote other full admins in the UI.
+                super_admin_role = Role.query.filter_by(name="super_admin").first()
                 admin_role = Role.query.filter_by(name="admin").first()
-                if admin_role:
+                if super_admin_role:
+                    admin_user.roles.append(super_admin_role)
+                elif admin_role:
                     admin_user.roles.append(admin_role)
 
                 db.session.add(admin_user)
@@ -140,6 +144,60 @@ def ensure_bootstrap_users(app: Flask) -> None:
                     f"Created default admin user: {admin_username} "
                     "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
                 )
+
+        ensure_super_admin_exists(app)
+
+
+def ensure_super_admin_exists(app: Flask) -> None:
+    """Heal installs that have admins but no Super Admin (cannot promote others via UI)."""
+    from app import db
+    from app.models import Role, User
+
+    if app.config.get("DEMO_MODE"):
+        return
+
+    super_admin_role = Role.query.filter_by(name="super_admin").first()
+    if not super_admin_role:
+        return
+
+    # Already have at least one super admin
+    existing = (
+        User.query.join(User.roles)
+        .filter(Role.name == "super_admin", User.is_active.is_(True))
+        .first()
+    )
+    if existing:
+        return
+
+    admin_usernames = [u.strip().lower() for u in (app.config.get("ADMIN_USERNAMES") or ["admin"]) if u.strip()]
+    candidate = None
+    for username in admin_usernames:
+        candidate = User.query.filter_by(username=username, is_active=True).first()
+        if candidate:
+            break
+
+    if candidate is None:
+        # Fall back to lowest-id user with admin RBAC or legacy role=admin
+        q = User.query.filter(User.is_active.is_(True)).order_by(User.id.asc())
+        for user in q:
+            role_names = {r.name for r in (user.roles or [])}
+            if "admin" in role_names or user.role == "admin":
+                candidate = user
+                break
+
+    if candidate is None:
+        return
+
+    if super_admin_role not in candidate.roles:
+        candidate.roles.append(super_admin_role)
+        # Keep legacy admin flag for compatibility
+        if candidate.role != "admin":
+            candidate.role = "admin"
+        db.session.commit()
+        print(
+            f"Promoted '{candidate.username}' to super_admin "
+            "(no Super Admin was present; required to assign Admin roles in the UI)"
+        )
 
 
 def bootstrap_database(app: Flask, *, re_raise: bool = False) -> None:

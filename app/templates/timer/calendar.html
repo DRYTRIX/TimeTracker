@@ -150,7 +150,8 @@
           <select class="form-input" id="createProject" required>
             <option value="">{{ _('Select a project...') }}</option>
             {% for p in projects %}
-            <option value="{{ p.id }}">{{ p.name }} ({{ p.client.name if p.client else 'No Client' }})</option>
+            {% set _cal_client = p.client_obj or p.client %}
+            <option value="{{ p.id }}" data-billable="{{ 'true' if p.billable and (not _cal_client or _cal_client.billable) else 'false' }}" data-client-billable="{{ 'true' if not _cal_client or _cal_client.billable else 'false' }}">{{ p.name }} ({{ _cal_client.name if _cal_client else 'No Client' }})</option>
             {% endfor %}
           </select>
         </div>
@@ -199,6 +200,7 @@
           <label class="form-check-label" for="createBillable">
             {{ _('Billable') }}
           </label>
+          <p id="createBillableLockedHint" class="text-xs text-amber-600 dark:text-amber-400 mt-1 hidden">{{ _('This client is non-billable; time entries cannot be marked billable.') }}</p>
         </div>
       </div>
       <div class="event-modal-footer">
@@ -617,8 +619,28 @@ document.addEventListener('DOMContentLoaded', function() {
     await createEvent();
   });
 
+  function syncCreateBillableFromProject() {
+    const select = document.getElementById('createProject');
+    const checkbox = document.getElementById('createBillable');
+    const hint = document.getElementById('createBillableLockedHint');
+    if (!select || !checkbox) return;
+    const opt = select.options[select.selectedIndex];
+    const locked = opt && opt.value && opt.getAttribute('data-client-billable') === 'false';
+    const defaultBillable = !opt || !opt.value || opt.getAttribute('data-billable') !== 'false';
+    if (locked) {
+      checkbox.checked = false;
+      checkbox.disabled = true;
+      if (hint) hint.classList.remove('hidden');
+    } else {
+      checkbox.disabled = false;
+      checkbox.checked = defaultBillable;
+      if (hint) hint.classList.add('hidden');
+    }
+  }
+
   document.getElementById('createProject').addEventListener('change', (e) => {
     loadTasksForProject(e.target.value, 'create');
+    syncCreateBillableFromProject();
   });
 
   // Filter Project Change

@@ -87,6 +87,11 @@ class User(UserMixin, db.Model):
     time_format = db.Column(db.String(10), default=None, nullable=True)  # None = use system default
     week_start_day = db.Column(db.Integer, default=1, nullable=False)  # 0=Sunday, 1=Monday, etc.
 
+    # Time entry UI preferences
+    expand_time_entry_details = db.Column(
+        db.Boolean, default=False, nullable=False
+    )  # Expand "More details" (notes/tags/billable) by default
+
     # Time rounding preferences
     time_rounding_enabled = db.Column(db.Boolean, default=True, nullable=False)  # Enable/disable time rounding
     time_rounding_minutes = db.Column(db.Integer, default=1, nullable=False)  # Rounding interval: 1, 5, 10, 15, 30, 60

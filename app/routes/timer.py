@@ -337,6 +337,13 @@ def start_timer():
         return _redirect_after_start_error()
     start_time = resolved_start if resolved_start is not None else now_local
 
+    from app.utils.billable import resolve_billable_for_ids
+
+    timer_billable, _, _ = resolve_billable_for_ids(
+        project_id=project_id if project_id else None,
+        client_id=client_id if client_id and not project_id else None,
+        requested=None,
+    )
     new_timer = TimeEntry(
         user_id=current_user.id,
         project_id=project_id if project_id else None,
@@ -345,6 +352,7 @@ def start_timer():
         start_time=start_time,
         notes=notes if notes else None,
         source="auto",
+        billable=timer_billable,
     )
 
     db.session.add(new_timer)
