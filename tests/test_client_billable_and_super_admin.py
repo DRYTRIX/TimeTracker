@@ -8,11 +8,7 @@ from app import db
 from app.models import Client, Project, Role, User
 from app.models.time_entry import local_now
 from app.services import ProjectService, TimeTrackingService
-from app.utils.billable import (
-    cascade_projects_non_billable,
-    enforce_project_billable,
-    resolve_default_billable,
-)
+from app.utils.billable import cascade_projects_non_billable, enforce_project_billable, resolve_default_billable
 from app.utils.database_bootstrap import ensure_super_admin_exists
 
 

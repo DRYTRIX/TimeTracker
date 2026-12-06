@@ -161,11 +161,7 @@ def ensure_super_admin_exists(app: Flask) -> None:
         return
 
     # Already have at least one super admin
-    existing = (
-        User.query.join(User.roles)
-        .filter(Role.name == "super_admin", User.is_active.is_(True))
-        .first()
-    )
+    existing = User.query.join(User.roles).filter(Role.name == "super_admin", User.is_active.is_(True)).first()
     if existing:
         return
 

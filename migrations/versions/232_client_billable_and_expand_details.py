@@ -29,9 +29,7 @@ def upgrade():
 
     if "clients" in tables and not _has_column(inspector, "clients", "billable"):
         with op.batch_alter_table("clients", schema=None) as batch_op:
-            batch_op.add_column(
-                sa.Column("billable", sa.Boolean(), nullable=False, server_default=sa.true())
-            )
+            batch_op.add_column(sa.Column("billable", sa.Boolean(), nullable=False, server_default=sa.true()))
 
     inspector = inspect(bind)
     if "users" in tables and not _has_column(inspector, "users", "expand_time_entry_details"):
