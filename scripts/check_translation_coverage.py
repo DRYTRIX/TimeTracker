@@ -27,10 +27,12 @@ TRANSLATIONS_DIR = Path("translations")
 #: Locale that *is* the source language; its msgstr values are empty by design.
 SOURCE_LOCALE = "en"
 
-#: Current floor. Deliberately just below today's worst locale (fi, 55.0%) so CI is
-#: green on introduction and can only ratchet upward. Raise it as Crowdin work lands;
-#: never lower it without a deliberate decision.
-DEFAULT_MIN_COVERAGE = 54.0
+#: Current floor. Just below today's worst locale after the 2026-12 catalog restore
+#: (fi ≈ 46.9% of ~7.2k strings; more msgids were extracted than the prior wipe-era
+#: catalogs held). Raise it as Crowdin work lands; never lower without a deliberate
+#: decision. Pair with ``check_translation_catalogs.py`` so a wiped catalog fails CI
+#: even if coverage math looks fine.
+DEFAULT_MIN_COVERAGE = 46.0
 
 #: Entry separator in a .po file is a blank line.
 ENTRY_RE = re.compile(r"\n\s*\n")

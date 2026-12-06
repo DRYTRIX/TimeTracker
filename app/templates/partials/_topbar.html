@@ -4,10 +4,6 @@
                 <button id="mobileSidebarBtn" class="tt-chrome-btn md:hidden shrink-0 w-10 h-10" aria-label="{{ _('Open sidebar') }}" type="button">
                     <i class="fas fa-bars text-lg"></i>
                 </button>
-                <!-- Desktop expand when sidebar is collapsed (shown via .sidebar-collapsed CSS) -->
-                <button id="desktopSidebarBtn" type="button" class="tt-chrome-btn shrink-0 w-10 h-10" aria-label="{{ _('Expand sidebar') }}" title="{{ _('Expand sidebar') }}">
-                    <i class="fas fa-angles-right text-lg" aria-hidden="true"></i>
-                </button>
 
                 <!-- Mobile search → command palette -->
                 <button type="button" class="tt-chrome-btn sm:hidden shrink-0 w-10 h-10" onclick="window.openCommandPalette?.()" aria-label="{{ _('Search') }}" title="{{ _('Search') }}">
@@ -62,7 +58,9 @@
                                 {% if is_module_enabled('team_chat') %}
                                 <li role="none">
                                     <button type="button" role="menuitem" onclick="if(typeof toggleChatWidget === 'function') { toggleChatWidget(); } else { openChatUserSelector(); }" class="tt-chrome-menu-item w-full text-left">
-                                        <i class="fas fa-comments w-4" aria-hidden="true"></i>{{ _('Chat') }}
+                                        <i class="fas fa-comments w-4" aria-hidden="true"></i>
+                                        <span class="flex-1 text-left">{{ _('Chat') }}</span>
+                                        <span id="topbarChatUnread" class="ml-auto bg-rose-500 text-white text-[10px] min-w-[1.1rem] h-4 px-1 rounded-full hidden items-center justify-center" aria-hidden="true">0</span>
                                     </button>
                                 </li>
                                 {% endif %}

@@ -263,9 +263,12 @@ class Config:
 
     # File upload settings
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
-    # UPLOAD_FOLDER should be an absolute path (default: /data/uploads)
+    # UPLOAD_FOLDER should be an absolute path (default: /data/uploads).
+    # When unset, honor DATA_DIR (e.g. Dockhold App storage) as {DATA_DIR}/uploads.
     # This path is used for storing uploaded files like receipts, avatars, logos, etc.
-    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "/data/uploads")
+    _data_dir = (os.getenv("DATA_DIR") or "").strip()
+    _upload_default = f"{_data_dir.rstrip('/')}/uploads" if _data_dir else "/data/uploads"
+    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", _upload_default)
 
     # CSRF protection
     WTF_CSRF_ENABLED = os.getenv("WTF_CSRF_ENABLED", "true").lower() == "true"

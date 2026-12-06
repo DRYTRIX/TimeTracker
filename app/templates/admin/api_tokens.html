@@ -402,14 +402,12 @@ function hideTokenDisplayModal() {
     location.reload();
 }
 
-function copyToken() {
+async function copyToken() {
     const input = document.getElementById('newTokenValue');
     input.select();
     document.execCommand('copy');
     const msg = {{ _('Token copied to clipboard!')|tojson }};
-    if (window.ttAlert) window.ttAlert(msg, { title: {{ _('Copied')|tojson }}, variant: 'info' });
-    else if (window.showAlert) window.showAlert(msg);
-    else window.alert(msg);
+    await window.ttAlert(msg, { title: {{ _('Copied')|tojson }}, variant: 'info' });
 }
 
 document.getElementById('createTokenForm').addEventListener('submit', async (e) => {
@@ -448,15 +446,11 @@ document.getElementById('createTokenForm').addEventListener('submit', async (e) 
             document.getElementById('tokenDisplayModal').classList.remove('hidden');
         } else {
             const msg = 'Error: ' + (result.error || 'Failed to create token');
-            if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-            else if (window.showAlert) window.showAlert(msg);
-            else window.alert(msg);
+            await window.ttAlert(msg, { variant: 'danger' });
         }
     } catch (error) {
         const msg = 'Error creating token: ' + error.message;
-        if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-        else if (window.showAlert) window.showAlert(msg);
-        else window.alert(msg);
+        await window.ttAlert(msg, { variant: 'danger' });
     }
 });
 
@@ -487,15 +481,11 @@ async function toggleToken(tokenId, isActive) {
             location.reload();
         } else {
             const msg = {{ _('Failed to toggle token')|tojson }};
-            if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-            else if (window.showAlert) window.showAlert(msg);
-            else window.alert(msg);
+            await window.ttAlert(msg, { variant: 'danger' });
         }
     } catch (error) {
         const msg = 'Error: ' + error.message;
-        if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-        else if (window.showAlert) window.showAlert(msg);
-        else window.alert(msg);
+        await window.ttAlert(msg, { variant: 'danger' });
     }
 }
 
@@ -526,15 +516,11 @@ async function deleteToken(tokenId) {
             location.reload();
         } else {
             const msg = {{ _('Failed to delete token')|tojson }};
-            if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-            else if (window.showAlert) window.showAlert(msg);
-            else window.alert(msg);
+            await window.ttAlert(msg, { variant: 'danger' });
         }
     } catch (error) {
         const msg = 'Error: ' + error.message;
-        if (window.ttAlert) window.ttAlert(msg, { variant: 'danger' });
-        else if (window.showAlert) window.showAlert(msg);
-        else window.alert(msg);
+        await window.ttAlert(msg, { variant: 'danger' });
     }
 }
 </script>

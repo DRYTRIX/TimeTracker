@@ -229,32 +229,35 @@ class TestInvoiceInventoryIntegration:
         db.session.add(invoice)
         db.session.flush()
 
+        db.session.commit()
+
         with client.session_transaction() as sess:
             sess["_user_id"] = str(test_user.id)
 
-        # Edit invoice to add stock item
+        # On the draft page: a line of Other items, then its stock item and warehouse
         response = client.post(
-            url_for("invoices.edit_invoice", invoice_id=invoice.id),
-            data={
-                "client_name": test_client.name,
-                "due_date": (datetime.utcnow().date() + timedelta(days=30)).strftime("%Y-%m-%d"),
-                "tax_rate": "0",
-                "description[]": ["Test Product"],
-                "quantity[]": ["5"],
-                "unit_price[]": ["25.00"],
-                "item_stock_item_id[]": [str(test_stock_item.id)],
-                "item_warehouse_id[]": [str(test_warehouse.id)],
-            },
-            follow_redirects=True,
+            url_for("invoices.draft_add_line", invoice_id=invoice.id),
+            data={"description": "Test Product", "quantity": "5", "unit_price": "0"},
+            headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
         )
+        assert response.status_code == 200, response.get_data(as_text=True)
+        item_id = response.get_json()["item_id"]
+        response = client.post(
+            url_for("invoices.draft_update_line", invoice_id=invoice.id, item_id=item_id),
+            data={"stock_item_id": str(test_stock_item.id), "warehouse_id": str(test_warehouse.id)},
+            headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"},
+        )
+        assert response.status_code == 200, response.get_data(as_text=True)
 
-        assert response.status_code == 200
-
-        # Check invoice item has stock_item_id
-        invoice_item = invoice.items.first()
-        if invoice_item:
-            assert invoice_item.stock_item_id == test_stock_item.id
-            assert invoice_item.is_stock_item is True
+        # The line is a stock item, priced from the stock item; no reservation is made
+        db.session.expire_all()
+        invoice_item = InvoiceItem.query.get(item_id)
+        assert invoice_item.stock_item_id == test_stock_item.id
+        assert invoice_item.warehouse_id == test_warehouse.id
+        assert invoice_item.is_stock_item is True
+        assert invoice_item.unit_price == Decimal("25.00")
+        assert response.get_json()["line"]["stock_left"] == "100.00 in stock"
+        assert StockReservation.query.filter_by(reservation_type="invoice", reservation_id=invoice.id).count() == 0
 
     def test_invoice_sent_reduces_stock(
         self, client, test_user, test_client, test_stock_item, test_warehouse, test_stock_with_quantity

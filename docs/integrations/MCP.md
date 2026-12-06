@@ -2,7 +2,7 @@
 
 TimeTracker ships an optional **MCP sidecar** so AI assistants (Cursor, Claude, ChatGPT, local agents) can read and write data under the same rules as the web UI and REST API.
 
-The server is a separate process (`mcp_server/`), not inside the gunicorn/eventlet worker. It calls `/api/v1` with a Bearer token.
+The server is a separate process (`mcp_server/`), not inside the gunicorn/gevent worker. It calls `/api/v1` with a Bearer token.
 
 ## Security model
 

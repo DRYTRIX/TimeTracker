@@ -92,10 +92,11 @@ import { commandScore } from 'cmdk/command-score';
         return;
       }
     } catch (_) {}
-    // Fallback: minimal alert-style feedback
     try {
-      // eslint-disable-next-line no-alert
-      alert(message);
+      if (typeof window.ttAlert === 'function') {
+        var variant = level === 'error' ? 'danger' : level === 'warning' ? 'warning' : 'info';
+        window.ttAlert(message, { variant: variant });
+      }
     } catch (_) {}
   }
 

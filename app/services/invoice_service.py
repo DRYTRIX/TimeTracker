@@ -2,6 +2,8 @@
 Service for invoice business logic.
 """
 
+import logging
+import os
 import time
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -487,10 +489,17 @@ class InvoiceService:
         except InvoiceTimeError as exc:
             # Roll back the in-memory status so the session stays consistent for the caller.
             invoice.status = previous_status
+            # The answer carries a code and a fixed text; the exception's own text goes to the log
+            from app.utils.error_handling import sanitize_log_value
+
+            logging.getLogger(__name__).warning(
+                "Invoice %s: time entries refused the status change to %s",
+                sanitize_log_value(invoice.id),
+                sanitize_log_value(new_status),
+                exc_info=True,
+            )
             return {
-                "success": False,
-                "error": getattr(exc, "code", "invoice_time_error"),
-                "message": str(exc),
+                **self._invoice_time_error_payload(exc),
                 "previous_status": previous_status,
                 "status": previous_status,
             }
@@ -517,6 +526,9 @@ class InvoiceService:
             new_status == "paid" and reduce_on_paid and previous_status != "paid"
         )
         if should_reduce_stock:
+            from app.utils.inventory_reservations import ensure_invoice_stock_reservations
+
+            warnings.extend(ensure_invoice_stock_reservations(invoice, reserved_by=actor_id))
             warnings.extend(self._reduce_stock_for_invoice(invoice, actor_id=actor_id))
 
         return {
@@ -1548,7 +1560,14 @@ class InvoiceService:
                 warnings.extend(lines.warnings)
         except InvoiceTimeError as exc:
             db.session.rollback()
-            return {"success": False, "error": exc.code, "message": str(exc)}
+            from app.utils.error_handling import sanitize_log_value
+
+            logging.getLogger(__name__).warning(
+                "Invoice unbilled for client %s failed",
+                sanitize_log_value(client_id),
+                exc_info=True,
+            )
+            return self._invoice_time_error_payload(exc)
 
         invoice.calculate_totals()
 

@@ -62,8 +62,12 @@ TEMPLATE_VARIABLES = [
     ("buyer.address", "Client address"),
     ("buyer.email", "Client e-mail"),
     ("buyer.bank_info", "Client bank details (client custom field bank_details)"),
-    ("rows", "Invoice lines: row.number, row.description, row.quantity, row.unit_price, row.total"),
-    ("show_hours", "True if any line has a quantity other than 1"),
+    (
+        "rows",
+        "Invoice lines: row.number, row.description, row.quantity, row.unit_price, row.total, row.kind "
+        "(time, manual_hours, manual, cost, goods, expense), row.is_hours (the line bills hours)",
+    ),
+    ("show_hours", "True if any line bills hours (row.is_hours)"),
     ("currency", "Invoice currency"),
     ("subtotal", "Subtotal"),
     ("tax_rate", "VAT rate, %"),
@@ -155,18 +159,28 @@ def _as_list(rel: Any) -> list:
 
 
 def _line_items(invoice) -> List[SimpleNamespace]:
-    """Items, extra goods and billed expenses as one list of rows."""
+    """Items, extra goods and billed expenses as one list of rows.
+
+    Each row says what it is: ``kind`` (an invoice line's own kind: ``time``, ``manual_hours``,
+    ``manual``, ``cost``; ``goods``; ``expense``) and ``is_hours`` (it bills hours), so a template
+    need not guess the unit from the quantity: a time line of exactly 1 hour is still hours.
+    """
+    from app.services.invoice_time_service import HOURS_LINE_KINDS
+
     rows: List[SimpleNamespace] = []
 
     items = _as_list(getattr(invoice, "items", None))
     items.sort(key=lambda i: (getattr(i, "position", 0) or 0, getattr(i, "id", 0) or 0))
     for item in items:
+        kind = getattr(item, "kind", None) or "manual"
         rows.append(
             SimpleNamespace(
                 description=getattr(item, "description", "") or "",
                 quantity=_to_decimal(getattr(item, "quantity", 1)),
                 unit_price=_to_decimal(getattr(item, "unit_price", 0)),
                 total=_to_decimal(getattr(item, "total_amount", 0)),
+                kind=kind,
+                is_hours=kind in HOURS_LINE_KINDS,
             )
         )
 
@@ -180,6 +194,8 @@ def _line_items(invoice) -> List[SimpleNamespace]:
                 quantity=_to_decimal(getattr(good, "quantity", 1)),
                 unit_price=_to_decimal(getattr(good, "unit_price", 0)),
                 total=_to_decimal(getattr(good, "total_amount", 0)),
+                kind="goods",
+                is_hours=False,
             )
         )
 
@@ -194,6 +210,8 @@ def _line_items(invoice) -> List[SimpleNamespace]:
                 quantity=Decimal("1"),
                 unit_price=amount,
                 total=amount,
+                kind="expense",
+                is_hours=False,
             )
         )
 
@@ -294,7 +312,7 @@ def build_context(invoice, settings=None) -> Dict[str, Any]:
         "buyer": _buyer(invoice),
         "payment_details": (payment_details or "").strip(),
         "rows": rows,
-        "show_hours": any(r.quantity != 1 for r in rows),
+        "show_hours": any(r.is_hours for r in rows),
         "currency": (getattr(invoice, "currency_code", None) or getattr(settings, "currency", None) or "EUR"),
         "subtotal": subtotal,
         "tax_rate": _to_decimal(getattr(invoice, "tax_rate", None)),

@@ -471,7 +471,7 @@ function submitBulkDelete() {
 
     const checkboxes = document.querySelectorAll('.per-diem-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('Please select at least one per diem claim to delete.');
+        ttAlert('Please select at least one per diem claim to delete.', {variant:'warning'});
         return;
     }
 
@@ -517,7 +517,7 @@ function submitBulkStatus() {
 
     const status = statusSelect.value;
     if (!status) {
-        alert('Please select a status');
+        ttAlert('Please select a status', {variant:'warning'});
         return;
     }
 
@@ -533,7 +533,7 @@ function submitBulkStatus() {
 
     const checkboxes = document.querySelectorAll('.per-diem-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('Please select at least one per diem claim to update.');
+        ttAlert('Please select at least one per diem claim to update.', {variant:'warning'});
         return;
     }
 

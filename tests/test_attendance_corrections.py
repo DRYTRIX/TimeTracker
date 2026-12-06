@@ -90,6 +90,8 @@ def test_leave_user_room_calls_flask_socketio_leave_room(app, user):
     """Regression for #709: leave_room must be imported from flask_socketio, not called on SocketIO."""
     legacy_api = _load_legacy_api_routes()
     with app.test_request_context():
+        user = db.session.merge(user)
+        login_user(user)
         with patch.object(legacy_api, "leave_room") as mock_leave:
             legacy_api.handle_leave_user_room({"user_id": user.id})
             mock_leave.assert_called_once_with(f"user_{user.id}")

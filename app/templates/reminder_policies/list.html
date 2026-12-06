@@ -34,7 +34,7 @@
           <td>{{ policy.levels.count() }}</td>
           <td>
             <a href="{{ url_for('reminder_policies.edit_policy', policy_id=policy.id) }}" class="btn btn-sm btn-secondary">Edit</a>
-            <form method="post" action="{{ url_for('reminder_policies.delete_policy', policy_id=policy.id) }}" style="display:inline" onsubmit="return confirm('Delete this policy?')">
+            <form method="post" action="{{ url_for('reminder_policies.delete_policy', policy_id=policy.id) }}" style="display:inline" data-confirm="Delete this policy?">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn btn-sm btn-danger">Delete</button>
             </form>

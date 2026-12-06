@@ -84,7 +84,7 @@ def main():
             "--bind",
             "0.0.0.0:8080",
             "--worker-class",
-            "eventlet",
+            "gevent",
             "--workers",
             "1",
             "--timeout",

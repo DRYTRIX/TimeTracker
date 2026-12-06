@@ -12,7 +12,8 @@
     icon_class='fas fa-exclamation-triangle',
     title_text='Low Stock Report',
     subtitle_text='Items below reorder point',
-    breadcrumbs=breadcrumbs
+    breadcrumbs=breadcrumbs,
+    actions_html='<a href="' + url_for('inventory.low_stock_alerts') + '" class="btn btn-secondary"><i class="fas fa-bell mr-2"></i>' + _('Low Stock Alerts') + '</a>'
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm overflow-x-auto">
@@ -55,7 +56,8 @@
                 <td class="p-4 font-semibold text-red-600" data-label="{{ _('Shortfall') }}">{{ item_data.shortfall }}</td>
                 <td class="p-4" data-label="{{ _('Reorder Quantity') }}">{{ item_data.reorder_quantity }}</td>
                 <td class="p-4 mobile-actions" data-label="{{ _('Actions') }}">
-                    <a href="{{ url_for('inventory.new_purchase_order') }}" class="text-primary hover:underline text-sm">
+                    {% set po_qty = item_data.reorder_quantity if item_data.reorder_quantity else item_data.shortfall %}
+                    <a href="{{ url_for('inventory.new_purchase_order', stock_item_id=item_data.item.id, warehouse_id=item_data.warehouse.id, quantity=po_qty) }}" class="text-primary hover:underline text-sm">
                         <i class="fas fa-shopping-cart mr-1"></i>{{ _('Create PO') }}
                     </a>
                 </td>

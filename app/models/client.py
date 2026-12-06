@@ -36,6 +36,8 @@ class Client(db.Model):
     codice_fiscale = db.Column(db.String(16), nullable=True)
     provincia = db.Column(db.String(2), nullable=True)
     default_hourly_rate = db.Column(db.Numeric(9, 2), nullable=True)
+    # When False, projects and time entries for this client cannot be billable.
+    billable = db.Column(db.Boolean, default=True, nullable=False)
     status = db.Column(db.String(20), default="active", nullable=False)  # 'active' or 'inactive'
     prepaid_hours_monthly = db.Column(db.Numeric(7, 2), nullable=True)
     prepaid_reset_day = db.Column(db.Integer, nullable=False, default=1)
@@ -88,6 +90,7 @@ class Client(db.Model):
         prepaid_reset_day=1,
         custom_fields=None,
         created_by=None,
+        billable=True,
     ):
         """Create a Client.
 
@@ -95,6 +98,7 @@ class Client(db.Model):
         as the Client model uses 'name' as the primary identifier.
         """
         self.name = name.strip()
+        self.billable = bool(billable) if billable is not None else True
         self.description = description.strip() if description else None
         self.contact_person = contact_person.strip() if contact_person else None
         self.email = email.strip() if email else None
@@ -319,6 +323,7 @@ class Client(db.Model):
             "codice_fiscale": getattr(self, "codice_fiscale", None),
             "provincia": getattr(self, "provincia", None),
             "default_hourly_rate": str(self.default_hourly_rate) if self.default_hourly_rate else None,
+            "billable": bool(getattr(self, "billable", True)),
             "status": self.status,
             "is_active": self.is_active,
             "total_projects": self.total_projects,

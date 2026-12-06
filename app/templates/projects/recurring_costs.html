@@ -58,7 +58,7 @@
                         <button type="button" onclick="generateRecurringCost({{ recurring.id }})" class="text-emerald-600 hover:text-emerald-700" title="{{ _('Generate Now') }}">
                             <i class="fas fa-play"></i>
                         </button>
-                        <form method="POST" action="{{ url_for('projects.delete_recurring_cost', project_id=project.id, rid=recurring.id) }}" class="inline" onsubmit="return confirm('{{ _('Delete this recurring cost?') }}')">
+                        <form method="POST" action="{{ url_for('projects.delete_recurring_cost', project_id=project.id, rid=recurring.id) }}" class="inline" data-confirm="{{ _('Delete this recurring cost?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300" title="{{ _('Delete') }}">
                                 <i class="fas fa-trash"></i>
@@ -80,8 +80,8 @@
 </div>
 
 <script nonce="{{ csp_nonce() }}">
-function generateRecurringCost(recurringId) {
-    if (!confirm('{{ _("Generate a project cost from this template now?") }}')) {
+async function generateRecurringCost(recurringId) {
+    if (!(await ttConfirm('{{ _("Generate a project cost from this template now?") }}'))) {
         return;
     }
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -97,10 +97,10 @@ function generateRecurringCost(recurringId) {
         if (data.success) {
             window.location.reload();
         } else {
-            alert(data.error || '{{ _("Failed to generate cost") }}');
+            ttAlert(data.error || '{{ _("Failed to generate cost") }}', {variant:'danger'});
         }
     })
-    .catch(() => alert('{{ _("Failed to generate cost") }}'));
+    .catch(() => ttAlert('{{ _("Failed to generate cost") }}', {variant:'danger'}));
 }
 </script>
 {% endblock %}

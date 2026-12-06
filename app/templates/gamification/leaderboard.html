@@ -2,29 +2,107 @@
 {% from "components/ui.html" import page_header %}
 
 {% block content %}
-{% set breadcrumbs = [{'text': _('Gamification')}, {'text': _('Leaderboard')}] %}
+{% set breadcrumbs = [{'text': _('Leaderboard')}] %}
 {{ page_header(icon_class='fas fa-trophy', title_text=_('Leaderboard'), subtitle_text=_('Badges and rankings'), breadcrumbs=breadcrumbs) }}
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md">
+{# --- You strip --- #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg shadow-md border border-border-light dark:border-border-dark">
     <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Your points') }}</p>
-    <p class="text-3xl font-bold">{{ my_points }}</p>
+    <p class="text-2xl font-bold text-text-light dark:text-text-dark">{{ my_points }}</p>
   </div>
-  <div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md lg:col-span-2">
-    <p class="text-sm font-medium mb-2">{{ _('Recent badges') }}</p>
-    <div class="flex flex-wrap gap-2">
-      {% for ub in my_badges[:8] %}
-      <span class="px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-sm">{{ ub.badge.name if ub.badge is defined and ub.badge else (ub.get('badge', {}) or {}).get('name', 'Badge') }}</span>
+  <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg shadow-md border border-border-light dark:border-border-dark">
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Current streak') }}</p>
+    <p class="text-2xl font-bold text-text-light dark:text-text-dark">{{ my_streak }} <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('days') }}</span></p>
+  </div>
+  <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg shadow-md border border-border-light dark:border-border-dark">
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Badges earned') }}</p>
+    <p class="text-2xl font-bold text-text-light dark:text-text-dark">{{ my_badges|length }}</p>
+  </div>
+  <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg shadow-md border border-border-light dark:border-border-dark">
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Your rank') }}</p>
+    <p class="text-2xl font-bold text-text-light dark:text-text-dark">
+      {% if my_rank and my_rank.rank %}
+        #{{ my_rank.rank }}
       {% else %}
-      <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('No badges yet — keep tracking!') }}</span>
-      {% endfor %}
-    </div>
+        <span class="text-base font-normal text-text-muted-light dark:text-text-muted-dark">{{ _('Unranked') }}</span>
+      {% endif %}
+    </p>
   </div>
 </div>
 
+{# --- Recent earned --- #}
+<div class="bg-card-light dark:bg-card-dark p-5 rounded-lg shadow-md border border-border-light dark:border-border-dark mb-6">
+  <p class="text-sm font-medium mb-3 text-text-light dark:text-text-dark">{{ _('Recent badges') }}</p>
+  <div class="flex flex-wrap gap-3">
+    {% for ub in my_badges[:8] %}
+      {% if ub is mapping %}
+        {% set badge = ub.get('badge') or {} %}
+      {% else %}
+        {% set badge = ub.badge %}
+      {% endif %}
+      {% set earned = true %}
+      {% set size = 'md' %}
+      {% set show_label = true %}
+      {% include "gamification/_badge.html" %}
+    {% else %}
+      <span class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('No badges yet — keep tracking!') }}</span>
+    {% endfor %}
+  </div>
+</div>
+
+{# --- Badge catalog --- #}
+<div class="bg-card-light dark:bg-card-dark p-5 rounded-lg shadow-md border border-border-light dark:border-border-dark mb-6">
+  <h2 class="text-lg font-semibold mb-1 text-text-light dark:text-text-dark">{{ _('Badge catalog') }}</h2>
+  <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">{{ _('Earn badges by tracking time, finishing tasks, and keeping streaks.') }}</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    {% for item in catalog %}
+    <div class="flex gap-3 p-3 rounded-lg border border-border-light dark:border-border-dark {% if item.earned %}bg-amber-50/50 dark:bg-amber-950/20{% else %}bg-background-light/50 dark:bg-background-dark/50{% endif %}">
+      {% set badge = item %}
+      {% set earned = item.earned %}
+      {% set size = 'lg' %}
+      {% set show_label = false %}
+      {% include "gamification/_badge.html" %}
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-2">
+          <p class="font-medium text-text-light dark:text-text-dark truncate">{{ item.name }}</p>
+          <span class="text-xs shrink-0 px-1.5 py-0.5 rounded capitalize
+            {% if item.rarity == 'legendary' %}bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200
+            {% elif item.rarity == 'epic' %}bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200
+            {% elif item.rarity == 'rare' %}bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200
+            {% else %}bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300{% endif %}">{{ item.rarity }}</span>
+        </div>
+        <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-0.5">{{ item.description or '' }} · {{ item.points }} {{ _('pts') }}</p>
+        {% if item.earned %}
+          <p class="text-xs text-emerald-600 dark:text-emerald-400 mt-2">
+            <i class="fas fa-check-circle mr-1" aria-hidden="true"></i>{{ _('Earned') }}{% if item.earned_at %} · {{ item.earned_at[:10] }}{% endif %}
+          </p>
+        {% elif item.unit and item.target %}
+          <div class="mt-2">
+            <div class="flex justify-between text-xs text-text-muted-light dark:text-text-muted-dark mb-1">
+              <span>{{ '%.0f'|format(item.current or 0) }} / {{ '%.0f'|format(item.target) }} {{ item.unit }}</span>
+              <span>{{ item.progress }}%</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+              <div class="h-full rounded-full bg-primary" style="width: {{ item.progress }}%"></div>
+            </div>
+          </div>
+        {% else %}
+          <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-2">{{ _('Not earned yet') }}</p>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark col-span-full">{{ _('No badges configured yet.') }}</p>
+    {% endfor %}
+  </div>
+</div>
+
+{# --- Leaderboard --- #}
 {% if boards %}
 <form method="GET" class="mb-4">
-  <select name="board_id" class="form-input" onchange="this.form.submit()">
+  <label class="sr-only" for="board_id">{{ _('Leaderboard') }}</label>
+  <select id="board_id" name="board_id" class="form-input" onchange="this.form.submit()">
     {% for b in boards %}
     <option value="{{ b.id }}" {% if board and b.id == board.id %}selected{% endif %}>{{ b.name }}</option>
     {% endfor %}
@@ -32,27 +110,75 @@
 </form>
 {% endif %}
 
-<div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md">
-  <h2 class="text-lg font-semibold mb-4">{{ board.name if board else _('Leaderboard') }}</h2>
-  <table class="min-w-full text-sm">
-    <thead>
-      <tr class="text-left border-b border-border-light dark:border-border-dark">
-        <th class="py-2">{{ _('Rank') }}</th>
-        <th class="py-2">{{ _('User') }}</th>
-        <th class="py-2">{{ _('Score') }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for e in entries %}
-      <tr class="border-b border-border-light dark:border-border-dark">
-        <td class="py-2">{{ e.rank }}</td>
-        <td class="py-2">{{ e.user.username if e.user else (e.get('user', {}) or {}).get('username', e.user_id) }}</td>
-        <td class="py-2">{{ '%.2f'|format(e.score or 0) }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="3" class="py-4 text-text-muted-light dark:text-text-muted-dark">{{ _('No rankings yet.') }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="bg-card-light dark:bg-card-dark p-6 rounded-lg shadow-md border border-border-light dark:border-border-dark">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+    <h2 class="text-lg font-semibold text-text-light dark:text-text-dark">{{ board.name if board else _('Leaderboard') }}</h2>
+    {% if board %}
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark capitalize">
+      {{ _(board.period.replace('_', ' ')) }} · {{ _(score_unit) }}
+    </p>
+    {% endif %}
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead>
+        <tr class="text-left border-b border-border-light dark:border-border-dark">
+          <th class="py-2 pr-3">{{ _('Rank') }}</th>
+          <th class="py-2 pr-3">{{ _('User') }}</th>
+          <th class="py-2">{{ _('Score') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in entries %}
+        {% set uid = e.user_id if e.user_id is defined else e.get('user_id') %}
+        {% set is_me = uid == current_user.id %}
+        {% if e is mapping %}
+          {% set u = e.get('user') or {} %}
+          {% set rank = e.get('rank') %}
+          {% set score = e.get('score') or 0 %}
+          {% set display = u.get('display_name') or u.get('username') or uid %}
+          {% set avatar = u.get('avatar_url') %}
+          {% set uname = u.get('username') or '' %}
+        {% else %}
+          {% set u = e.user %}
+          {% set rank = e.rank %}
+          {% set score = e.score or 0 %}
+          {% set display = (u.display_name if u else None) or (u.username if u else uid) %}
+          {% set avatar = u.get_avatar_url() if u and u.get_avatar_url is defined else none %}
+          {% set uname = u.username if u else '' %}
+        {% endif %}
+        <tr class="border-b border-border-light dark:border-border-dark {% if is_me %}bg-primary/5 dark:bg-primary/10{% endif %}">
+          <td class="py-2.5 pr-3 font-medium {% if is_me %}text-primary{% endif %}">{{ rank }}</td>
+          <td class="py-2.5 pr-3">
+            <div class="flex items-center gap-2">
+              {% if avatar %}
+              <img src="{{ avatar }}" alt="" class="w-7 h-7 rounded-full object-cover" width="28" height="28">
+              {% else %}
+              <span class="w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-700 text-xs font-semibold inline-flex items-center justify-center text-slate-600 dark:text-slate-200">
+                {{ (display or '?')[0]|upper }}
+              </span>
+              {% endif %}
+              <span class="{% if is_me %}font-semibold text-primary{% endif %}">
+                {{ display }}{% if is_me %} <span class="text-xs font-normal">({{ _('you') }})</span>{% endif %}
+              </span>
+            </div>
+          </td>
+          <td class="py-2.5">
+            {% if score_unit == 'hours' %}
+              {{ '%.1f'|format(score) }}
+            {% elif score_unit in ['tasks', 'projects', 'days', 'pts'] %}
+              {{ '%.0f'|format(score) }}
+            {% else %}
+              {{ '%.2f'|format(score) }}
+            {% endif %}
+            <span class="text-text-muted-light dark:text-text-muted-dark text-xs">{{ _(score_unit) }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="py-4 text-text-muted-light dark:text-text-muted-dark">{{ _('No rankings yet.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

@@ -31,7 +31,7 @@
           </div>
           <div class="flex gap-2">
             <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.edit_geofence', geofence_id=g.id) }}">{{ _('Edit') }}</a>
-            <form method="POST" action="{{ url_for('admin.delete_geofence', geofence_id=g.id) }}" onsubmit="return confirm('{{ _('Delete this geofence?') }}');">
+            <form method="POST" action="{{ url_for('admin.delete_geofence', geofence_id=g.id) }}" data-confirm="{{ _('Delete this geofence?') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-danger btn-sm" type="submit">{{ _('Delete') }}</button>
             </form>

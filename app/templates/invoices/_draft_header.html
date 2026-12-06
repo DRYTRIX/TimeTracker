@@ -26,6 +26,8 @@
             {% set bill_address = invoice.display_client_address %}
             {% set bill_email = invoice.display_client_email %}
             <p class="font-semibold">{{ bill_name }}</p>
+            {% set bill_entity = (invoice.buyer_snapshot or {}).get('legal_name') %}
+            {% if bill_entity and bill_entity != bill_name %}<p id="draftBillToEntity">{{ _('Bill to') }}: {{ bill_entity }}</p>{% endif %}
             {% if bill_address %}<p class="whitespace-pre-line">{{ bill_address }}</p>{% endif %}
             {% for label, value in buyer_lines %}<p>{{ label }}: {{ value }}</p>{% endfor %}
             {% if bill_email %}<p class="text-text-muted-light dark:text-text-muted-dark">{{ _('Send to %(email)s', email=bill_email) }}</p>{% endif %}

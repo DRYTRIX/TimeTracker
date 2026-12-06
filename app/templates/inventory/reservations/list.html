@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -103,13 +103,13 @@
                     {% if reservation.status == 'reserved' and (current_user.is_admin or has_permission('manage_stock_reservations')) %}
                         <form method="POST" action="{{ url_for('inventory.fulfill_reservation', reservation_id=reservation.id) }}" class="inline mr-2">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="text-green-600 hover:underline" onclick="return confirm('{{ _('Fulfill this reservation?') }}')">
+                            <button type="submit" class="text-green-600 hover:underline" data-confirm="{{ _('Fulfill this reservation?') }}">
                                 <i class="fas fa-check"></i>
                             </button>
                         </form>
                         <form method="POST" action="{{ url_for('inventory.cancel_reservation', reservation_id=reservation.id) }}" class="inline">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="text-red-600 hover:underline" onclick="return confirm('{{ _('Cancel this reservation?') }}')">
+                            <button type="submit" class="text-red-600 hover:underline" data-confirm="{{ _('Cancel this reservation?') }}">
                                 <i class="fas fa-times"></i>
                             </button>
                         </form>
@@ -120,6 +120,7 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.list_reservations', pagination_url_params|default({}), aria_label=_('Stock reservations pagination')) }}
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_stock_reservations') %}

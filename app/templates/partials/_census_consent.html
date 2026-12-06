@@ -1,0 +1,75 @@
+{# Re-consent card when census_consent_version is behind CENSUS_CONSENT_VERSION. #}
+{% if show_census_consent %}
+<div id="censusConsentRoot"
+     class="fixed bottom-20 right-4 z-[60] max-w-sm w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-xl"
+     role="region"
+     aria-labelledby="censusConsentTitle"
+     data-storage-key="censusConsentSnoozed:v2">
+    <div class="p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+            <span class="text-xl shrink-0 text-primary" aria-hidden="true"><i class="fas fa-chart-line"></i></span>
+            <div class="min-w-0 flex-1">
+                <h2 id="censusConsentTitle" class="text-sm font-semibold text-text-light dark:text-text-dark">
+                    {{ _('Share anonymous usage statistics?') }}
+                </h2>
+                <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    {{ _('A tiny daily ping (version, platform, and coarse stack/scale buckets only) helps us know which releases are in the field. No personal or business data. You can change this anytime under Usage statistics.') }}
+                </p>
+                <p class="mt-2 text-xs text-text-muted-light dark:text-text-muted-dark">
+                    <a href="{{ url_for('admin.telemetry_dashboard') }}" class="text-primary hover:underline">{{ _('Learn more in Usage statistics') }}</a>
+                </p>
+            </div>
+            <button type="button"
+                    id="censusConsentLater"
+                    class="shrink-0 p-1 rounded-md text-text-muted-light hover:bg-background-light dark:text-text-muted-dark dark:hover:bg-background-dark"
+                    aria-label="{{ _('Ask me later') }}">&times;</button>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <form method="POST" action="{{ url_for('admin.census_consent') }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="decision" value="yes"/>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    {{ _('Share anonymous stats') }}
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.census_consent') }}" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <input type="hidden" name="decision" value="no"/>
+                <button type="submit" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-border-light dark:border-border-dark text-sm">
+                    {{ _('No thanks') }}
+                </button>
+            </form>
+            <button type="button"
+                    id="censusConsentAskLater"
+                    class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-border-light dark:border-border-dark text-sm">
+                {{ _('Ask me later') }}
+            </button>
+        </div>
+    </div>
+</div>
+<script nonce="{{ csp_nonce() }}">
+(function () {
+    var root = document.getElementById('censusConsentRoot');
+    if (!root) return;
+    var key = root.getAttribute('data-storage-key') || 'censusConsentSnoozed:v2';
+    try {
+        if (window.sessionStorage && sessionStorage.getItem(key) === '1') {
+            root.classList.add('hidden');
+            return;
+        }
+    } catch (e) { /* ignore */ }
+
+    function snooze() {
+        try {
+            if (window.sessionStorage) sessionStorage.setItem(key, '1');
+        } catch (e) { /* ignore */ }
+        root.classList.add('hidden');
+    }
+
+    var laterBtn = document.getElementById('censusConsentLater');
+    var askLaterBtn = document.getElementById('censusConsentAskLater');
+    if (laterBtn) laterBtn.addEventListener('click', snooze);
+    if (askLaterBtn) askLaterBtn.addEventListener('click', snooze);
+})();
+</script>
+{% endif %}

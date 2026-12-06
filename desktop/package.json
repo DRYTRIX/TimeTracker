@@ -1,6 +1,6 @@
 {
   "name": "timetracker-desktop",
-  "version": "5.23.0",
+  "version": "5.24.0",
   "description": "TimeTracker desktop app for Windows, Linux, and macOS",
   "main": "src/main/main.js",
   "scripts": {
@@ -50,7 +50,8 @@
   "overrides": {
     "sprintf-js": "$sprintf-js",
     "follow-redirects": "1.16.2",
-    "minimatch": "11.0.4"
+    "minimatch": "11.0.10",
+    "tar": "8.1.2"
   },
   "build": {
     "appId": "com.timetracker.desktop",

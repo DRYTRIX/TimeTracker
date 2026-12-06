@@ -36,6 +36,11 @@
                 <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">
                     Select the primary role for this user. Additional roles can be assigned via "Manage Roles & Permissions" below.
                 </p>
+                {% if not current_user.is_super_admin %}
+                <p class="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                    {{ _('Only Super Admins can assign the Admin or Super Admin role. Ask a Super Admin if you need another full administrator.') }}
+                </p>
+                {% endif %}
             </div>
             {% if not user %}
             <div>

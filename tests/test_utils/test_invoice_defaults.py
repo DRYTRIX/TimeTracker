@@ -11,7 +11,7 @@ from app.utils import invoice_defaults
 pytestmark = [pytest.mark.integration]
 
 
-def _invoice(project, test_client, user, number, issued, due, terms=None):
+def _invoice(project, test_client, user, number, issued, due, terms=None, status=None):
     inv = Invoice(
         invoice_number=number,
         project_id=project.id,
@@ -22,6 +22,8 @@ def _invoice(project, test_client, user, number, issued, due, terms=None):
         issue_date=issued,
         terms=terms,
     )
+    if status:
+        inv.status = status
     db.session.add(inv)
     db.session.commit()
     return inv
@@ -89,3 +91,28 @@ def test_create_form_without_invoices_is_30_days(app, authenticated_client, proj
     html = authenticated_client.get(f"/invoices/new?project_id={project.id}").get_data(as_text=True)
     issue = date.today().replace(day=1) - timedelta(days=1)
     assert f'name="due_date" id="due_date" value="{(issue + timedelta(days=30)).isoformat()}"' in html
+
+
+def test_due_date_passes_over_an_invoice_due_on_its_issue_date(app, user, project, test_client):
+    _invoice(project, test_client, user, "Z-1", date(2026, 9, 1), date(2026, 9, 15))
+    _invoice(project, test_client, user, "Z-2", date(2026, 10, 1), date(2026, 10, 1))
+    assert invoice_defaults.due_days_for(test_client.id) == 14
+
+
+def test_due_date_is_30_days_when_every_invoice_is_due_on_its_issue_date(app, user, project, test_client):
+    _invoice(project, test_client, user, "Z-1", date(2026, 9, 1), date(2026, 9, 1))
+    _invoice(project, test_client, user, "Z-2", date(2026, 10, 1), date(2026, 10, 1))
+    assert invoice_defaults.due_days_for(test_client.id) == 30
+    assert invoice_defaults.client_defaults([test_client.id])[test_client.id]["days"] is None
+
+
+def test_cancelled_invoice_gives_neither_due_date_nor_terms(app, user, project, test_client):
+    _invoice(project, test_client, user, "X-1", date(2026, 9, 1), date(2026, 9, 22), terms="Net 21")
+    _invoice(project, test_client, user, "X-2", date(2026, 10, 1), date(2026, 10, 8), terms="Old", status="cancelled")
+    assert invoice_defaults.due_days_for(test_client.id) == 21
+    assert invoice_defaults.terms_for(test_client.id) == "Net 21"
+
+
+def test_step_one_shows_the_due_date_hint_texts(app, authenticated_client, user, project, test_client):
+    page = authenticated_client.get(f"/invoices/new?client_id={test_client.id}").get_data(as_text=True)
+    assert "Due on the issue date" in page

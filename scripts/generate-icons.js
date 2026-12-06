@@ -4,7 +4,7 @@
  * Icon Generation Script for TimeTracker
  *
  * This script generates all required icon formats from the SVG logo.
- * Requires: sharp, to-ico (npm install sharp to-ico)
+ * Requires: sharp, png-to-ico (npm install sharp png-to-ico)
  *
  * Usage: node scripts/generate-icons.js
  *
@@ -12,6 +12,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 // Check if sharp is available
@@ -20,14 +21,6 @@ try {
   sharp = require('sharp');
 } catch (e) {
   console.error('Error: sharp package is required. Install it with: npm install sharp');
-  process.exit(1);
-}
-
-let toIco;
-try {
-  toIco = require('to-ico');
-} catch (e) {
-  console.error('Error: to-ico package is required. Install it with: npm install to-ico');
   process.exit(1);
 }
 
@@ -41,6 +34,25 @@ const desktopAssetsDir = path.join(__dirname, '../desktop/assets');
     fs.mkdirSync(dir, { recursive: true });
   }
 });
+
+/**
+ * Build a multi-size .ico from PNG buffers via png-to-ico (ESM-only).
+ * Writes temporary PNGs because png-to-ico accepts file paths.
+ */
+async function buffersToIco(pngBuffers) {
+  const pngToIco = (await import('png-to-ico')).default;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-ico-'));
+  try {
+    const files = pngBuffers.map((buf, i) => {
+      const file = path.join(tmpDir, `${i}.png`);
+      fs.writeFileSync(file, buf);
+      return file;
+    });
+    return await pngToIco(files);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
 
 async function generateIcons() {
   console.log('Generating icons from SVG logo...\n');
@@ -65,7 +77,7 @@ async function generateIcons() {
           .toBuffer()
       )
     );
-    const webIcoBuffer = await toIco(faviconImages);
+    const webIcoBuffer = await buffersToIco(faviconImages);
     fs.writeFileSync(path.join(outputDir, 'favicon.ico'), webIcoBuffer);
     console.log('  ✓ Created favicon.ico (16/32/48)');
 
@@ -117,7 +129,7 @@ async function generateIcons() {
           .toBuffer()
       )
     );
-    const icoBuffer = await toIco(icoBuffers);
+    const icoBuffer = await buffersToIco(icoBuffers);
     fs.writeFileSync(path.join(desktopAssetsDir, 'icon.ico'), icoBuffer);
     console.log('  ✓ Created desktop/assets/icon.ico (multi-size)');
 

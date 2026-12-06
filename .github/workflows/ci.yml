@@ -23,7 +23,7 @@ concurrency:
 
 env:
   PYTHON_VERSION: '3.11'
-  NODE_VERSION: '20'
+  NODE_VERSION: '24'
 
 permissions:
   contents: read
@@ -174,6 +174,9 @@ jobs:
           pre-commit run detect-private-key --all-files
       - name: flake8 (config from .flake8)
         run: flake8 app/
+      - name: ruff (S110 soft; hard gate is check_silent_excepts.py)
+        run: ruff check app tests
+        continue-on-error: true
       - name: mypy (focused)
         run: |
           mypy --follow-imports=silent \
@@ -184,9 +187,13 @@ jobs:
             app/utils/integration_http.py
       - name: Silent exception ratchet
         run: python scripts/check_silent_excepts.py
+      - name: Native dialog guard
+        run: python scripts/check_native_dialogs.py
       - name: Route file size guard (soft)
         run: python scripts/ci/check_route_file_sizes.py
         continue-on-error: true
+      - name: Translation catalogs not wiped
+        run: python scripts/check_translation_catalogs.py
       - name: Translation coverage
         run: python scripts/check_translation_coverage.py
       - name: Version consistency
@@ -594,7 +601,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Install & test
@@ -640,6 +647,9 @@ jobs:
         run: |
           flutter pub get
           flutter test
+      - name: Assemble debug APK (catch Gradle/Kotlin breakage)
+        working-directory: mobile
+        run: flutter build apk --debug
 
   # --------------------------------------------------------------------------
   # Aggregator — the only required status check

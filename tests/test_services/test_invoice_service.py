@@ -503,3 +503,34 @@ def test_transition_status_rejects_disallowed_and_is_idempotent(app, test_projec
     paid_block = service.transition_status(invoice, "sent")
     assert paid_block["success"] is False
     assert invoice.status == "paid"
+
+
+def test_status_change_refused_by_time_entries_answers_a_fixed_text(app, user, project, test_client, monkeypatch):
+    """CodeQL py/stack-trace-exposure: a code and a fixed text, never the exception's own text."""
+    from datetime import date, timedelta
+
+    from app import db
+    from app.models import Invoice
+    from app.services.invoice_service import InvoiceService
+    from app.services.invoice_time_service import InvoiceTimeError, InvoiceTimeService
+
+    invoice = Invoice(
+        invoice_number="FIXED-1",
+        project_id=project.id,
+        client_id=test_client.id,
+        client_name=test_client.name,
+        due_date=date.today() + timedelta(days=30),
+        created_by=user.id,
+    )
+    db.session.add(invoice)
+    db.session.commit()
+
+    def refuse(*_args, **_kwargs):
+        raise InvoiceTimeError("internal detail: link 7 of entry 42")
+
+    monkeypatch.setattr(InvoiceTimeService, "on_status_change", refuse)
+    result = InvoiceService().transition_status(invoice, "issued", actor_id=user.id)
+    assert result["success"] is False and result["error"] == "invoice_time_error"
+    assert result["message"] == "Could not update linked time entries"
+    assert "internal detail" not in str(result)
+    assert invoice.status == "draft"

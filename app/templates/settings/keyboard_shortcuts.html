@@ -480,8 +480,8 @@ async function saveShortcuts() {
 }
 
 async function resetToDefaults() {
-    var confirmed = window.showConfirm ? await window.showConfirm('{{ _("This will reset all keyboard shortcuts to their default values. Continue?") }}',
-        { title: '{{ _("Reset to Defaults") }}', confirmText: '{{ _("Reset") }}', cancelText: '{{ _("Cancel") }}', variant: 'warning' }) : confirm('{{ _("Reset all shortcuts to defaults?") }}');
+    var confirmed = await ttConfirm('{{ _("This will reset all keyboard shortcuts to their default values. Continue?") }}',
+        { title: '{{ _("Reset to Defaults") }}', confirmText: '{{ _("Reset") }}', cancelText: '{{ _("Cancel") }}', variant: 'warning' });
     if (!confirmed) return;
     try {
         var res = await fetch(KEYBOARD_SHORTCUTS_API_RESET, { method: 'POST', credentials: 'same-origin', headers: getCsrfHeaders() });

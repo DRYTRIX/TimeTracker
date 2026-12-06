@@ -12,7 +12,7 @@
                 </h1>
                 <form method="GET" class="d-flex" action="{{ url_for('main.search') }}">
                     <input type="text" class="form-input me-2" name="q" placeholder="{{ _('Search notes or tags') }}" value="{{ query }}">
-                    <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
+                    <button class="btn btn-primary" type="submit" aria-label="{{ _('Search') }}"><i class="fas fa-search" aria-hidden="true"></i></button>
                 </form>
             </div>
         </div>

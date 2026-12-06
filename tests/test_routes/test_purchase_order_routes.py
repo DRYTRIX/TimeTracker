@@ -179,7 +179,12 @@ class TestPurchaseOrderRoutes:
 
         response = client.post(
             url_for("inventory.receive_purchase_order", po_id=test_purchase_order.id),
-            data={"received_date": date.today().isoformat()},
+            data={
+                "received_date": date.today().isoformat(),
+                "warehouse_id": str(test_warehouse.id),
+                "item_id[]": [str(item.id)],
+                "quantity_received[]": ["10.00"],
+            },
             follow_redirects=True,
         )
 

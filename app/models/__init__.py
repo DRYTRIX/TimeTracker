@@ -37,6 +37,11 @@ from .crm_communication_template import CrmCommunicationTemplate
 from .currency import Currency, ExchangeRate
 from .custom_field_definition import CustomFieldDefinition
 from .custom_report import CustomReportConfig
+from .dashboard_layout import ALWAYS_VISIBLE as MAIN_DASHBOARD_ALWAYS_VISIBLE
+from .dashboard_layout import DEFAULT_WIDGET_ORDER as MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER
+from .dashboard_layout import VALID_WIDGET_IDS as MAIN_DASHBOARD_VALID_WIDGET_IDS
+from .dashboard_layout import WIDGET_LABEL_KEYS as MAIN_DASHBOARD_WIDGET_LABEL_KEYS
+from .dashboard_layout import get_effective_layout as get_main_dashboard_layout
 from .deal import Deal
 from .deal_activity import DealActivity
 from .deleted_username import DeletedUsername
@@ -113,7 +118,7 @@ from .task_assignee import RecurringTaskAssignee, TaskAssignee
 from .task_checklist_item import TaskChecklistItem
 from .task_dependency import TaskDependency
 from .tax_rule import TaxRule
-from .team_chat import ChatChannel, ChatChannelMember, ChatMessage, ChatReadReceipt
+from .team_chat import ChatAttachment, ChatChannel, ChatChannelMember, ChatMessage, ChatMessageReaction, ChatReadReceipt
 from .time_entry import TimeEntry
 from .time_entry_approval import ApprovalPolicy, ApprovalStatus, TimeEntryApproval
 from .time_entry_template import TimeEntryTemplate
@@ -283,9 +288,16 @@ __all__ = [
     "ClientPortalDashboardPreference",
     "DEFAULT_WIDGET_ORDER",
     "VALID_WIDGET_IDS",
+    "MAIN_DASHBOARD_ALWAYS_VISIBLE",
+    "MAIN_DASHBOARD_DEFAULT_WIDGET_ORDER",
+    "MAIN_DASHBOARD_VALID_WIDGET_IDS",
+    "MAIN_DASHBOARD_WIDGET_LABEL_KEYS",
+    "get_main_dashboard_layout",
     "ChatChannel",
     "ChatMessage",
     "ChatChannelMember",
+    "ChatAttachment",
+    "ChatMessageReaction",
     "ChatReadReceipt",
     "ClientTimeApproval",
     "ClientApprovalPolicy",

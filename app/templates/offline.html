@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ current_language_code or 'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#1B4D89">
-    <title>Offline — TimeTracker</title>
+    <title>{{ _('Offline') }} — TimeTracker</title>
     <style>
         body {
             margin: 0;
@@ -12,7 +12,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(160deg, #1B4D89 0%, #163A66 100%);
             color: #fff;
             text-align: center;
@@ -38,8 +38,8 @@
 </head>
 <body>
     <div class="card">
-        <img class="logo" src="/static/images/timetracker-logo-icon.svg" alt="" width="64" height="64">
-        <p>You&rsquo;re offline &mdash; your timer is still running on the server.</p>
+        <img class="logo" src="/static/images/timetracker-logo-icon.svg" alt="{{ _('TimeTracker logo') }}" width="64" height="64">
+        <p>{{ _("You're offline — your timer is still running on the server.") }}</p>
     </div>
 </body>
 </html>

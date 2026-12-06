@@ -6,10 +6,10 @@
         <div class="flex items-center justify-between">
             <!-- Selection Info -->
             <div class="flex items-center space-x-4">
-                <button onclick="closeBulkActions()" class="text-white hover:text-gray-200">
-                    <i class="fas fa-times"></i>
+                <button type="button" onclick="closeBulkActions()" class="text-white hover:text-gray-200" aria-label="{{ _('Close bulk actions') }}">
+                    <i class="fas fa-times" aria-hidden="true"></i>
                 </button>
-                <span id="selectedCount" class="font-semibold">0 tasks selected</span>
+                <span id="selectedCount" class="font-semibold">{{ _('0 tasks selected') }}</span>
             </div>
 
             <!-- Bulk Actions -->
@@ -17,23 +17,23 @@
                 <!-- Status Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('statusDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 inline-flex items-center">
+                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-tasks mr-2"></i>
-                        Change Status
+                        {{ _('Change Status') }}
                         <i class="fas fa-chevron-down ml-2"></i>
                     </button>
                     <div id="statusDropdown" class="hidden absolute bottom-full mb-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1">
-                        <button onclick="bulkUpdateStatus('active')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-circle text-green-500 mr-2"></i>Active
+                        <button onclick="bulkUpdateStatus('active')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-circle text-green-500 mr-2"></i>{{ _('Active') }}
                         </button>
-                        <button onclick="bulkUpdateStatus('completed')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-check-circle text-blue-500 mr-2"></i>Completed
+                        <button onclick="bulkUpdateStatus('completed')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-check-circle text-blue-500 mr-2"></i>{{ _('Completed') }}
                         </button>
-                        <button onclick="bulkUpdateStatus('on_hold')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-pause-circle text-yellow-500 mr-2"></i>On Hold
+                        <button onclick="bulkUpdateStatus('on_hold')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-pause-circle text-yellow-500 mr-2"></i>{{ _('On Hold') }}
                         </button>
-                        <button onclick="bulkUpdateStatus('cancelled')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-times-circle text-red-500 mr-2"></i>Cancelled
+                        <button onclick="bulkUpdateStatus('cancelled')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-times-circle text-red-500 mr-2"></i>{{ _('Cancelled') }}
                         </button>
                     </div>
                 </div>
@@ -41,23 +41,23 @@
                 <!-- Priority Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('priorityDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 inline-flex items-center">
+                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-flag mr-2"></i>
-                        Change Priority
+                        {{ _('Change Priority') }}
                         <i class="fas fa-chevron-down ml-2"></i>
                     </button>
                     <div id="priorityDropdown" class="hidden absolute bottom-full mb-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1">
-                        <button onclick="bulkUpdatePriority('low')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-flag text-gray-400 mr-2"></i>Low
+                        <button onclick="bulkUpdatePriority('low')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-flag text-gray-400 mr-2"></i>{{ _('Low') }}
                         </button>
-                        <button onclick="bulkUpdatePriority('medium')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-flag text-yellow-500 mr-2"></i>Medium
+                        <button onclick="bulkUpdatePriority('medium')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-flag text-yellow-500 mr-2"></i>{{ _('Medium') }}
                         </button>
-                        <button onclick="bulkUpdatePriority('high')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-flag text-orange-500 mr-2"></i>High
+                        <button onclick="bulkUpdatePriority('high')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-flag text-orange-500 mr-2"></i>{{ _('High') }}
                         </button>
-                        <button onclick="bulkUpdatePriority('urgent')" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
-                            <i class="fas fa-flag text-red-500 mr-2"></i>Urgent
+                        <button onclick="bulkUpdatePriority('urgent')" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
+                            <i class="fas fa-flag text-red-500 mr-2"></i>{{ _('Urgent') }}
                         </button>
                     </div>
                 </div>
@@ -65,20 +65,20 @@
                 <!-- Assign Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('assignDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 inline-flex items-center">
+                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-user mr-2"></i>
-                        Assign To
+                        {{ _('Assign To') }}
                         <i class="fas fa-chevron-down ml-2"></i>
                     </button>
                     <div id="assignDropdown" class="hidden absolute bottom-full mb-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 max-h-64 overflow-y-auto">
                         {% if users %}
                         {% for user in users %}
-                        <button onclick="bulkAssign({{ user.id }})" class="w-full text-left px-4 py-2 hover:bg-gray-100 text-gray-900">
+                        <button onclick="bulkAssign({{ user.id }})" class="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-100">
                             {{ user.display_name }}
                         </button>
                         {% endfor %}
                         {% else %}
-                        <div class="px-4 py-2 text-gray-500 text-sm">No users available</div>
+                        <div class="px-4 py-2 text-gray-500 text-sm">{{ _('No users available') }}</div>
                         {% endif %}
                     </div>
                 </div>
@@ -86,7 +86,7 @@
                 <!-- Delete Button -->
                 <button onclick="bulkDelete()"
                         class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 inline-flex items-center">
-                    <i class="fas fa-trash mr-2"></i>Delete
+                    <i class="fas fa-trash mr-2"></i>{{ _('Delete') }}
                 </button>
             </div>
         </div>
@@ -100,6 +100,9 @@
 </form>
 
 <script nonce="{{ csp_nonce() }}">
+const bulkSelectedOne = {{ _('1 task selected')|tojson }};
+const bulkSelectedMany = {{ _('%(count)s tasks selected')|tojson }};
+
 // Track selected task IDs
 let selectedTaskIds = new Set();
 
@@ -159,7 +162,9 @@ function updateBulkActionsBar() {
 
     if (selectedTaskIds.size > 0) {
         bulkActionsBar.classList.remove('hidden');
-        selectedCount.textContent = `${selectedTaskIds.size} task${selectedTaskIds.size !== 1 ? 's' : ''} selected`;
+        selectedCount.textContent = selectedTaskIds.size === 1
+            ? bulkSelectedOne
+            : bulkSelectedMany.replace('%(count)s', String(selectedTaskIds.size));
     } else {
         bulkActionsBar.classList.add('hidden');
     }

@@ -122,37 +122,37 @@
 {% endif %}
 
 <script nonce="{{ csp_nonce() }}">
-function generateInvoice(recurringId) {
-    if (!confirm('Generate an invoice from this recurring template now?')) {
+async function generateInvoice(recurringId) {
+    if (!await window.ttConfirm({{ _('Generate an invoice from this recurring template now?')|tojson }})) {
         return;
     }
 
     // Get CSRF token from meta tag
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
-    fetch(`/recurring-invoices/${recurringId}/generate`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({
-            csrf_token: csrfToken
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
+    try {
+        const response = await fetch(`/recurring-invoices/${recurringId}/generate`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({
+                csrf_token: csrfToken
+            })
+        });
+        const data = await response.json();
         if (data.success) {
-            alert(`Invoice ${data.invoice_number} generated successfully!`);
+            const successMsg = {{ _('Invoice %(number)s generated successfully!', number='__N__')|tojson }}.replace('__N__', data.invoice_number);
+            if (window.showToast) window.showToast(successMsg, 'success');
             window.location.href = `/invoices/${data.invoice_id}/edit`;
         } else {
-            alert('Error: ' + (data.error || 'Failed to generate invoice'));
+            window.ttAlert({{ _('Error:')|tojson }} + ' ' + (data.error || {{ _('Failed to generate invoice')|tojson }}), { variant: 'error' });
         }
-    })
-    .catch(error => {
+    } catch (error) {
         console.error('Error:', error);
-        alert('Failed to generate invoice');
-    });
+        window.ttAlert({{ _('Failed to generate invoice')|tojson }}, { variant: 'error' });
+    }
 }
 </script>
 {% endblock %}

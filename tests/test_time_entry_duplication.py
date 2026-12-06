@@ -272,9 +272,12 @@ def test_admin_can_duplicate_any_entry(admin_authenticated_client, user, project
 @pytest.mark.smoke
 @pytest.mark.routes
 def test_duplicate_button_on_dashboard(authenticated_client, time_entry_with_all_fields, app):
-    """Smoke test: Duplicate button should appear on dashboard."""
+    """Smoke test: recent entry is listed on the dashboard with an edit action.
+
+    Duplicate lives on the edit page (see test_duplicate_button_on_edit_page); the
+    dashboard only offers resume/edit/delete for recent entries.
+    """
     with app.app_context():
-        # Clear any cache that might affect the dashboard
         from app.utils.cache import get_cache
 
         cache = get_cache()
@@ -284,10 +287,8 @@ def test_duplicate_button_on_dashboard(authenticated_client, time_entry_with_all
         assert response.status_code == 200
         html = response.get_data(as_text=True)
 
-        # Check for duplicate button/link (may use icon or text)
-        # The button uses fa-copy icon and duplicate_timer route
-        duplicate_url = url_for("timer.duplicate_timer", timer_id=time_entry_with_all_fields.id)
-        assert "fa-copy" in html or "duplicate" in html.lower() or "duplicate_timer" in html or duplicate_url in html
+        edit_url = url_for("timer.edit_timer", timer_id=time_entry_with_all_fields.id)
+        assert edit_url in html
 
 
 @pytest.mark.smoke

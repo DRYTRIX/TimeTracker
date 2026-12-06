@@ -8,6 +8,7 @@ from app.integrations.adp import AdpConnector
 from app.integrations.asana import AsanaConnector
 from app.integrations.caldav_calendar import CalDAVCalendarConnector
 from app.integrations.datev import DatevConnector
+from app.integrations.dexxter import DexxterConnector
 from app.integrations.github import GitHubConnector
 from app.integrations.gitlab import GitLabConnector
 from app.integrations.gmail import GmailConnector
@@ -44,6 +45,7 @@ def register_connectors():
     IntegrationService.register_connector("xero", XeroConnector)
     IntegrationService.register_connector("sage", SageConnector)
     IntegrationService.register_connector("datev", DatevConnector)
+    IntegrationService.register_connector("dexxter", DexxterConnector)
     IntegrationService.register_connector("gmail", GmailConnector)
     IntegrationService.register_connector("outlook_email", OutlookEmailConnector)
     IntegrationService.register_connector("gusto", GustoConnector)

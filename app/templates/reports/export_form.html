@@ -340,13 +340,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (!startDate || !endDate) {
             e.preventDefault();
-            alert('{{ _("Please select both start and end dates.") }}');
+            window.ttAlert('{{ _("Please select both start and end dates.") }}', { variant: 'warning' });
             return false;
         }
 
         if (new Date(startDate) > new Date(endDate)) {
             e.preventDefault();
-            alert('{{ _("Start date must be before or equal to end date.") }}');
+            window.ttAlert('{{ _("Start date must be before or equal to end date.") }}', { variant: 'warning' });
             return false;
         }
 

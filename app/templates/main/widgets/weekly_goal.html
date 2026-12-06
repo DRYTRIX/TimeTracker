@@ -1,0 +1,55 @@
+{# Main dashboard widget: weekly_goal #}
+        <!-- Weekly Goal Widget -->
+        {% if is_module_enabled('weekly_goals') %}
+            {% if current_week_goal %}
+            <div class="bg-card-light dark:bg-card-dark p-5 rounded-tt border border-border-light dark:border-border-dark dashboard-widget" data-dashboard-widget="weekly_goal">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-primary/10 dark:bg-primary/20 p-2.5 rounded-lg">
+                            <i class="fas fa-bullseye text-primary"></i>
+                        </div>
+                        <h2 class="text-base font-semibold text-text-light dark:text-text-dark">{{ _('Weekly Goal') }}</h2>
+                    </div>
+                    <a href="{{ url_for('weekly_goals.index') }}" class="text-text-muted-light dark:text-text-muted-dark hover:text-primary transition-colors" aria-label="{{ _('View weekly goals') }}">
+                        <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <div class="mb-4">
+                    <div class="flex justify-between text-sm mb-2 text-text-muted-light dark:text-text-muted-dark">
+                        <span class="font-medium">{{ current_week_goal.actual_hours }}h / {{ current_week_goal.target_hours }}h</span>
+                        <span class="font-semibold text-text-light dark:text-text-dark">{{ current_week_goal.progress_percentage }}%</span>
+                    </div>
+                    <div class="w-full bg-background-light dark:bg-background-dark rounded-full h-2 overflow-hidden">
+                        <div class="bg-primary rounded-full h-2 transition-all duration-500"
+                             style="width: {{ current_week_goal.progress_percentage }}%"></div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-sm mb-2">
+                    <div class="bg-background-light dark:bg-background-dark rounded-tt p-3 border border-border-light dark:border-border-dark">
+                        <div class="text-text-muted-light dark:text-text-muted-dark text-xs mb-1">{{ _('Remaining') }}</div>
+                        <div class="font-semibold text-text-light dark:text-text-dark">{{ current_week_goal.remaining_hours }}h</div>
+                    </div>
+                    <div class="bg-background-light dark:bg-background-dark rounded-tt p-3 border border-border-light dark:border-border-dark">
+                        <div class="text-text-muted-light dark:text-text-muted-dark text-xs mb-1">{{ _('Days Left') }}</div>
+                        <div class="font-semibold text-text-light dark:text-text-dark">{{ current_week_goal.days_remaining }}</div>
+                    </div>
+                </div>
+                {% if current_week_goal.days_remaining > 0 and current_week_goal.remaining_hours > 0 %}
+                <div class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">
+                    <i class="fas fa-info-circle mr-1"></i>
+                    {{ _('Need') }} {{ current_week_goal.average_hours_per_day }}h/day {{ _('to reach goal') }}
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="bg-card-light dark:bg-card-dark p-5 rounded-tt border border-dashed border-border-light dark:border-border-dark" data-dashboard-widget="weekly_goal">
+                <div class="text-center py-2">
+                    <h3 class="text-base font-semibold text-text-light dark:text-text-dark mb-2">{{ _('No Weekly Goal') }}</h3>
+                    <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">{{ _('Set a weekly time goal to track your progress') }}</p>
+                    <a href="{{ url_for('weekly_goals.create') }}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus mr-2"></i>{{ _('Create Goal') }}
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        {% endif %}

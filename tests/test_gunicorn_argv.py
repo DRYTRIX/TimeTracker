@@ -23,6 +23,8 @@ def test_max_requests_disabled_when_port_set(gunicorn_helpers):
     assert "--max-requests" not in argv
     assert "--max-requests-jitter" not in argv
     assert "0.0.0.0:10000" in argv
+    assert argv[argv.index("--worker-class") + 1] == "gevent"
+    assert argv[argv.index("--workers") + 1] == "1"
 
 
 def test_max_requests_default_when_port_unset(gunicorn_helpers):

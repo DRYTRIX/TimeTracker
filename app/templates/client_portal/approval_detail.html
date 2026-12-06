@@ -147,8 +147,7 @@
                           placeholder="{{ _('Add a comment...') }}"></textarea>
             </div>
             <button type="submit"
-                    class="inline-flex items-center px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors"
-                    onclick="return confirm('{{ _('Are you sure you want to approve this time entry?') }}');">
+                    class="inline-flex items-center px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors" data-confirm="{{ _('Are you sure you want to approve this time entry?') }}">
                 <i class="fas fa-check-circle mr-2"></i>{{ _('Approve Time Entry') }}
             </button>
         </form>
@@ -163,8 +162,7 @@
                           placeholder="{{ _('Please provide a reason for rejecting this time entry...') }}"></textarea>
             </div>
             <button type="submit"
-                    class="inline-flex items-center px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
-                    onclick="return confirm('{{ _('Are you sure you want to reject this time entry?') }}');">
+                    class="inline-flex items-center px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors" data-confirm="{{ _('Are you sure you want to reject this time entry?') }}">
                 <i class="fas fa-times-circle mr-2"></i>{{ _('Reject Time Entry') }}
             </button>
         </form>

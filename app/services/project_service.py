@@ -76,6 +76,10 @@ class ProjectService:
         if not client:
             return {"success": False, "message": "Invalid client", "error": "invalid_client"}
 
+        from app.utils.billable import enforce_project_billable
+
+        billable = enforce_project_billable(client, billable)
+
         # Check for duplicate name
         existing = self.project_repo.find_one_by(name=name, client_id=client_id)
         if existing:
@@ -142,6 +146,15 @@ class ProjectService:
 
         if not project:
             return {"success": False, "message": "Project not found", "error": "not_found"}
+
+        # Enforce client non-billable → project cannot be billable
+        if "billable" in kwargs or "client_id" in kwargs:
+            from app.utils.billable import enforce_project_billable
+
+            new_client_id = kwargs.get("client_id", project.client_id)
+            client = self.client_repo.get_by_id(new_client_id) if new_client_id else None
+            desired_billable = kwargs.get("billable", project.billable)
+            kwargs["billable"] = enforce_project_billable(client, desired_billable)
 
         # Update fields
         self.project_repo.update(project, **kwargs)

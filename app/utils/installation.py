@@ -10,25 +10,42 @@ import json
 import os
 import secrets
 import uuid as uuid_module
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional
+
+# Bump when the meaning of census/telemetry consent changes and existing
+# installs should be asked again (e.g. always-on base telemetry -> opt-in census,
+# or a deliberate re-ask of installs that previously declined).
+CENSUS_CONSENT_VERSION = 2
 
 
 class InstallationConfig:
     """Manages installation-specific configuration"""
 
-    CONFIG_DIR = "/data"  # default; overridden by INSTALLATION_CONFIG_DIR when set
+    CONFIG_DIR = "/data"  # default; overridden by INSTALLATION_CONFIG_DIR or DATA_DIR when set
     CONFIG_FILE = "installation.json"
 
+    @classmethod
+    def _resolve_config_dir(cls) -> str:
+        """Resolve INSTALLATION_CONFIG_DIR, else DATA_DIR, else CONFIG_DIR (/data)."""
+        explicit = (os.environ.get("INSTALLATION_CONFIG_DIR") or "").strip()
+        if explicit:
+            return explicit
+        data_dir = (os.environ.get("DATA_DIR") or "").strip()
+        if data_dir:
+            return data_dir.rstrip("/")
+        return cls.CONFIG_DIR
+
     def __init__(self):
-        effective_dir = os.environ.get("INSTALLATION_CONFIG_DIR", self.CONFIG_DIR)
+        effective_dir = self._resolve_config_dir()
         self.config_path = os.path.join(effective_dir, self.CONFIG_FILE)
         self._ensure_config_dir(effective_dir)
         self._config = self._load_config()
 
     def _ensure_config_dir(self, config_dir=None):
         """Ensure the configuration directory exists."""
-        dir_path = config_dir if config_dir is not None else os.environ.get("INSTALLATION_CONFIG_DIR", self.CONFIG_DIR)
+        dir_path = config_dir if config_dir is not None else self._resolve_config_dir()
         os.makedirs(dir_path, exist_ok=True)
 
     def _load_config(self) -> Dict:
@@ -92,10 +109,12 @@ class InstallationConfig:
         return self._config.get("setup_complete", False)
 
     def mark_setup_complete(self, telemetry_enabled: bool = False):
-        """Mark initial setup as complete"""
+        """Mark initial setup as complete and stamp current census consent version."""
         self._config["setup_complete"] = True
         self._config["telemetry_enabled"] = telemetry_enabled
         self._config["setup_completed_at"] = str(datetime.now())
+        self._config["census_consent_version"] = CENSUS_CONSENT_VERSION
+        self._config["census_consent_at"] = datetime.now(timezone.utc).isoformat()
         self._save_config()
 
     def is_initial_data_seeded(self) -> bool:
@@ -127,9 +146,51 @@ class InstallationConfig:
         return data.get("telemetry_enabled", False)
 
     def set_telemetry_preference(self, enabled: bool):
-        """Set user's telemetry preference"""
+        """Set user's telemetry preference (legacy; prefer set_census_consent)."""
         self._config["telemetry_enabled"] = enabled
         self._save_config()
+
+    def get_census_consent_version(self) -> int:
+        """Return stored census consent version, or 0 if never stamped."""
+        data = self._load_config()
+        raw = data.get("census_consent_version", 0)
+        try:
+            return int(raw or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def set_census_consent(self, enabled: bool) -> None:
+        """
+        Record census opt-in/out and stamp the current consent version.
+
+        Writes telemetry_enabled, census_consent_version, and census_consent_at.
+        """
+        self._config["telemetry_enabled"] = bool(enabled)
+        self._config["census_consent_version"] = CENSUS_CONSENT_VERSION
+        self._config["census_consent_at"] = datetime.now(timezone.utc).isoformat()
+        self._save_config()
+
+    def needs_census_consent(self) -> bool:
+        """
+        True when this install completed setup under an older consent model
+        (or a prior decline) and has not yet answered the current census opt-in
+        prompt while sharing is still off.
+
+        Suppressed when ENABLE_TELEMETRY is set in the environment (tests/ops override),
+        or when the install is already sharing usage statistics.
+        """
+        if os.getenv("ENABLE_TELEMETRY") is not None:
+            return False
+        data = self._load_config()
+        if not data.get("setup_complete", False):
+            return False
+        if data.get("telemetry_enabled", False):
+            return False
+        try:
+            version = int(data.get("census_consent_version", 0) or 0)
+        except (TypeError, ValueError):
+            version = 0
+        return version < CENSUS_CONSENT_VERSION
 
     def get_all_config(self) -> Dict:
         """Get all configuration (for admin dashboard)"""
@@ -143,6 +204,19 @@ class InstallationConfig:
         """Record that base_telemetry.first_seen was sent. Persists to disk."""
         self._config["base_first_seen_sent_at"] = iso_timestamp
         self._config["base_first_seen_at"] = iso_timestamp
+        self._save_config()
+
+    def get_last_reported_version(self) -> Optional[str]:
+        """Return the last app_version successfully reported to the census, or None."""
+        value = self._config.get("last_reported_version")
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
+
+    def set_last_reported_version(self, version: str) -> None:
+        """Persist the last successfully reported census app_version."""
+        self._config["last_reported_version"] = str(version)[:64]
         self._save_config()
 
 
@@ -161,7 +235,3 @@ def get_installation_config() -> InstallationConfig:
         _installation_config = tmp
         _installation_config_path = current_path
     return _installation_config
-
-
-# Add missing datetime import
-from datetime import datetime

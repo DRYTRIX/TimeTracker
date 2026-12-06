@@ -18,6 +18,7 @@ from flask import (
     url_for,
 )
 from flask_babel import gettext as _
+from flask_babel import ngettext
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 from sqlalchemy.orm import joinedload
@@ -279,6 +280,12 @@ def create_client():
         default_hourly_rate = request.form.get("default_hourly_rate", "").strip()
         prepaid_hours_input = request.form.get("prepaid_hours_monthly", "").strip()
         prepaid_reset_day_input = request.form.get("prepaid_reset_day", "").strip()
+        # Checkbox: checked = billable. HTML form absent = non-billable.
+        # Inline/AJAX create without the field defaults to billable.
+        if wants_json and "billable" not in request.form:
+            client_billable = True
+        else:
+            client_billable = request.form.get("billable") == "on"
         safe_log(
             current_app.logger,
             "info",
@@ -396,6 +403,7 @@ def create_client():
             prepaid_hours_monthly=prepaid_hours_monthly,
             prepaid_reset_day=prepaid_reset_day,
             created_by=current_user.id,
+            billable=client_billable,
         )
         if custom_fields:
             client.custom_fields = custom_fields
@@ -435,12 +443,13 @@ def create_client():
                             float(client.prepaid_hours_monthly) if client.prepaid_hours_monthly is not None else None
                         ),
                         "prepaid_reset_day": client.prepaid_reset_day,
+                        "billable": bool(client.billable),
                     }
                 ),
                 201,
             )
 
-        flash(f'Client "{name}" created successfully', "success")
+        flash(_('Client "%(name)s" created successfully', name=name), "success")
         return redirect(url_for("clients.view_client", client_id=client.id))
 
     # Load active custom field definitions for the form
@@ -642,6 +651,7 @@ def edit_client(client_id):
         default_hourly_rate = request.form.get("default_hourly_rate", "").strip()
         prepaid_hours_input = request.form.get("prepaid_hours_monthly", "").strip()
         prepaid_reset_day_input = request.form.get("prepaid_reset_day", "").strip()
+        client_billable = request.form.get("billable") == "on"
 
         # Validate required fields
         if not name:
@@ -756,6 +766,8 @@ def edit_client(client_id):
         client.default_hourly_rate = default_hourly_rate
         client.prepaid_hours_monthly = prepaid_hours_monthly
         client.prepaid_reset_day = prepaid_reset_day
+        was_billable = bool(getattr(client, "billable", True))
+        client.billable = client_billable
         client.portal_enabled = portal_enabled
         client.portal_issues_enabled = portal_issues_enabled if portal_enabled else False
         custom_domain = (request.form.get("custom_domain") or "").strip().lower()
@@ -794,6 +806,12 @@ def edit_client(client_id):
         else:
             client.reminder_policy_id = None
 
+        cascaded = 0
+        if was_billable and not client_billable:
+            from app.utils.billable import cascade_projects_non_billable
+
+            cascaded = cascade_projects_non_billable(client)
+
         client.updated_at = datetime.utcnow()
 
         if not safe_commit("edit_client", {"client_id": client.id}):
@@ -804,7 +822,17 @@ def edit_client(client_id):
         app_module.log_event("client.updated", user_id=current_user.id, client_id=client.id)
         app_module.track_event(current_user.id, "client.updated", {"client_id": client.id})
 
-        flash(f'Client "{name}" updated successfully', "success")
+        if cascaded:
+            flash(
+                _(
+                    'Client "%(name)s" updated successfully. %(count)d project(s) were set to non-billable.',
+                    name=name,
+                    count=cascaded,
+                ),
+                "success",
+            )
+        else:
+            flash(_('Client "%(name)s" updated successfully', name=name), "success")
         return redirect(url_for("clients.view_client", client_id=client.id))
 
     # Load active custom field definitions for the form
@@ -919,7 +947,7 @@ def archive_client(client_id):
         db.session.commit()
         app_module.log_event("client.archived", user_id=current_user.id, client_id=client.id)
         app_module.track_event(current_user.id, "client.archived", {"client_id": client.id})
-        flash(f'Client "{client.name}" archived successfully', "success")
+        flash(_('Client "%(name)s" archived successfully', name=client.name), "success")
         try:
             from app.utils.cache import invalidate_dashboard_for_user
 
@@ -948,7 +976,7 @@ def activate_client(client_id):
     else:
         client.activate()
         db.session.commit()
-        flash(f'Client "{client.name}" activated successfully', "success")
+        flash(_('Client "%(name)s" activated successfully', name=client.name), "success")
         try:
             from app.utils.cache import invalidate_dashboard_for_user
 
@@ -1016,7 +1044,7 @@ def delete_client(client_id):
     except Exception as e:
         safe_log(current_app.logger, "debug", "Dashboard cache invalidation failed: %s", e)
 
-    flash(f'Client "{client_name}" deleted successfully', "success")
+    flash(_('Client "%(name)s" deleted successfully', name=client_name), "success")
     return redirect(url_for("clients.list_clients"))
 
 
@@ -1095,7 +1123,10 @@ def bulk_delete_clients():
 
     # Show appropriate messages
     if deleted_count > 0:
-        flash(f'Successfully deleted {deleted_count} client{"s" if deleted_count != 1 else ""}', "success")
+        flash(
+            ngettext("Successfully deleted %(num)d client", "Successfully deleted %(num)d clients", deleted_count),
+            "success",
+        )
         try:
             from app.utils.cache import invalidate_dashboard_for_user
 
@@ -1105,7 +1136,13 @@ def bulk_delete_clients():
 
     if skipped_count > 0:
         flash(
-            f'Skipped {skipped_count} client{"s" if skipped_count != 1 else ""}: {", ".join(errors[:3])}{"..." if len(errors) > 3 else ""}',
+            ngettext(
+                "Skipped %(num)d client: %(details)s%(suffix)s",
+                "Skipped %(num)d clients: %(details)s%(suffix)s",
+                skipped_count,
+                details=", ".join(errors[:3]),
+                suffix="..." if len(errors) > 3 else "",
+            ),
             "warning",
         )
 
@@ -1172,16 +1209,26 @@ def bulk_status_change():
             return redirect(url_for("clients.list_clients"))
 
     # Show appropriate messages
-    status_labels = {"active": "active", "inactive": "inactive"}
+    status_labels = {"active": _("active"), "inactive": _("inactive")}
     if updated_count > 0:
         flash(
-            f'Successfully marked {updated_count} client{"s" if updated_count != 1 else ""} as {status_labels.get(new_status, new_status)}',
+            ngettext(
+                "Successfully marked %(num)d client as %(status)s",
+                "Successfully marked %(num)d clients as %(status)s",
+                updated_count,
+                status=status_labels.get(new_status, new_status),
+            ),
             "success",
         )
 
     if errors:
         flash(
-            f'Some clients could not be updated: {", ".join(errors[:3])}{"..." if len(errors) > 3 else ""}', "warning"
+            _(
+                "Some clients could not be updated: %(details)s%(suffix)s",
+                details=", ".join(errors[:3]),
+                suffix="..." if len(errors) > 3 else "",
+            ),
+            "warning",
         )
 
     if updated_count == 0:
@@ -1572,12 +1619,7 @@ def client_messages(client_id):
     messages = service.list_messages(client_id)
     service.mark_thread_read(client_id, for_sender_type="team")
     unread = service.unread_count(client_id, for_sender_type="team")
-    return render_template(
-        "clients/messages.html",
-        client=client,
-        messages=messages,
-        unread_count=unread,
-    )
+    return render_template("clients/messages.html", client=client, messages=messages, unread_count=unread)
 
 
 @clients_bp.route("/clients/<int:client_id>/messages", methods=["POST"])
@@ -1595,11 +1637,7 @@ def send_client_message(client_id):
     body = request.form.get("body") or (request.get_json(silent=True) or {}).get("body")
     service = ClientMessageService()
     msg = service.send(
-        client_id,
-        sender_type="team",
-        body=body or "",
-        sender_id=current_user.id,
-        sender_name=current_user.username,
+        client_id, sender_type="team", body=body or "", sender_id=current_user.id, sender_name=current_user.username
     )
     if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
         if not msg:

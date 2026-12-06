@@ -135,6 +135,18 @@ def _resolve_actor_for_invoice_unbilled():
                 resp.headers["Retry-After"] = str(retry_after)
                 return None, (resp, resp.status_code)
         except Exception as e:
+            flask_env = (current_app.config.get("FLASK_ENV") or "production").strip().lower()
+            if flask_env == "production" and not current_app.config.get("TESTING"):
+                current_app.logger.error("API token rate limit check failed (rejecting request): %s", e, exc_info=True)
+                resp = jsonify(
+                    {
+                        "error": "Service Unavailable",
+                        "message": "Rate limiting temporarily unavailable. Try again later.",
+                        "error_code": "rate_limit_unavailable",
+                    }
+                )
+                resp.status_code = 503
+                return None, (resp, resp.status_code)
             current_app.logger.warning("API token rate limit check failed (allowing request): %s", e)
         try:
             api_token.record_usage(request.remote_addr)

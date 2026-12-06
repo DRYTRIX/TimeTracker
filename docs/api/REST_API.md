@@ -988,14 +988,35 @@ DELETE /api/v1/quotes/{quote_id}
 
 ### Inventory
 
-Inventory endpoints require the **inventory module** to be enabled (Admin settings). They use `read:projects` and `write:projects` scopes.
+Inventory endpoints require the **inventory module** to be enabled (Admin settings). Prefer `read:inventory` / `write:inventory`; legacy `read:projects` / `write:projects` are also accepted. See [INVENTORY_API.md](../features/INVENTORY_API.md).
+
+#### Warehouses
+- `GET /api/v1/inventory/warehouses` — list (`active_only`, pagination)
+- `POST /api/v1/inventory/warehouses` — create (`code`, `name`, …)
+- `GET/PUT/PATCH /api/v1/inventory/warehouses/<id>`
+- `DELETE /api/v1/inventory/warehouses/<id>` — soft deactivate; `?hard=true` deletes only if empty
+
+#### Reservations
+- `GET /api/v1/inventory/reservations` — query: `status`, `reservation_type`, `stock_item_id`, `warehouse_id`, pagination
+- `GET /api/v1/inventory/reservations/<id>`
+- `POST /api/v1/inventory/reservations/<id>/fulfill`
+- `POST /api/v1/inventory/reservations/<id>/cancel`
+
+#### Purchase order lifecycle
+- `POST /api/v1/inventory/purchase-orders/<id>/send` — draft → sent
+- `POST /api/v1/inventory/purchase-orders/<id>/cancel`
+- `GET /api/v1/inventory/purchase-orders/<id>/pdf`
+- `POST /api/v1/inventory/purchase-orders/<id>/email` — body optional `{ "recipient": "..." }`
+- `POST /api/v1/inventory/purchase-orders/<id>/receive` — body may include `warehouse_id`, `received_date`, `items[]`; optional PO `project_id` posts a project cost
+
+Create/update PO bodies may include optional `project_id`.
 
 #### List Transfers
 ```
 GET /api/v1/inventory/transfers
 ```
 
-**Required Scope:** `read:projects`
+**Required Scope:** `read:inventory` or `read:projects`
 
 **Query Parameters:**
 - `date_from` - Filter transfers on or after this date (YYYY-MM-DD)
@@ -1010,7 +1031,7 @@ GET /api/v1/inventory/transfers
 POST /api/v1/inventory/transfers
 ```
 
-**Required Scope:** `write:projects`
+**Required Scope:** `write:inventory` or `write:projects`
 
 **Request Body:**
 ```json
@@ -1030,13 +1051,13 @@ POST /api/v1/inventory/transfers
 GET /api/v1/inventory/transfers/<reference_id>
 ```
 
-**Required Scope:** `read:projects`
+**Required Scope:** `read:inventory` or `read:projects`
 
 Returns a single transfer (the pair of out/in movements) or `404` if not found.
 
 #### Inventory Reports
 
-**Required Scope:** `read:projects` for all report endpoints.
+**Required Scope:** `read:inventory` or `read:projects` for all report endpoints.
 
 - **Valuation:** `GET /api/v1/inventory/reports/valuation`  
   Query: `warehouse_id`, `category`, `currency_code`. Returns `total_value`, `by_warehouse`, `by_category`, `item_details`.

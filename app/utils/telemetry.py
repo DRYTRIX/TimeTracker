@@ -42,8 +42,9 @@ def is_telemetry_enabled() -> bool:
     """
     Check if telemetry is enabled.
 
-    Checks both environment variable and user preference from installation config.
-    User preference takes precedence over environment variable.
+    When ``ENABLE_TELEMETRY`` is set in the environment (tests/ops override or
+    kill-switch), that value wins. When unset, use the Admin/setup preference
+    from installation config (off by default).
     """
     # Environment variable takes precedence for tests/CI and explicit overrides
     env_value = os.getenv("ENABLE_TELEMETRY")
@@ -103,9 +104,49 @@ def send_install_ping() -> bool:
     return send_telemetry_ping(event_type="install")
 
 
+def send_census_on_opt_in() -> bool:
+    """
+    Send census events immediately after the admin opts in.
+
+    Tries first_seen (idempotent), then upgraded-if-needed, then always a
+    heartbeat so the install appears in the census without waiting for the
+    daily job or being blocked by a legacy /data/telemetry_sent marker.
+    """
+    if not is_telemetry_enabled():
+        return False
+
+    try:
+        from app.config.analytics_defaults import has_census_configured
+        from app.telemetry.service import send_base_first_seen, send_base_heartbeat, send_base_upgraded_if_needed
+
+        if not has_census_configured():
+            return False
+
+        send_base_first_seen()
+        send_base_upgraded_if_needed()
+        return bool(send_base_heartbeat())
+    except Exception:
+        return False
+
+
 def send_update_ping(old_version: str, new_version: str) -> bool:
-    """Send a heartbeat after an update (versions are not in the fixed schema)."""
-    return send_telemetry_ping(event_type="update", extra_data={"old_version": old_version, "new_version": new_version})
+    """Send an upgraded census event when the app version changes (opt-in)."""
+    if not is_telemetry_enabled():
+        return False
+    try:
+        from app.config.analytics_defaults import has_census_configured
+        from app.telemetry.service import send_base_upgraded_if_needed
+        from app.utils.installation import get_installation_config
+
+        if not has_census_configured():
+            return False
+        # Ensure previous version is stored so upgraded can fire (compat with callers)
+        inst = get_installation_config()
+        if old_version and not inst.get_last_reported_version():
+            inst.set_last_reported_version(str(old_version)[:64])
+        return bool(send_base_upgraded_if_needed())
+    except Exception:
+        return False
 
 
 def send_health_ping() -> bool:

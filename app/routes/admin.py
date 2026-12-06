@@ -45,6 +45,7 @@ from app.utils.installation import get_installation_config
 from app.utils.invoice_numbering import sanitize_invoice_pattern, sanitize_invoice_prefix, validate_invoice_pattern
 from app.utils.outbound_url import UnsafeOutboundURL, validate_outbound_url
 from app.utils.permissions import admin_or_permission_required
+from app.utils.safe_redirect import safe_redirect
 from app.utils.safe_template_render import render_sandboxed_string
 from app.utils.telemetry import get_telemetry_fingerprint, is_telemetry_enabled
 from app.utils.timezone import get_available_timezones
@@ -1535,15 +1536,35 @@ def toggle_telemetry():
     current_state = installation_config.get_telemetry_preference()
     new_state = not current_state
 
-    installation_config.set_telemetry_preference(new_state)
+    # goodbye must be sent while census is still enabled (before clearing preference)
+    if current_state and not new_state:
+        try:
+            from app.telemetry.service import send_base_goodbye
+
+            send_base_goodbye()
+        except Exception as e:
+            safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
+
+    installation_config.set_census_consent(new_state)
+
+    # Keep Settings.allow_analytics in sync when the column exists
+    try:
+        settings_obj = Settings.get_settings()
+        if hasattr(settings_obj, "allow_analytics"):
+            settings_obj.allow_analytics = new_state
+            if settings_obj not in db.session:
+                db.session.add(settings_obj)
+            safe_commit("admin_telemetry_toggle")
+    except Exception as e:
+        safe_log(current_app.logger, "debug", "Could not sync allow_analytics on toggle: %s", e)
 
     if new_state:
         try:
-            from app.utils.telemetry import check_and_send_telemetry
+            from app.utils.telemetry import send_census_on_opt_in
 
-            check_and_send_telemetry()
+            send_census_on_opt_in()
         except Exception as e:
-            safe_log(current_app.logger, "debug", "Telemetry check_and_send failed: %s", e)
+            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
 
     app_module.log_event("admin.telemetry_toggled", user_id=current_user.id, new_state=new_state)
     app_module.track_event(current_user.id, "admin.telemetry_toggled", {"enabled": new_state})
@@ -1554,6 +1575,63 @@ def toggle_telemetry():
         flash(_("Anonymous usage statistics disabled. Nothing further will be sent from this install."), "info")
 
     return redirect(url_for("admin.telemetry_dashboard"))
+
+
+@admin_bp.route("/admin/telemetry/consent", methods=["POST"])
+@login_required
+@admin_or_permission_required("manage_telemetry")
+def census_consent():
+    """
+    One-time re-consent for legacy installs after the switch to opt-in census.
+
+    Expects form field ``decision`` = ``yes`` or ``no``.
+    """
+    installation_config = get_installation_config()
+    decision = (request.form.get("decision") or "").strip().lower()
+    if decision not in ("yes", "no"):
+        flash(_("Invalid consent decision."), "error")
+        return safe_redirect(
+            request.referrer,
+            allow_absolute_same_host=True,
+            fallback=url_for("main.dashboard"),
+        )
+
+    enabled = decision == "yes"
+    installation_config.set_census_consent(enabled)
+
+    # Keep Settings.allow_analytics in sync when the column exists
+    try:
+        settings_obj = Settings.get_settings()
+        if hasattr(settings_obj, "allow_analytics"):
+            settings_obj.allow_analytics = enabled
+            if settings_obj not in db.session:
+                db.session.add(settings_obj)
+            safe_commit("admin_census_consent")
+    except Exception as e:
+        safe_log(current_app.logger, "debug", "Could not sync allow_analytics on consent: %s", e)
+
+    app_module.log_event("admin.census_consent", user_id=current_user.id, enabled=enabled)
+    app_module.track_event(current_user.id, "admin.census_consent", {"enabled": enabled})
+
+    if enabled:
+        try:
+            from app.utils.telemetry import send_census_on_opt_in
+
+            send_census_on_opt_in()
+        except Exception as e:
+            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
+        flash(_("Anonymous usage statistics enabled. Thank you for helping improve TimeTracker!"), "success")
+    else:
+        flash(
+            _("Anonymous usage statistics remain off. You can enable them later under Admin → Usage statistics."),
+            "info",
+        )
+
+    return safe_redirect(
+        request.referrer,
+        allow_absolute_same_host=True,
+        fallback=url_for("main.dashboard"),
+    )
 
 
 @admin_bp.route("/admin/clear-cache")
@@ -2112,8 +2190,17 @@ def settings():
         settings_obj.allow_analytics = allow_analytics
         settings_obj.portal_allowed_custom_domains = request.form.get("portal_allowed_custom_domains") == "on"
 
+        # goodbye while census is still enabled (before clearing preference)
+        if is_telemetry_enabled() and not allow_analytics:
+            try:
+                from app.telemetry.service import send_base_goodbye
+
+                send_base_goodbye()
+            except Exception as e:
+                safe_log(current_app.logger, "debug", "Census goodbye failed: %s", e)
+
         # Also update the installation config (used by the census client)
-        installation_config.set_telemetry_preference(allow_analytics)
+        installation_config.set_census_consent(allow_analytics)
 
         # Log analytics preference change if it changed
         if old_analytics_state != allow_analytics:
@@ -2121,11 +2208,11 @@ def settings():
             app_module.track_event(current_user.id, "admin.analytics_toggled", {"enabled": allow_analytics})
             if allow_analytics:
                 try:
-                    from app.utils.telemetry import check_and_send_telemetry
+                    from app.utils.telemetry import send_census_on_opt_in
 
-                    check_and_send_telemetry()
+                    send_census_on_opt_in()
                 except Exception as e:
-                    safe_log(current_app.logger, "debug", "Census check_and_send failed: %s", e)
+                    safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
 
         # Ensure settings object is in the session (important for new instances)
         if settings_obj not in db.session:
@@ -4798,7 +4885,7 @@ def remove_logo():
 def upload_template_image():
     """Upload an image for use in PDF templates"""
     import os
-    from datetime import datetime
+    import uuid as _uuid
 
     from flask import url_for
     from werkzeug.utils import secure_filename
@@ -4829,10 +4916,12 @@ def upload_template_image():
     if file_size > MAX_FILE_SIZE:
         return jsonify({"error": f"File size exceeds maximum allowed size ({MAX_FILE_SIZE / (1024*1024):.0f} MB)"}), 400
 
-    # Save file (basename-only; directory jail)
+    # Opaque UUID filenames (basename-only; directory jail) — avoid guessable timestamp+name
     original_filename = secure_filename(file.filename)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"template_{timestamp}_{original_filename}"
+    ext = original_filename.rsplit(".", 1)[-1].lower() if "." in original_filename else "bin"
+    if ext not in ALLOWED_EXTENSIONS:
+        return jsonify({"error": "Invalid filename"}), 400
+    filename = f"template_{_uuid.uuid4().hex}.{ext}"
     if not filename or ".." in filename or "/" in filename or "\\" in filename:
         return jsonify({"error": "Invalid filename"}), 400
 

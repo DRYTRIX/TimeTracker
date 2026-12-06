@@ -75,15 +75,15 @@ When enabled, sends error reports to Sentry.
 **Access:** Team members with Sentry access
 
 #### 4. Install census - Optional & Opt-In
-**Default:** Disabled (setup wizard / Admin → Usage statistics / `ENABLE_TELEMETRY`)  
+**Default:** Disabled (setup wizard / Admin → Usage statistics; leave `ENABLE_TELEMETRY` unset unless you need an ops override)  
 **Purpose:** Anonymous active-install counts and version/platform mix for the TimeTracker project.
 
 **Data collected (no PII):**
-- Install ID (random UUID), app version, platform, architecture
-- Deployment type (`docker` / `native`), deploy target (`docker` / `compose` / `k8s` / `native`), release channel, locale
-- User-count **bucket** of active account seats (`0`, `1`, `2-5`, `6-20`, `21-50`, `51-100`, `101+`, or `unknown`) — never an exact integer
-- Auth mode enum, database backend enum, Python major.minor runtime
-- `first_seen` once, then a daily `heartbeat` (`schema_version` 2)
+- Install ID (random UUID), `app` (`timetracker`), app version, platform, architecture (`schema_version` 3)
+- Install method (`compose` / `k8s` / `docker` / `native`), release channel, locale
+- Under `dims`: user-count **bucket** of active account seats (`0`, `1`, `2-5`, `6-20`, `21-50`, `51-100`, `101+`, or `unknown`) — never an exact integer; auth mode enum; database backend enum; deploy target; Python major.minor runtime; **features** — allowlisted subset of `invoicing`, `kanban`, `api`, `webhooks`, `reports`, `integrations`
+- Events: `first_seen` once, daily `heartbeat`, `upgraded` (with `previous_version`) when the version changes, `goodbye` when sharing is turned off
+- Undeclared keys are dropped on the client before send
 
 **Not collected:** Email, usernames, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, feature usage paths, project/time content, stored IP  
 **Note:** The census receiver may derive a country code from edge headers; raw IP is not stored on the install record.
@@ -165,7 +165,7 @@ Data automatically expires based on retention settings.
 Use Sentry's data deletion features or contact support.
 
 #### Install census
-Set `ENABLE_TELEMETRY=false` (or disable in Admin) to stop sending. Idle census rows expire after ~60 days; contact the project with your `install_id` for earlier deletion.
+Disable in Admin → Usage statistics (or set `ENABLE_TELEMETRY=false` as an ops kill-switch) to stop sending. Idle census rows expire after ~60 days; contact the project with your `install_id` for earlier deletion.
 
 ### 4. Export Your Data
 All data can be exported:

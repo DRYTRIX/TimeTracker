@@ -60,7 +60,15 @@ def register_cli_commands(app):
             click.echo(f"User {username} already exists")
             return
 
+        from app.models import Role
+
         user = User(username=username, role="admin")
+        super_admin_role = Role.query.filter_by(name="super_admin").first()
+        admin_role = Role.query.filter_by(name="admin").first()
+        if super_admin_role:
+            user.roles.append(super_admin_role)
+        elif admin_role:
+            user.roles.append(admin_role)
         db.session.add(user)
         db.session.commit()
         click.echo(f"Created admin user: {username}")
@@ -241,6 +249,15 @@ def register_cli_commands(app):
                 cur += timedelta(days=1)
         db.session.commit()
         click.echo(f"Recurring generation complete. Created {created} entries.")
+
+    @app.cli.command("expire-stock-reservations")
+    @with_appcontext
+    def expire_stock_reservations():
+        """Expire overdue stock reservations (past expires_at)."""
+        from app.models import StockReservation
+
+        count = StockReservation.expire_overdue(commit=True)
+        click.echo(f"Expired {count} stock reservation(s).")
 
     @app.cli.command()
     @with_appcontext

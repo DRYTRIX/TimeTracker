@@ -1,0 +1,43 @@
+{# Main dashboard widget: workday #}
+{% if is_module_enabled('workday') %}
+<!-- Workday (secondary strip; separate from project timer) -->
+<div data-dashboard-widget="workday" class="{% if active_workday_session %}border-emerald-300 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-900/10{% else %}border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark{% endif %} border rounded-tt px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" {% if active_workday_session %}data-workday-start="{{ active_workday_session.start_time.isoformat() }}"{% endif %}>
+    <div class="flex items-center gap-3 min-w-0">
+        <i class="fas fa-briefcase {% if active_workday_session %}text-emerald-600 dark:text-emerald-400{% else %}text-text-muted-light dark:text-text-muted-dark{% endif %}" aria-hidden="true"></i>
+        <div class="min-w-0">
+            <p class="text-sm font-medium text-text-light dark:text-text-dark">{{ _('Workday') }}
+                {% if active_workday_session %}
+                <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">{{ _('At work') }} · <span id="dashboard-workday-elapsed">{{ active_workday_session.duration_formatted }}</span></span>
+                {% endif %}
+            </p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('At work today') }}: <span id="workdayTodayHoursValue">{{ "%.2f"|format(workday_today_hours) }}</span>h · {{ _('On projects') }}: <span id="todayHoursValue">{{ "%.2f"|format(today_hours) }}</span>h</p>
+            <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-0.5">{{ _('Workday tracks attendance; the timer above logs project time.') }}</p>
+        </div>
+    </div>
+    <div class="flex flex-wrap gap-2 shrink-0">
+        {% if active_workday_session %}
+        <form method="POST" action="{{ url_for('workday.end_workday') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger btn-sm"><i class="fas fa-stop mr-1"></i>{{ _('End Workday') }}</button>
+        </form>
+        {% if attendance_break_active %}
+        <form method="POST" action="{{ url_for('workday.end_break') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="fas fa-coffee mr-1"></i>{{ _('End Break') }}</button>
+        </form>
+        {% else %}
+        <form method="POST" action="{{ url_for('workday.start_break') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="fas fa-coffee mr-1"></i>{{ _('Break') }}</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <form method="POST" action="{{ url_for('workday.start_workday') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="fas fa-play mr-1"></i>{{ _('Start Workday') }}</button>
+        </form>
+        {% endif %}
+        <a href="{{ url_for('workday.workday_history') }}" class="btn btn-ghost btn-sm">{{ _('History') }}</a>
+    </div>
+</div>
+{% endif %}

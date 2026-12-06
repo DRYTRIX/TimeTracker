@@ -22,7 +22,9 @@ from flask import (
     url_for,
 )
 from flask_babel import gettext as _
+from flask_babel import ngettext
 from flask_login import current_user, login_required
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 from app import db, log_event, track_event
@@ -130,9 +132,7 @@ def project_invoices(project_id):
     project = Project.query.get_or_404(project_id)
 
     result = InvoiceService().list_invoices(
-        project_id=project.id,
-        user_id=current_user.id,
-        is_admin=current_user.is_admin,
+        project_id=project.id, user_id=current_user.id, is_admin=current_user.is_admin
     )
     return render_template("invoices/project_list.html", project=project, invoices=result["invoices"])
 
@@ -140,300 +140,20 @@ def project_invoices(project_id):
 @invoices_bp.route("/invoices/create", methods=["GET", "POST"])
 @login_required
 def create_invoice():
-    """Create a new invoice. The page moved to step 1 (``/invoices/new``); posting here still works."""
+    """The old create page: invoices are created in two steps, from step 1 (``/invoices/new``).
+
+    A GET keeps its query parameters. A form posted here (an old bookmark) creates nothing and goes to
+    step 1 with its client and project.
+    """
     if request.method == "GET":
         return redirect(url_for("invoices.new_invoice", **request.args.to_dict()))
-    if request.method == "POST":
-        # Get form data
-        project_id = request.form.get("project_id", type=int)
-        client_name = request.form.get("client_name", "").strip()
-        client_email = request.form.get("client_email", "").strip()
-        client_address = request.form.get("client_address", "").strip()
-        buyer_reference = (request.form.get("buyer_reference", "") or "").strip() or None
-        vat_category = (request.form.get("vat_category", "") or "").strip().upper() or None
-        if vat_category and vat_category not in ("S", "Z", "E", "AE", "K", "G", "O", "L", "M"):
-            vat_category = None
-        vat_exemption_reason = (request.form.get("vat_exemption_reason", "") or "").strip() or None
-        vat_exemption_code = (request.form.get("vat_exemption_code", "") or "").strip() or None
-        cig = (request.form.get("cig", "") or "").strip() or None
-        cup = (request.form.get("cup", "") or "").strip() or None
-        due_date_str = request.form.get("due_date", "").strip()
-        tax_rate = request.form.get("tax_rate", "0").strip()
-        notes = request.form.get("notes", "").strip()
-        terms = request.form.get("terms", "").strip()
-
-        # Validate required fields
-        if not project_id or not client_name or not due_date_str:
-            flash(_("Project, client name, and due date are required"), "error")
-            return render_template("invoices/create.html")
-
-        try:
-            due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date()
-        except ValueError:
-            flash(_("Invalid due date format"), "error")
-            return render_template("invoices/create.html")
-
-        try:
-            tax_rate = Decimal(tax_rate)
-        except ValueError:
-            flash(_("Invalid tax rate format"), "error")
-            return render_template("invoices/create.html")
-
-        # Invoice-level discount (optional)
-        try:
-            discount_percent = Decimal(request.form.get("discount_percent", "0") or "0")
-        except Exception:
-            discount_percent = Decimal("0")
-        try:
-            discount_amount = Decimal(request.form.get("discount_amount", "0") or "0")
-        except Exception:
-            discount_amount = Decimal("0")
-
-        # Get project
-        project = Project.query.get(project_id)
-        if not project:
-            flash(_("Selected project not found"), "error")
-            return render_template("invoices/create.html")
-
-        # Get quote_id from project if it exists
-        quote_id = project.quote_id if hasattr(project, "quote_id") else None
-
-        # If quote exists, try to get payment terms and calculate due_date
-        quote = None
-        if quote_id:
-            from app.models import Quote
-
-            quote = Quote.query.get(quote_id)
-            if quote and quote.payment_terms:
-                # Calculate due_date from payment terms
-                calculated_due_date = quote.calculate_due_date_from_payment_terms()
-                if calculated_due_date:
-                    try:
-                        due_date = calculated_due_date
-                        # Override if user provided a different due_date
-                        if due_date_str:
-                            due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date()
-                    except ValueError:
-                        # User-supplied due_date invalid; keep calculated date from payment terms.
-                        current_app.logger.debug(
-                            "Ignoring invalid due_date %r; using quote payment-terms date",
-                            due_date_str,
-                            exc_info=True,
-                        )
-
-        # Currency is needed to check the payment account; resolved again below as before
-        # Seller ("From") and payment account (optional Legal entities module)
-        from app.utils import billing_entities as billing
-        from app.utils.invoice_currency import normalize_currency_code as _norm_cur
-
-        billing_entity = payment_account = None
-        if billing.module_on():
-            billing_entity, payment_account, billing_error = billing.resolve_from_form(
-                request.form, _norm_cur(request.form.get("currency_code"))
-            )
-            if billing_error:
-                flash(_(billing_error), "error")
-                return redirect(url_for("invoices.create_invoice"))
-
-        # Generate invoice number: typed by hand, else the entity's format, else the global series.
-        # A number another invoice already has is an error on the form, not a silent "-2".
-        invoice_number = None
-        typed_number = (request.form.get("invoice_number", "") or "").strip()
-        preview_number = (request.form.get("invoice_number_preview", "") or "").strip()
-        # With series the number is assigned when the invoice is issued: the draft is DRAFT-<id>,
-        # unless a number was set by hand ("Set number now")
-        by_series = billing.numbers_by_series(billing_entity)
-        set_now = billing.set_now_number(request.form) if by_series else ""
-        if by_series:
-            try:
-                if set_now:
-                    billing.check_set_number(set_now)
-            except billing.NumberTaken as taken:
-                db.session.rollback()
-                return _render_create_form(number_error=taken, form_due_date=due_date_str), 409
-            invoice_number = billing.DRAFT_PREFIX + "new"
-        elif billing_entity:
-            try:
-                if typed_number and typed_number != preview_number:
-                    billing.check_number(billing_entity, typed_number)
-                    billing.claim_number(billing_entity, typed_number)
-                    invoice_number = typed_number
-                else:
-                    invoice_number = billing.allocate_invoice_number(billing_entity)
-            except billing.NumberTaken as taken:
-                db.session.rollback()
-                return _render_create_form(number_error=taken, form_due_date=due_date_str), 409
-        if not invoice_number:
-            invoice_number = Invoice.generate_invoice_number()
-        _invoice_create_t0 = time.monotonic()
-
-        # Track project selected for invoice
-        track_invoice_project_selected(
-            current_user.id, {"project_id": project_id, "has_email": bool(client_email), "has_tax": tax_rate > 0}
-        )
-
-        # Currency: chosen in the form, else the client's latest invoice currency, else settings
-        from app.utils.invoice_currency import default_currency_for_client, normalize_currency_code
-
-        settings = Settings.get_settings()
-        currency_code = normalize_currency_code(request.form.get("currency_code")) or default_currency_for_client(
-            project.client_id, settings
-        )
-
-        # Create invoice
-        invoice = Invoice(
-            invoice_number=invoice_number,
-            project_id=project_id,
-            client_name=client_name,
-            due_date=due_date,
-            created_by=current_user.id,
-            client_id=project.client_id,
-            quote_id=quote_id,
-            client_email=client_email,
-            client_address=client_address,
-            buyer_reference=buyer_reference,
-            tax_rate=tax_rate,
-            notes=notes,
-            terms=terms,
-            currency_code=currency_code,
-            vat_category=vat_category,
-            vat_exemption_reason=vat_exemption_reason,
-            vat_exemption_code=vat_exemption_code,
-            cig=cig,
-            cup=cup,
-            discount_percent=discount_percent,
-            discount_amount=discount_amount,
-        )
-        invoice.sync_client_snapshot_from_client()
-        if billing_entity:
-            billing.apply_to_invoice(invoice, billing_entity, payment_account)
-
-        # "Bill to" legal entity of the client (Client legal entities module)
-        from app.utils import client_entities as bill_to
-
-        if bill_to.module_on():
-            bill_to_entity, bill_to_error = bill_to.resolve_from_form(request.form, project.client_id)
-            if bill_to_error:
-                flash(_(bill_to_error), "error")
-                return redirect(url_for("invoices.create_invoice", project_id=project_id))
-            bill_to.apply_to_invoice(invoice, bill_to_entity)
-        if by_series:
-            billing.number_new_draft(invoice, set_now)
-            billing.apply_printed_from_form(invoice, request.form)
-            invoice_number = invoice.invoice_number
-
-        db.session.add(invoice)
-        if not safe_commit("create_invoice", {"invoice_number": invoice_number, "project_id": project_id}):
-            flash(_("Could not create invoice due to a database error. Please check server logs."), "error")
-            return render_template("invoices/create.html")
-        invoice_number = invoice.invoice_number  # a series draft is DRAFT-<id> once it has an id
-
-        from app.telemetry.otel_setup import business_span, record_invoice_created, record_invoice_duration_seconds
-
-        with business_span(
-            "invoice.create",
-            user_id=current_user.id,
-            source="web",
-            has_tax=float(tax_rate) > 0,
-            has_notes=bool(notes),
-        ):
-            pass
-        record_invoice_created()
-        record_invoice_duration_seconds(time.monotonic() - _invoice_create_t0, "create")
-
-        # Track invoice created
-        track_invoice_generated(
-            current_user.id,
-            {
-                "invoice_id": invoice.id,
-                "invoice_number": invoice_number,
-                "has_tax": float(tax_rate) > 0,
-                "has_notes": bool(notes),
-            },
-        )
-
-        from app.utils.workflow_bridge import fire_invoice_created_workflow
-
-        fire_invoice_created_workflow(invoice, current_user.id)
-
-        # Notify client about new invoice
-        if invoice.client_id:
-            try:
-                from app.services.client_notification_service import ClientNotificationService
-
-                notification_service = ClientNotificationService()
-                notification_service.notify_invoice_created(invoice.id, invoice.client_id)
-            except Exception as e:
-                logger.error(f"Failed to send client notification for invoice {invoice.id}: {e}", exc_info=True)
-
-        flash(f"Invoice {invoice_number} created successfully", "success")
-        return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-
-    # GET request - show form
-    return _render_create_form()
-
-
-def _render_create_form(number_error=None, form_due_date=None):
-    """The create form (projects scoped for subcontractors).
-
-    After a rejected POST (``number_error``: the invoice number is taken) the form shows what was
-    posted, with the error and "Use next free" under the number.
-    """
-    from app.utils.scope_filter import apply_project_scope_to_model
-
-    projects_query = Project.query.filter_by(status="active", billable=True).order_by(Project.name)
-    scope_p = apply_project_scope_to_model(Project, current_user)
-    if scope_p is not None:
-        projects_query = projects_query.filter(scope_p)
-    projects = projects_query.all()
-    settings = Settings.get_settings()
-    # "New invoice" on a project's Invoices page passes ?project_id= to preselect it
-    selected_project_id = request.args.get("project_id", type=int)
-    if number_error is not None:
-        selected_project_id = request.form.get("project_id", type=int)
-
-    from app.utils.billing_entities import form_context as billing_form_context
-    from app.utils.billing_entities import invoice_ref
-    from app.utils.client_entities import form_context as bill_to_form_context
-    from app.utils.invoice_currency import currency_choices, default_currencies_by_client, settings_currency
-    from app.utils.invoice_defaults import DEFAULT_DUE_DAYS, client_defaults, due_date_for
-
-    # Due date and terms follow the client's latest invoice; the form's script refills them per project
-    defaults = client_defaults(sorted({p.client_id for p in projects if p.client_id}))
-    selected = next((p for p in projects if p.id == selected_project_id), None)
-    default_due_date = form_due_date or due_date_for(selected.client_id if selected else None).strftime("%Y-%m-%d")
-
-    posted = None
-    if number_error is not None:
-        posted = {
-            "number": number_error.number,
-            "preview": (request.form.get("invoice_number_preview", "") or "").strip(),
-            "taken": invoice_ref(number_error.owner),
-            "next_free": number_error.next_free or "",
-            "entity_id": request.form.get("billing_entity_id", type=int),
-            "account_id": request.form.get("payment_account_id", type=int),
-            "client_entity_id": request.form.get("client_entity_id", type=int),
-        }
-
-    return render_template(
-        "invoices/create.html",
-        projects=projects,
-        settings=settings,
-        default_due_date=default_due_date,
-        invoice_defaults={
-            "byClient": {str(k): v for k, v in defaults.items()},
-            "settingsTerms": settings.invoice_terms or "",
-            "defaultDays": DEFAULT_DUE_DAYS,
-            "today": date.today().isoformat(),
-        },
-        posted=posted,
-        currency_choices=currency_choices(settings),
-        client_currencies=default_currencies_by_client(settings),
-        default_currency=settings_currency(settings),
-        selected_project_id=selected_project_id,
-        **billing_form_context(projects, settings),
-        **bill_to_form_context(projects),
-    )
+    params = {}
+    for name in ("client_id", "project_id"):
+        value = request.form.get(name, type=int) or request.args.get(name, type=int)
+        if value:
+            params[name] = value
+    flash(_("Invoices are created in two steps"), "info")
+    return redirect(url_for("invoices.new_invoice", **params))
 
 
 # ----------------------------------------------------------------------
@@ -505,7 +225,7 @@ def _step_one_client(client_id):
         return None
     if _step_one_projects_query().filter(Project.client_id == client_id).first() is None:
         return None
-    return Client.query.get(client_id)
+    return db.session.get(Client, client_id)
 
 
 def _step_one_selection(data, client, projects, invoice=None):
@@ -753,6 +473,8 @@ def _step_one_warning_texts(summary, currency):
                 len(w["items"]),
             )
             item["listed"] = ["%s – %s %s" % (i["title"], "%.2f" % i["amount"], currency or "") for i in w["items"]]
+        elif kind == "short_entries":
+            item["text"] = _short_entries_text(w["entries"])
         elif kind == "manual_lines":
             item["text"] = ngettext(
                 "%(num)d line added by hand. Saving step 1 keeps it unless you remove it.",
@@ -770,6 +492,30 @@ def _step_one_warning_texts(summary, currency):
             continue
         out.append(item)
     return out
+
+
+def _flash_time_entries_error(exc):
+    """Step 1 and Generate from Time could not bill the hours: a fixed text, the exception to the log."""
+    logger.warning("Could not add the time entries", exc_info=exc)
+    _code, text = _draft_error_answer(exc)
+    flash(_("Could not add the time entries: %(error)s", error=text), "error")
+
+
+def _short_entries_text(count):
+    from flask_babel import ngettext
+
+    return ngettext(
+        "%(num)d very short entry (under a minute) was left out: it stays unbilled.",
+        "%(num)d very short entries (under a minute) were left out: they stay unbilled.",
+        count,
+    )
+
+
+def _flash_short_entries(lines):
+    """Say which entries got no line: too short to bill (0.00 h once rounded)."""
+    count = len(getattr(lines, "short_entry_ids", None) or [])
+    if count:
+        flash(_short_entries_text(count), "warning")
 
 
 def _step_one_parts(selection, projects, summary, remove_line_ids=()):
@@ -917,7 +663,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     else:
         clients = _step_one_clients()
         from_project_id = data.get_int("from_project_id") or data.get_int("project_id")
-        from_project = Project.query.get(from_project_id) if from_project_id else None
+        from_project = db.session.get(Project, from_project_id) if from_project_id else None
         client_id = data.get_int("client_id") or (from_project.client_id if from_project else None)
         client = next((c for c in clients if c.id == client_id), None)
     projects_by_client = _step_one_projects_by_client(clients)
@@ -1120,7 +866,7 @@ def new_invoice():
         service.add_expenses_and_costs(invoice, extra)
     except InvoiceTimeError as exc:
         db.session.rollback()
-        flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
+        _flash_time_entries_error(exc)
         return _render_step_one(form=form, selection=selection, status=409)
     invoice.calculate_totals()
     if not safe_commit("new_invoice_step_one", {"invoice_number": invoice.invoice_number, "client_id": client.id}):
@@ -1128,6 +874,7 @@ def new_invoice():
         return _render_step_one(form=form, selection=selection, status=500)
 
     _announce_new_invoice(invoice, _t0)
+    _flash_short_entries(lines)
     count = (len(lines.items) if lines is not None else 0) + len(service.costs.cost_lines(invoice))
     flash(_("Draft %(number)s created with %(count)s lines", number=invoice.invoice_number, count=count), "success")
     return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
@@ -1162,6 +909,15 @@ def _announce_new_invoice(invoice, started):
             ClientNotificationService().notify_invoice_created(invoice.id, invoice.client_id)
         except Exception as e:
             logger.error(f"Failed to send client notification for invoice {invoice.id}: {e}", exc_info=True)
+    try:
+        from app.services.gamification_service import GamificationService, flash_awarded_badges
+
+        awarded = GamificationService().check_and_award_badges(
+            current_user.id, "invoice_created", {"invoice_id": invoice.id}
+        )
+        flash_awarded_badges(awarded)
+    except Exception:
+        logger.debug("Gamification invoice hook failed", exc_info=True)
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/step-1", methods=["GET", "POST"])
@@ -1224,7 +980,7 @@ def edit_step_one(invoice_id):
     if billing.module_on() and posted_entity_id and posted_entity_id != invoice.billing_entity_id:
         from app.models import BillingEntity
 
-        number_entity = BillingEntity.query.get(posted_entity_id) or number_entity
+        number_entity = db.session.get(BillingEntity, posted_entity_id) or number_entity
     by_series = billing.numbers_by_series(number_entity)
     gap = billing.gap_warning(invoice) if by_series else None
     if by_series:
@@ -1275,6 +1031,11 @@ def edit_step_one(invoice_id):
     currency_changed = currency_code != invoice.currency_code
     selection.currency = currency_code
     invoice.currency_code = currency_code
+    if currency_changed:
+        # The invoice's own goods are in its currency; a project's good keeps the one it has
+        from app.services.invoice_goods_service import InvoiceGoodsService
+
+        InvoiceGoodsService.sync_currency(invoice)
     for name, value in header.items():
         setattr(invoice, name, value)
     invoice.sync_client_snapshot_from_client()
@@ -1316,7 +1077,7 @@ def edit_step_one(invoice_id):
         synced = service.sync_expenses_and_costs(invoice, extra)
     except InvoiceTimeError as exc:
         db.session.rollback()
-        flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
+        _flash_time_entries_error(exc)
         return _render_step_one(invoice, selection=selection, form=form, status=409)
     if not safe_commit("edit_step_one", {"invoice_id": invoice.id}):
         flash(_("Could not update invoice due to a database error. Please check server logs."), "error")
@@ -1325,6 +1086,7 @@ def edit_step_one(invoice_id):
     if collected:
         count = len(lines.items) if lines is not None else 0
         flash(_("Hours collected again: %(count)s lines", count=count), "success")
+        _flash_short_entries(lines)
     elif synced["expenses_released"] or synced["expenses_added"] or synced["costs_rebuilt"]:
         flash(_("Invoice details saved; expenses and project costs updated"), "success")
     elif removed:
@@ -1371,7 +1133,7 @@ def number_preview():
     from app.utils import billing_entities as billing
 
     args = request.args
-    entity = BillingEntity.query.get(args.get("entity_id", type=int) or 0)
+    entity = db.session.get(BillingEntity, args.get("entity_id", type=int) or 0)
     if entity is None or not billing.module_on():
         return jsonify({"series": False})
     invoice = None
@@ -1485,17 +1247,13 @@ def view_invoice(invoice_id):
             )
         except Exception:
             current_app.logger.debug(
-                "Could not determine Peppol recipient readiness for invoice %s",
-                invoice_id,
-                exc_info=True,
+                "Could not determine Peppol recipient readiness for invoice %s", invoice_id, exc_info=True
             )
             peppol_recipient_ready = False
     except Exception:
         # Migration might not be applied yet; don't block invoice view.
         current_app.logger.debug(
-            "Peppol history unavailable for invoice %s (migration may be pending)",
-            invoice_id,
-            exc_info=True,
+            "Peppol history unavailable for invoice %s (migration may be pending)", invoice_id, exc_info=True
         )
         peppol_history = []
 
@@ -1520,16 +1278,12 @@ def view_invoice(invoice_id):
             sdi_recipient_ready = bool(client and code)
         except Exception:
             current_app.logger.debug(
-                "Could not determine SDI recipient readiness for invoice %s",
-                invoice_id,
-                exc_info=True,
+                "Could not determine SDI recipient readiness for invoice %s", invoice_id, exc_info=True
             )
             sdi_recipient_ready = False
     except Exception:
         current_app.logger.debug(
-            "SDI history unavailable for invoice %s (migration may be pending)",
-            invoice_id,
-            exc_info=True,
+            "SDI history unavailable for invoice %s (migration may be pending)", invoice_id, exc_info=True
         )
         sdi_history = []
 
@@ -1813,7 +1567,13 @@ def correct_invoice(invoice_id):
 @invoices_bp.route("/invoices/<int:invoice_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit_invoice(invoice_id):
-    """Edit invoice"""
+    """Edit an invoice in the new layout.
+
+    A draft opens its draft page (the same page as ``/invoices/<id>``); its lines, goods and costs
+    change there and its header in step 1, so a form posted here changes nothing. An issued,
+    sent, paid or cancelled invoice opens a short page with what can still change: the due date,
+    notes and terms.
+    """
     invoice = Invoice.query.get_or_404(invoice_id)
 
     # Check access permissions
@@ -1821,415 +1581,57 @@ def edit_invoice(invoice_id):
         flash(_("You do not have permission to edit this invoice"), "error")
         return redirect(url_for("invoices.list_invoices"))
 
-    financial_locked = invoice.status != "draft"
+    if invoice.status == "draft":
+        if request.method == "POST":
+            flash(_("Edit the draft on its page"), "info")
+            return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
+        return render_template("invoices/draft.html", **_draft_page_context(invoice))
 
     if request.method == "POST":
         # Non-draft invoices are immutable for financial fields (GoBD-style).
         # Only notes, terms and due date may still be updated; use a credit note
         # for corrections to amounts or line items.
-        if financial_locked:
-            due_date_str = request.form.get("due_date", "").strip()
-            if due_date_str:
-                try:
-                    invoice.due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date()
-                except ValueError:
-                    flash(_("Invalid due date"), "error")
-                    return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-            invoice.notes = request.form.get("notes", "").strip()
-            invoice.terms = request.form.get("terms", "").strip()
-            if not safe_commit("edit_invoice_locked", {"invoice_id": invoice.id}):
-                flash(_("Could not update invoice due to a database error. Please check server logs."), "error")
+        due_date_str = request.form.get("due_date", "").strip()
+        if due_date_str:
+            try:
+                invoice.due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date()
+            except ValueError:
+                flash(_("Invalid due date"), "error")
                 return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-            flash(
-                _(
-                    "Only notes, terms and due date were updated. Sent invoices cannot change "
-                    "amounts or line items — issue a credit note instead."
-                ),
-                "warning",
-            )
-            return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
-
-        # Update invoice details — draft bill-to follows the linked client (issue #991)
-        invoice.sync_client_snapshot_from_client()
-        _br = request.form.get("buyer_reference", "").strip()
-        invoice.buyer_reference = _br if _br else None
-        _vc = (request.form.get("vat_category", "") or "").strip().upper() or None
-        if _vc and _vc not in ("S", "Z", "E", "AE", "K", "G", "O", "L", "M"):
-            _vc = None
-        invoice.vat_category = _vc
-        invoice.cig = (request.form.get("cig", "") or "").strip() or None
-        invoice.cup = (request.form.get("cup", "") or "").strip() or None
-        invoice.vat_exemption_reason = (request.form.get("vat_exemption_reason", "") or "").strip() or None
-        invoice.vat_exemption_code = (request.form.get("vat_exemption_code", "") or "").strip() or None
-        invoice.due_date = datetime.strptime(request.form.get("due_date"), "%Y-%m-%d").date()
-        invoice.tax_rate = Decimal(request.form.get("tax_rate", "0"))
         invoice.notes = request.form.get("notes", "").strip()
         invoice.terms = request.form.get("terms", "").strip()
-
-        # "Bill to" legal entity (Client legal entities module): a draft takes the entity's
-        # current details each time it is saved
-        from app.utils import client_entities as bill_to
-
-        if bill_to.module_on() and "client_entity_id" in request.form:
-            bill_to_entity, bill_to_error = bill_to.resolve_from_form(
-                request.form, invoice.client_id, invoice.client_entity_id
-            )
-            if bill_to_error:
-                flash(_(bill_to_error), "error")
-                return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-            bill_to.apply_to_invoice(invoice, bill_to_entity)
-
-        from app.utils.invoice_currency import normalize_currency_code
-
-        invoice.currency_code = normalize_currency_code(request.form.get("currency_code")) or invoice.currency_code
-
-        # Seller ("From") and payment account: a draft may change them (Legal entities module)
-        from app.utils import billing_entities as billing
-
-        if billing.module_on() and "billing_entity_id" in request.form:
-            billing_entity, payment_account, billing_error = billing.resolve_from_form(
-                request.form, invoice.currency_code
-            )
-            if billing_error:
-                flash(_(billing_error), "error")
-                return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-            # A draft always takes the entity's current details; they freeze once it leaves draft
-            billing.apply_to_invoice(invoice, billing_entity, payment_account)
-
-        # Read invoice-level discount (draft only since we're in the full edit path)
-        try:
-            invoice.discount_percent = Decimal(request.form.get("discount_percent", "0") or "0")
-        except Exception:
-            invoice.discount_percent = Decimal("0")
-        try:
-            invoice.discount_amount = Decimal(request.form.get("discount_amount", "0") or "0")
-        except Exception:
-            invoice.discount_amount = Decimal("0")
-
-        # Update items
-        item_ids = request.form.getlist("item_id[]")
-        descriptions = request.form.getlist("description[]")
-        quantities = request.form.getlist("quantity[]")
-        unit_prices = request.form.getlist("unit_price[]")
-        item_time_entry_ids_list = request.form.getlist("item_time_entry_ids[]")
-        item_tax_rates = request.form.getlist("item_tax_rate[]")
-        item_vat_categories = request.form.getlist("item_vat_category[]")
-        item_discount_percents = request.form.getlist("item_discount_percent[]")
-        item_discount_amounts = request.form.getlist("item_discount_amount[]")
-        item_positions = request.form.getlist("item_position[]")
-
-        # Remove existing items. Their time links go with them and come back below for the
-        # time entries the submitted lines still list.
-        from app.services.invoice_time_service import InvoiceTimeError, InvoiceTimeService, line_entry_ids
-
-        time_links = InvoiceTimeService()
-        # Every listed time entry must be one this invoice may bill (as in the picker), on one line only
-        submitted_lines = [
-            line_entry_ids(item_time_entry_ids_list[i])
-            for i in range(len(descriptions))
-            if descriptions[i].strip()
-            and i < len(quantities)
-            and quantities[i]
-            and i < len(unit_prices)
-            and unit_prices[i]
-            and i < len(item_time_entry_ids_list)
-        ]
-        try:
-            time_links.check_line_entries(invoice, submitted_lines)
-        except InvoiceTimeError as exc:
-            db.session.rollback()
-            flash(_("Could not save the invoice: %(error)s", error=str(exc)), "error")
-            return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-
-        # A time line whose description, quantity or price changes is marked as edited by hand
-        previous_lines = time_links.snapshot_lines(invoice)
-        previous_hours = time_links.detach_lines(invoice)
-        from app.services.invoice_costs_service import InvoiceCostsService
-
-        cost_lines = InvoiceCostsService.snapshot_cost_lines(invoice)
-        invoice.items.delete()
-        new_items = []
-        new_item_ids = []
-
-        # Add new items
-        for i in range(len(descriptions)):
-            if descriptions[i].strip() and quantities[i] and unit_prices[i]:
-                try:
-                    quantity = Decimal(quantities[i])
-                    unit_price = Decimal(unit_prices[i])
-
-                    # Get time entry ids if provided (for time-based items). The quantity of a time line
-                    # follows its linked hours unless it was changed by hand (see carry_line_state).
-                    time_entry_ids_val = None
-                    row_item_id = item_ids[i] if i < len(item_ids) else None
-                    if i < len(item_time_entry_ids_list) and item_time_entry_ids_list[i].strip():
-                        time_entry_ids_val = item_time_entry_ids_list[i].strip()
-
-                    # Get stock item info if provided
-                    stock_item_id = request.form.getlist("item_stock_item_id[]")
-                    warehouse_id = request.form.getlist("item_warehouse_id[]")
-
-                    stock_item_id_val = (
-                        int(stock_item_id[i])
-                        if i < len(stock_item_id) and stock_item_id[i] and stock_item_id[i].strip()
-                        else None
-                    )
-                    warehouse_id_val = (
-                        int(warehouse_id[i])
-                        if i < len(warehouse_id) and warehouse_id[i] and warehouse_id[i].strip()
-                        else None
-                    )
-
-                    # Per-line tax / discount / position
-                    _item_tax_rate = None
-                    if i < len(item_tax_rates) and item_tax_rates[i].strip():
-                        try:
-                            _item_tax_rate = Decimal(item_tax_rates[i].strip())
-                        except Exception:
-                            _item_tax_rate = None
-
-                    _item_vat_cat = None
-                    if i < len(item_vat_categories) and item_vat_categories[i].strip():
-                        _item_vat_cat = item_vat_categories[i].strip().upper() or None
-                        if _item_vat_cat and _item_vat_cat not in ("S", "Z", "E", "AE", "K", "G", "O", "L", "M"):
-                            _item_vat_cat = None
-
-                    _disc_pct = Decimal("0")
-                    if i < len(item_discount_percents) and item_discount_percents[i].strip():
-                        try:
-                            _disc_pct = Decimal(item_discount_percents[i].strip())
-                        except Exception:
-                            _disc_pct = Decimal("0")
-
-                    _disc_amt = Decimal("0")
-                    if i < len(item_discount_amounts) and item_discount_amounts[i].strip():
-                        try:
-                            _disc_amt = Decimal(item_discount_amounts[i].strip())
-                        except Exception:
-                            _disc_amt = Decimal("0")
-
-                    _position = i  # default to form order
-                    if i < len(item_positions) and item_positions[i].strip():
-                        try:
-                            _position = int(item_positions[i].strip())
-                        except Exception:
-                            _position = i
-
-                    item = InvoiceItem(
-                        invoice_id=invoice.id,
-                        description=time_links.normalize_description(descriptions[i]),
-                        quantity=quantity,
-                        unit_price=unit_price,
-                        time_entry_ids=time_entry_ids_val,
-                        stock_item_id=stock_item_id_val,
-                        warehouse_id=warehouse_id_val,
-                        tax_rate=_item_tax_rate,
-                        vat_category=_item_vat_cat,
-                        discount_percent=_disc_pct,
-                        discount_amount=_disc_amt,
-                        position=_position,
-                    )
-                    db.session.add(item)
-                    new_items.append(item)
-                    new_item_ids.append(row_item_id)
-                except ValueError:
-                    flash(f"Invalid quantity or price for item {i+1}", "error")
-                    continue
-
-        try:
-            time_links.link_items(invoice, new_items, hours_by_entry=previous_hours, created_by=current_user.id)
-        except InvoiceTimeError as exc:
-            db.session.rollback()
-            flash(_("Could not save the invoice: %(error)s", error=str(exc)), "error")
-            return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-        for item, row_item_id in zip(new_items, new_item_ids):
-            time_links.carry_line_state(previous_lines, item, row_item_id)
-        # A cost line sent again keeps its project costs; the costs of a removed one are unbilled again
-        InvoiceCostsService().carry_cost_lines(invoice, cost_lines, new_items, new_item_ids)
-        # Entries no line keeps any more give back the prepaid hours they used on this draft
-        if time_links.release_dropped_prepaid(invoice, previous_hours.keys()):
-            flash(_(PREPAID_FREED_WARNING), "warning")
-
-        # Update expenses (only when the expenses section was submitted)
-        if request.form.get("expenses_sync"):
-            expense_ids = request.form.getlist("expense_id[]")
-
-            # Unlink expenses removed from this invoice
-            for expense in invoice.expenses.all():
-                if expense.invoice_id == invoice.id and str(expense.id) not in expense_ids:
-                    expense.unmark_as_invoiced()
-
-            # Link new expenses from the list
-            for expense_id in expense_ids:
-                try:
-                    expense = Expense.query.get(int(expense_id))
-                    if not expense:
-                        continue
-                    if expense.invoice_id == invoice.id:
-                        continue
-                    if not expense.invoiced:
-                        expense.mark_as_invoiced(invoice.id)
-                except (ValueError, AttributeError):
-                    continue
-
-        # Update extra goods
-        good_ids = request.form.getlist("good_id[]")
-        good_names = request.form.getlist("good_name[]")
-        good_descriptions = request.form.getlist("good_description[]")
-        good_categories = request.form.getlist("good_category[]")
-        good_quantities = request.form.getlist("good_quantity[]")
-        good_unit_prices = request.form.getlist("good_unit_price[]")
-        good_skus = request.form.getlist("good_sku[]")
-        good_stock_item_ids = request.form.getlist("good_stock_item_id[]")
-
-        # Remove existing extra goods
-        invoice.extra_goods.delete()
-
-        # Add new extra goods
-        for i in range(len(good_names)):
-            if good_names[i].strip() and good_quantities[i] and good_unit_prices[i]:
-                try:
-                    quantity = Decimal(good_quantities[i])
-                    unit_price = Decimal(good_unit_prices[i])
-                    stock_item_id = None
-                    if i < len(good_stock_item_ids) and good_stock_item_ids[i]:
-                        try:
-                            stock_item_id = int(good_stock_item_ids[i])
-                        except (TypeError, ValueError):
-                            stock_item_id = None
-
-                    good = ExtraGood(
-                        name=good_names[i].strip(),
-                        description=(
-                            good_descriptions[i].strip()
-                            if i < len(good_descriptions) and good_descriptions[i]
-                            else None
-                        ),
-                        category=good_categories[i] if i < len(good_categories) and good_categories[i] else "product",
-                        quantity=quantity,
-                        unit_price=unit_price,
-                        sku=good_skus[i].strip() if i < len(good_skus) and good_skus[i] else None,
-                        invoice_id=invoice.id,
-                        created_by=current_user.id,
-                        currency_code=invoice.currency_code,
-                        stock_item_id=stock_item_id,
-                    )
-                    db.session.add(good)
-                except ValueError:
-                    flash(f"Invalid quantity or price for extra good {i+1}", "error")
-                    continue
-
-        # Reserve stock for invoice items with stock items
-        from app.models import StockReservation
-
-        for item in invoice.items:
-            if item.is_stock_item and item.stock_item_id and item.warehouse_id:
-                # Check if reservation already exists
-                existing = StockReservation.query.filter_by(
-                    stock_item_id=item.stock_item_id,
-                    warehouse_id=item.warehouse_id,
-                    reservation_type="invoice",
-                    reservation_id=invoice.id,
-                    status="reserved",
-                ).first()
-
-                if not existing:
-                    try:
-                        StockReservation.create_reservation(
-                            stock_item_id=item.stock_item_id,
-                            warehouse_id=item.warehouse_id,
-                            quantity=item.quantity,
-                            reservation_type="invoice",
-                            reservation_id=invoice.id,
-                            reserved_by=current_user.id,
-                            expires_in_days=None,  # Invoice reservations don't expire
-                        )
-                    except ValueError as e:
-                        flash(
-                            _(
-                                "Warning: Could not reserve stock for item %(item)s: %(error)s",
-                                item=item.description,
-                                error=str(e),
-                            ),
-                            "warning",
-                        )
-
-        # Calculate totals
-        invoice.calculate_totals()
-        if not safe_commit("edit_invoice", {"invoice_id": invoice.id}):
+        if not safe_commit("edit_invoice_locked", {"invoice_id": invoice.id}):
             flash(_("Could not update invoice due to a database error. Please check server logs."), "error")
-            return render_template(
-                "invoices/edit.html",
-                invoice=invoice,
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
-                financial_locked=False,
-                expense_categories=ExpenseCategory.query.order_by(ExpenseCategory.name).all(),
-            )
-
-        flash(_("Invoice updated successfully"), "success")
+            return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
+        flash(
+            _(
+                "Only notes, terms and due date were updated. Sent invoices cannot change "
+                "amounts or line items — issue a credit note instead."
+            ),
+            "warning",
+        )
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
-    # GET request - show edit form
-    import json
-
-    from app.models import InvoiceTemplate, StockItem, Warehouse
-
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    email_templates = InvoiceTemplate.query.order_by(InvoiceTemplate.name).all()
-    stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).all()
-    warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
-
-    # Prepare stock items and warehouses for JavaScript
-    stock_items_json = json.dumps(
-        [
-            {
-                "id": item.id,
-                "sku": item.sku,
-                "name": item.name,
-                "default_price": float(item.default_price) if item.default_price else None,
-                "default_cost": float(item.default_cost) if item.default_cost else None,
-                "unit": item.unit or "pcs",
-                "description": item.name,
-            }
-            for item in stock_items
-        ]
-    )
-
-    warehouses_json = json.dumps([{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses])
-
-    return render_template(
-        "invoices/edit.html",
-        invoice=invoice,
-        projects=projects,
-        email_templates=email_templates,
-        stock_items=stock_items,
-        warehouses=warehouses,
-        stock_items_json=stock_items_json,
-        warehouses_json=warehouses_json,
-        financial_locked=financial_locked,
-        currency_choices=_invoice_currency_choices(invoice),
-        expense_categories=ExpenseCategory.query.order_by(ExpenseCategory.name).all(),
-        **_billing_edit_context(invoice),
-        **_bill_to_edit_context(invoice),
-    )
+    return render_template("invoices/edit_issued.html", **_issued_edit_context(invoice))
 
 
-def _billing_edit_context(invoice):
-    from app.utils.billing_entities import form_context
+def _issued_edit_context(invoice):
+    """What the page of an issued invoice shows: its frozen header, its lines read-only, what can change."""
+    from app.utils.billing_entities import seller_settings_for
 
-    return form_context(None, Settings.get_settings())
-
-
-def _bill_to_edit_context(invoice):
-    from app.utils.client_entities import form_context
-
-    return form_context(None, invoice=invoice)
-
-
-def _invoice_currency_choices(invoice):
-    from app.utils.invoice_currency import currency_choices
-
-    return currency_choices(Settings.get_settings(), extra=[invoice.currency_code])
+    items = invoice.items.order_by(InvoiceItem.position.asc(), InvoiceItem.id.asc()).all()
+    goods = invoice.extra_goods.order_by(ExtraGood.id.asc()).all()
+    expenses = invoice.expenses.order_by(Expense.expense_date.asc(), Expense.id.asc()).all()
+    return {
+        "invoice": invoice,
+        "seller": seller_settings_for(invoice, Settings.get_settings()),
+        "items": items,
+        "goods": goods,
+        "expenses": expenses,
+        "money": _money_text,
+        "series_label": _series_label(invoice),
+        **_issue_and_correct_context(invoice),
+    }
 
 
 def _repeat_dialog(error, invoice):
@@ -2323,10 +1725,7 @@ def update_invoice_status(invoice_id):
         # Stable client messages only — never echo service/exception text
         if result.get("message"):
             current_app.logger.info(
-                "Invoice %s status transition failed (%s): %s",
-                invoice_id,
-                err,
-                result.get("message"),
+                "Invoice %s status transition failed (%s): %s", invoice_id, err, result.get("message")
             )
         from app.services.invoice_service import HAS_PAYMENTS_MESSAGE
 
@@ -2381,10 +1780,7 @@ def update_invoice_status(invoice_id):
         from app.utils.invoice_events import emit_invoice_event
 
         emit_invoice_event(
-            WebhookEvent.INVOICE_UPDATED.value,
-            invoice,
-            previous_status=previous_status,
-            new_status=new_status,
+            WebhookEvent.INVOICE_UPDATED.value, invoice, previous_status=previous_status, new_status=new_status
         )
         if new_status == "sent" and previous_status != "sent":
             emit_invoice_event(WebhookEvent.INVOICE_SENT.value, invoice)
@@ -2432,7 +1828,7 @@ def delete_invoice(invoice_id):
 
     if invoice.status != "draft":
         flash(_("Only draft invoices can be deleted."), "error")
-        return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
+        return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
     invoice_number = invoice.invoice_number
     invoice_id_for_event = invoice.id
@@ -2450,13 +1846,12 @@ def delete_invoice(invoice_id):
         from app.utils.event_bus import emit_event
 
         emit_event(
-            WebhookEvent.INVOICE_DELETED.value,
-            {"invoice_id": invoice_id_for_event, "invoice_number": invoice_number},
+            WebhookEvent.INVOICE_DELETED.value, {"invoice_id": invoice_id_for_event, "invoice_number": invoice_number}
         )
     except Exception:
         current_app.logger.debug("Failed to emit invoice.deleted for %s", invoice_id_for_event, exc_info=True)
 
-    flash(f"Invoice {invoice_number} deleted successfully", "success")
+    flash(_("Invoice %(number)s deleted successfully", number=invoice_number), "success")
     if gap:
         flash(_("%(number)s will become a gap: later invoices of the series skipped it.", number=gap), "warning")
     return _back_to_invoice_list()
@@ -2479,7 +1874,7 @@ def bulk_delete_invoices():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -2517,10 +1912,21 @@ def bulk_delete_invoices():
 
     # Show appropriate messages
     if deleted_count > 0:
-        flash(f'Successfully deleted {deleted_count} invoice{"s" if deleted_count != 1 else ""}', "success")
+        flash(
+            ngettext("Successfully deleted %(num)d invoice", "Successfully deleted %(num)d invoices", deleted_count),
+            "success",
+        )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""}: {"; ".join(errors[:3])}', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice: %(details)s",
+                "Skipped %(num)d invoices: %(details)s",
+                skipped_count,
+                details="; ".join(errors[:3]),
+            ),
+            "warning",
+        )
 
     return _back_to_invoice_list()
 
@@ -2556,7 +1962,7 @@ def bulk_update_status():
     for invoice_id_str in invoice_ids:
         try:
             invoice_id = int(invoice_id_str)
-            invoice = Invoice.query.get(invoice_id)
+            invoice = db.session.get(Invoice, invoice_id)
 
             if not invoice:
                 continue
@@ -2609,12 +2015,22 @@ def bulk_update_status():
             return _back_to_invoice_list()
 
         flash(
-            f'Successfully updated {updated_count} invoice{"s" if updated_count != 1 else ""} to {new_status}',
+            ngettext(
+                "Successfully updated %(num)d invoice to %(status)s",
+                "Successfully updated %(num)d invoices to %(status)s",
+                updated_count,
+                status=new_status,
+            ),
             "success",
         )
 
     if skipped_count > 0:
-        flash(f'Skipped {skipped_count} invoice{"s" if skipped_count != 1 else ""} (no permission)', "warning")
+        flash(
+            ngettext(
+                "Skipped %(num)d invoice (no permission)", "Skipped %(num)d invoices (no permission)", skipped_count
+            ),
+            "warning",
+        )
     if not_allowed_count > 0:
         flash(
             _(
@@ -2644,7 +2060,7 @@ def _bulk_series_drafts(ids):
     invoices = []
     for raw in ids:
         try:
-            invoice = Invoice.query.get(int(raw))
+            invoice = db.session.get(Invoice, int(raw))
         except (TypeError, ValueError):
             continue
         if invoice is None or (not current_user.is_admin and invoice.created_by != current_user.id):
@@ -2699,342 +2115,28 @@ def _bulk_number_error_text(invoice, error):
     return _("%(invoice)s: %(reason)s", invoice=name, reason=error.text())
 
 
-@invoices_bp.route("/invoices/<int:invoice_id>/generate-from-time", methods=["GET", "POST"])
-@login_required
-def generate_from_time(invoice_id):
-    """Generate invoice items from time entries"""
+def _old_picker_redirect(invoice_id):
+    """Generate from Time and its preview are gone: hours come from step 1, the rest from the draft page."""
     invoice = Invoice.query.get_or_404(invoice_id)
-
-    # Check access permissions
     if not current_user.is_admin and invoice.created_by != current_user.id:
         flash(_("You do not have permission to edit this invoice"), "error")
         return redirect(url_for("invoices.list_invoices"))
+    flash(_("Add hours, costs and goods on the draft page"), "info")
+    return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
-    # Hours, costs and goods go onto draft invoices only; a sent invoice keeps its lines
-    if invoice.status != "draft":
-        flash(
-            _(
-                "Invoice %(number)s is %(status)s: time and costs can only be added to a draft invoice.",
-                number=invoice.invoice_number,
-                status=invoice.status,
-            ),
-            "error",
-        )
-        return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
 
-    if request.method == "POST":
-        # Get selected time entries, costs, expenses, and extra goods
-        selected_entries = request.form.getlist("time_entries[]")
-        selected_costs = request.form.getlist("project_costs[]")
-        selected_expenses = request.form.getlist("expenses[]")
-        selected_goods = request.form.getlist("extra_goods[]")
-
-        if not selected_entries and not selected_costs and not selected_expenses and not selected_goods:
-            flash(_("No time entries, costs, expenses, or extra goods selected"), "error")
-            return redirect(url_for("invoices.generate_from_time", invoice_id=invoice.id))
-
-        # The picker hides what is already on this invoice, so keep it: manual and cost
-        # lines stay, and time lines are rebuilt from their entries plus the new selection.
-        # A time line edited by hand (description, quantity or price) stays as it is, with its entries.
-        from app.services.invoice_time_service import InvoiceTimeError, InvoiceTimeService
-        from app.utils.invoice_time_entry_items import LAYOUT_NONE, normalize_template, resolve_hours_layout_from_form
-
-        time_links = InvoiceTimeService()
-        hours_layout = resolve_hours_layout_from_form(request.form)
-        line_template = normalize_template(request.form.get("line_template"))
-        if hours_layout == LAYOUT_NONE:
-            # "Don't add any hours": the invoice's hours stay as they are. The project's default is not
-            # changed (it stays the last layout that added hours).
-            selected_entries = []
-            if not any(item.kind == "time" for item in invoice.items.all()):
-                invoice.hours_layout = LAYOUT_NONE
-                invoice.line_template = None
-        entry_ids = set()
-        for raw_id in selected_entries:
-            try:
-                entry_ids.add(int(raw_id))
-            except (TypeError, ValueError):
-                continue
-        eligible_ids = set()
-        kept_entry_ids = set()
-        if selected_entries:
-            # Same set the picker offers, decided before this invoice's own links are dropped:
-            # running entries and entries marked paid outside an invoice are not taken
-            eligible_ids = time_links.eligible_entry_ids(
-                invoice, entry_ids | set(time_links.invoice_entry_ids(invoice)), include_prepaid_only=True
-            )
-            active_links = invoice.time_links.filter_by(released_at=None).all()
-            kept_line_ids = {item.id for item in invoice.items.all() if item.kind == "time" and item.is_edited}
-            kept_entry_ids = {link.time_entry_id for link in active_links if link.invoice_item_id in kept_line_ids}
-            # Entries this invoice already bills, including those fully covered by prepaid hours,
-            # which have no line
-            line_ids = {link.invoice_item_id for link in active_links if link.invoice_item_id} - kept_line_ids
-            for link in active_links:
-                if link.time_entry_id not in kept_entry_ids:
-                    entry_ids.add(link.time_entry_id)
-                    db.session.delete(link)
-            db.session.flush()
-            for item in invoice.items.all():
-                if item.id in line_ids:
-                    db.session.delete(item)
-
-        total_prepaid_allocated = Decimal("0")
-        prepaid_allocator = None
-        missing_rate_warnings = []
-
-        # Process time entries
-        if selected_entries:
-            time_entries = TimeEntry.query.filter(TimeEntry.id.in_(entry_ids - kept_entry_ids)).all()
-            conflicts = time_links.find_conflicts(time_entries, invoice)
-            if conflicts:
-                db.session.rollback()
-                flash(
-                    _(
-                        "Some time entries are already on another invoice: %(entries)s",
-                        entries=", ".join(f"{entry.id} ({other.invoice_number})" for entry, other in conflicts),
-                    ),
-                    "error",
-                )
-                return redirect(url_for("invoices.generate_from_time", invoice_id=invoice.id))
-
-            left_out = [entry for entry in time_entries if entry.id not in eligible_ids]
-            if left_out:
-                flash(
-                    _(
-                        "%(count)d selected time entry/entries were not added: %(entries)s",
-                        count=len(left_out),
-                        entries=", ".join(
-                            f"{entry.id} ({time_links.ineligible_reason(entry, invoice)})" for entry in left_out
-                        ),
-                    ),
-                    "warning",
-                )
-                time_entries = [entry for entry in time_entries if entry.id in eligible_ids]
-
-            # Entries of kept (edited) lines stay out of the prepaid allocation: their ledger rows and
-            # link hours are left as they are, and the hours they used count as used
-            prepaid_allocator = PrepaidHoursAllocator(
-                client=invoice.client, invoice=invoice, keep_entry_ids=kept_entry_ids
-            )
-            processed_entries = prepaid_allocator.process(time_entries)
-            total_prepaid_allocated = prepaid_allocator.total_prepaid_hours_assigned
-
-            try:
-                lines = time_links.add_entries(
-                    invoice, processed_entries, hours_layout, line_template, created_by=current_user.id
-                )
-                missing_rate_warnings = lines.missing_rates
-                # Entries fully covered by prepaid hours get no line, only a link to the invoice
-                time_links.link_entries(
-                    invoice,
-                    None,
-                    [
-                        (p.entry, p.prepaid_hours)
-                        for p in processed_entries
-                        if p.prepaid_hours > 0 and p.billable_hours <= 0
-                    ],
-                    created_by=current_user.id,
-                )
-            except InvoiceTimeError as exc:
-                db.session.rollback()
-                flash(_("Could not add the time entries: %(error)s", error=str(exc)), "error")
-                return redirect(url_for("invoices.generate_from_time", invoice_id=invoice.id))
-
-        # Costs and expenses: only those this invoice may bill (its client's projects, on no other
-        # invoice); the rest of what was sent is left out and named
-        from app.services.invoice_costs_service import COSTS_BY_COST, InvoiceCostsService
-
-        cost_service = InvoiceCostsService()
-        billable_projects = _generate_projects(invoice)
-        not_added = []
-
-        # Process project costs
-        if selected_costs:
-            wanted = _posted_ids(selected_costs)
-            costs = (
-                cost_service.costs_query(billable_projects, None, None, invoice=invoice)
-                .filter(ProjectCost.id.in_(wanted))
-                .all()
-            )
-            not_added += [str(i) for i in sorted(wanted - {c.id for c in costs})]
-            # A cost already on this invoice keeps its line; a resubmitted form must not add a second one
-            costs = [cost for cost in costs if cost.invoice_id != invoice.id]
-
-            if costs:
-                # A cost line for each cost, linked to it (kind "cost"), after the other lines
-                cost_service.add_cost_lines(invoice, costs, COSTS_BY_COST)
-
-        # Process expenses
-        if selected_expenses:
-            wanted = _posted_ids(selected_expenses)
-            expenses = (
-                cost_service.expenses_query(
-                    invoice.client_id, billable_projects, None, None, client_entries=True, invoice=invoice
-                )
-                .filter(Expense.id.in_(wanted))
-                .all()
-            )
-            not_added += [str(i) for i in sorted(wanted - {e.id for e in expenses})]
-
-            for expense in expenses:
-                # Mark expense as invoiced (this links it to the invoice)
-                expense.mark_as_invoiced(invoice.id)
-
-        # Process extra goods from project
-        if selected_goods:
-            goods = ExtraGood.query.filter(ExtraGood.id.in_(selected_goods)).all()
-
-            for good in goods:
-                # Create a copy of the good for the invoice
-                invoice_good = ExtraGood(
-                    name=good.name,
-                    description=good.description,
-                    category=good.category,
-                    quantity=good.quantity,
-                    unit_price=good.unit_price,
-                    sku=good.sku,
-                    invoice_id=invoice.id,
-                    created_by=current_user.id,
-                    currency_code=good.currency_code,
-                )
-                db.session.add(invoice_good)
-
-        # Calculate totals
-        invoice.calculate_totals()
-        if not safe_commit("generate_from_time", {"invoice_id": invoice.id}):
-            flash(_("Could not generate items due to a database error. Please check server logs."), "error")
-            return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-
-        db.session.refresh(invoice)
-
-        added_parts = []
-        if selected_entries or selected_costs:
-            added_parts.append(_("time entries and costs"))
-        if selected_expenses:
-            added_parts.append(_("expenses"))
-        if selected_goods:
-            added_parts.append(_("extra goods"))
-        if added_parts:
-            flash(
-                _("Successfully added %(parts)s to the invoice.", parts=", ".join(added_parts)),
-                "success",
-            )
-        else:
-            flash(_("Invoice updated successfully"), "success")
-        if not_added:
-            flash(
-                _(
-                    "Not added, already on another invoice or not this client's: %(count)d (%(ids)s)",
-                    count=len(not_added),
-                    ids=", ".join(not_added),
-                ),
-                "warning",
-            )
-        for missing in missing_rate_warnings:
-            flash(
-                _(
-                    "%(hours)s h were added at 0: no hourly rate for %(target)s",
-                    hours=str(missing.rounded_hours),
-                    target=missing.target,
-                ),
-                "warning",
-            )
-        if total_prepaid_allocated and total_prepaid_allocated > 0:
-            flash(
-                _(
-                    "Applied %(hours)s prepaid hours for %(client)s before billing overages.",
-                    hours=f"{total_prepaid_allocated:.2f}",
-                    client=invoice.client_name,
-                ),
-                "info",
-            )
-        return redirect(url_for("invoices.edit_invoice", invoice_id=invoice.id))
-
-    # GET request - show time entry and cost selection
-    from app.services import InvoiceService
-    from app.services.invoice_time_service import InvoiceTimeService
-    from app.utils.invoice_time_entry_items import DEFAULT_LINE_TEMPLATES, HOURS_LAYOUT_LABELS, HOURS_LAYOUTS
-
-    data = InvoiceService().get_unbilled_data_for_invoice(invoice)
-    focus = request.args.get("focus", "").strip()
-    resolved_hourly_rate = RateOverride.resolve_rate(invoice.project)
-    # The invoice's own layout once it has hours, else the project's last one, else the global setting
-    own_layout = invoice.hours_layout if invoice.hours_layout not in (None, "none") else None
-    hours_layout, line_template = InvoiceTimeService().resolve_layout(
-        invoice.project,
-        own_layout,
-        invoice.line_template if own_layout else None,
-    )
-    return render_template(
-        "invoices/generate_from_time.html",
-        invoice=invoice,
-        time_entries=data["time_entries"],
-        grouped_time_entries=data["grouped_time_entries"],
-        project_costs=data["project_costs"],
-        expenses=data["expenses"],
-        extra_goods=data["extra_goods"],
-        total_available_hours=data["total_available_hours"],
-        total_available_costs=data["total_available_costs"],
-        total_available_expenses=data["total_available_expenses"],
-        total_available_goods=data["total_available_goods"],
-        currency=data["currency"],
-        prepaid_summary=data["prepaid_summary"],
-        prepaid_plan_hours=data["prepaid_plan_hours"],
-        prepaid_reset_day=data.get("prepaid_reset_day"),
-        focus=focus,
-        diagnostics=data.get("diagnostics", {}),
-        resolved_hourly_rate=resolved_hourly_rate,
-        hours_layouts=[(layout, HOURS_LAYOUT_LABELS[layout]) for layout in HOURS_LAYOUTS],
-        default_line_templates=DEFAULT_LINE_TEMPLATES,
-        hours_layout=hours_layout,
-        line_template=line_template,
-    )
+@invoices_bp.route("/invoices/<int:invoice_id>/generate-from-time", methods=["GET", "POST"])
+@login_required
+def generate_from_time(invoice_id):
+    """The old Generate from Time page: goes to the draft page (an issued invoice: its page)."""
+    return _old_picker_redirect(invoice_id)
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/hours-layout-preview", methods=["POST"])
 @login_required
-def hours_layout_preview(invoice_id):
-    """Example line for each hours layout, from the time entries selected on generate-from-time.
-
-    JSON body: ``time_entry_ids`` and ``line_template`` (omit it to use each layout's default).
-    Only entries the picker offers are used (unbilled entries of the invoice's project); a user limited
-    to assigned clients gets nothing for a project outside them. Prepaid hours are not applied.
-    """
-    from app.services.invoice_time_service import InvoiceTimeService
-    from app.utils.invoice_time_entry_items import layout_examples, normalize_template
-    from app.utils.scope_filter import user_can_access_project
-
-    invoice = Invoice.query.get_or_404(invoice_id)
-    if not current_user.is_admin and invoice.created_by != current_user.id:
-        return jsonify({"error": "forbidden"}), 403
-    # A user limited to assigned clients (subcontractor) sees nothing outside them
-    if getattr(current_user, "is_scope_restricted", False) and not user_can_access_project(
-        current_user, invoice.project_id
-    ):
-        return jsonify({"error": "forbidden"}), 403
-
-    data = request.get_json(silent=True) or {}
-    raw_ids = data.get("time_entry_ids") or []
-    ids = []
-    for raw in raw_ids if isinstance(raw_ids, list) else []:
-        try:
-            ids.append(int(raw))
-        except (TypeError, ValueError):
-            continue
-    # Same set as the picker: unbilled entries of the invoice's project
-    entries = (
-        InvoiceTimeService().unbilled_query([invoice.project_id]).filter(TimeEntry.id.in_(ids[:1000])).all()
-        if ids
-        else []
-    )
-    template = data.get("line_template")
-    examples = layout_examples(
-        entries,
-        template=normalize_template(template if isinstance(template, str) else None),
-        currency=invoice.currency_code,
-        project_name=invoice.project.name if invoice.project else None,
-    )
-    return jsonify({"entry_count": len(entries), "layouts": examples})
+def old_layout_preview(invoice_id):
+    """The old Generate from Time preview: goes to the draft page (an issued invoice: its page)."""
+    return _old_picker_redirect(invoice_id)
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/export/csv")
@@ -3118,13 +2220,7 @@ def export_invoice_ubl(invoice_id):
     except Exception as e:
         from app.utils.error_reporting import log_and_capture
 
-        log_and_capture(
-            current_app.logger,
-            "UBL export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
-        )
+        log_and_capture(current_app.logger, "UBL export failed for invoice %s", invoice_id, exc=e, level="exception")
         flash(_("UBL export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
 
@@ -3148,9 +2244,7 @@ def export_invoice_xrechnung(invoice_id):
     errors = validate_xrechnung_ready(invoice, settings, client)
     if errors:
         return Response(
-            json.dumps({"error": "xrechnung_not_ready", "messages": errors}),
-            status=400,
-            mimetype="application/json",
+            json.dumps({"error": "xrechnung_not_ready", "messages": errors}), status=400, mimetype="application/json"
         )
 
     try:
@@ -3161,11 +2255,7 @@ def export_invoice_xrechnung(invoice_id):
         from app.utils.error_reporting import log_and_capture
 
         log_and_capture(
-            current_app.logger,
-            "XRechnung export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
+            current_app.logger, "XRechnung export failed for invoice %s", invoice_id, exc=e, level="exception"
         )
         flash(_("XRechnung export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
@@ -3190,9 +2280,7 @@ def export_invoice_fatturapa(invoice_id):
     errors = validate_fatturapa_ready(invoice, settings, client)
     if errors:
         return Response(
-            json.dumps({"error": "fatturapa_not_ready", "messages": errors}),
-            status=400,
-            mimetype="application/json",
+            json.dumps({"error": "fatturapa_not_ready", "messages": errors}), status=400, mimetype="application/json"
         )
 
     try:
@@ -3205,32 +2293,10 @@ def export_invoice_fatturapa(invoice_id):
         from app.utils.error_reporting import log_and_capture
 
         log_and_capture(
-            current_app.logger,
-            "FatturaPA export failed for invoice %s",
-            invoice_id,
-            exc=e,
-            level="exception",
+            current_app.logger, "FatturaPA export failed for invoice %s", invoice_id, exc=e, level="exception"
         )
         flash(_("FatturaPA export failed. Please try again."), "error")
         return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
-
-
-def _generate_projects(invoice):
-    """Projects whose costs and expenses Generate from Time may bill: the invoice's and its client's."""
-    ids = {invoice.project_id} if invoice.project_id else set()
-    if invoice.client_id:
-        ids.update(pid for (pid,) in db.session.query(Project.id).filter(Project.client_id == invoice.client_id).all())
-    return sorted(ids)
-
-
-def _posted_ids(values):
-    ids = set()
-    for raw in values:
-        try:
-            ids.add(int(raw))
-        except (TypeError, ValueError):
-            continue
-    return ids
 
 
 def _with_attached_files(pdf_bytes, invoice):
@@ -3357,10 +2423,7 @@ def export_invoice_pdf(invoice_id):
             current_app.logger.warning(
                 f"[PDF_EXPORT] PDF/A-3 conversion failed - InvoiceID: {invoice_id}, Error: {pdfa_err}"
             )
-            flash(
-                _("PDF/A-3 normalization failed: %(err)s. Export aborted.", err=pdfa_err),
-                "error",
-            )
+            flash(_("PDF/A-3 normalization failed: %(err)s. Export aborted.", err=pdfa_err), "error")
             return safe_redirect(
                 request.referrer,
                 allow_absolute_same_host=True,
@@ -3421,10 +2484,7 @@ def export_invoice_pdf(invoice_id):
                 current_app.logger.warning(
                     f"[PDF_EXPORT] Factur-X embed failed (fallback path) - InvoiceID: {invoice_id}, Error: {embed_err}"
                 )
-                flash(
-                    _("Factur-X embedding is enabled but failed: %(err)s. Export aborted.", err=embed_err),
-                    "error",
-                )
+                flash(_("Factur-X embedding is enabled but failed: %(err)s. Export aborted.", err=embed_err), "error")
                 return safe_redirect(
                     request.referrer,
                     allow_absolute_same_host=True,
@@ -3528,8 +2588,8 @@ def duplicate_invoice(invoice_id):
         flash(_("Could not finalize duplicated invoice due to a database error. Please check server logs."), "error")
         return redirect(url_for("invoices.list_invoices"))
 
-    flash(f"Invoice {new_invoice_number} created as duplicate", "success")
-    return redirect(url_for("invoices.edit_invoice", invoice_id=new_invoice.id))
+    flash(_("Invoice %(number)s created as duplicate", number=new_invoice_number), "success")
+    return redirect(url_for("invoices.view_invoice", invoice_id=new_invoice.id))
 
 
 @invoices_bp.route("/invoices/export/excel")
@@ -3613,7 +2673,7 @@ def send_invoice_email_route(invoice_id):
         )
 
         if success:
-            flash(f"Invoice email sent successfully to {recipient_email}", "success")
+            flash(_("Invoice email sent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -3661,7 +2721,7 @@ def send_invoice_peppol_route(invoice_id):
         service = PeppolService()
         success, tx, message = service.send_invoice(invoice=invoice, triggered_by_user_id=current_user.id)
         if success:
-            flash("Invoice sent via Peppol", "success")
+            flash(_("Invoice sent via Peppol"), "success")
             return jsonify(
                 {"success": True, "message": "Invoice sent via Peppol", "peppol_tx_id": tx.id if tx else None}
             )
@@ -3786,7 +2846,7 @@ def resend_invoice_email(invoice_id, email_id):
         )
 
         if success:
-            flash(f"Invoice email resent successfully to {recipient_email}", "success")
+            flash(_("Invoice email resent successfully to %(email)s", email=recipient_email), "success")
             return jsonify(
                 {
                     "success": True,
@@ -4019,17 +3079,8 @@ def delete_invoice_image(invoice_id, image_id):
         flash(_("Could not delete image due to a database error. Please check server logs."), "error")
         return redirect(url_for("invoices.edit_invoice", invoice_id=invoice_id))
 
-    log_event(
-        "invoice.image.deleted",
-        user_id=current_user.id,
-        invoice_id=invoice_id,
-        image_id=image_id_for_log,
-    )
-    track_event(
-        current_user.id,
-        "invoice.image.deleted",
-        {"invoice_id": invoice_id, "image_id": image_id_for_log},
-    )
+    log_event("invoice.image.deleted", user_id=current_user.id, invoice_id=invoice_id, image_id=image_id_for_log)
+    track_event(current_user.id, "invoice.image.deleted", {"invoice_id": invoice_id, "image_id": image_id_for_log})
 
     if request.is_json:
         return jsonify({"success": True})
@@ -4111,10 +3162,7 @@ def peppol_inbox():
     settings = Settings.get_settings()
     inbox_enabled = bool(getattr(settings, "peppol_inbox_enabled", False))
     return render_template(
-        "invoices/peppol_inbox.html",
-        documents=documents,
-        status_filter=status,
-        inbox_enabled=inbox_enabled,
+        "invoices/peppol_inbox.html", documents=documents, status_filter=status, inbox_enabled=inbox_enabled
     )
 
 
@@ -4136,9 +3184,7 @@ def peppol_inbox_download_ubl(doc_id: int):
         return redirect(url_for("invoices.peppol_inbox_detail", doc_id=doc.id))
     filename = f"{doc.document_number or doc.external_id or 'inbound'}.xml"
     return Response(
-        doc.ubl_xml,
-        mimetype="application/xml",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        doc.ubl_xml, mimetype="application/xml", headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
 
@@ -4297,19 +3343,43 @@ def _draft_page_context(invoice):
         view = _draft_line_view(row, added.get(row["item"].id), rate_by_entry)
         (hours_lines if row["kind"] in HOURS_LINE_KINDS else other_lines).append(view)
 
+    # Stock item and warehouse of a line of Other items: only with the Inventory module
+    from app.utils.module_helpers import is_module_enabled
+
+    inventory_on = is_module_enabled("inventory")
+    stock_items = warehouses = []
+    if inventory_on:
+        from app.models import StockItem, Warehouse
+
+        stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).limit(500).all()
+        warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+        for view in other_lines:
+            left = service.stock_left(view["item"])
+            view["stock_left"] = _("%(num)s in stock", num=_money_text(left)) if left is not None else ""
+
     hours_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in hours_lines), Decimal("0"))
     hours_billed = sum((Decimal(str(v["item"].quantity or 0)) for v in hours_lines), Decimal("0"))
     other_total = sum((Decimal(str(v["item"].total_amount or 0)) for v in other_lines), Decimal("0"))
-    goods = invoice.extra_goods.all()
+    from app.services.invoice_goods_service import GOOD_CATEGORIES, InvoiceGoodsService
+
+    goods_service = InvoiceGoodsService()
+    goods = invoice.extra_goods.order_by(ExtraGood.id.asc()).all()
     goods_total = sum((Decimal(str(g.total_amount or 0)) for g in goods), Decimal("0"))
+    goods_available = [
+        {"good": good, "same_currency": goods_service.same_currency(good, invoice)}
+        for good in goods_service.available_goods(invoice)
+    ]
     costs_context = _draft_costs_context(invoice, cost_rows)
     expenses = costs_context["expenses"]
     expenses_total = costs_context["expenses_total"]
     costs_total = costs_context["costs_total"]
-    # Costs billed by an old line not linked to them (made before cost lines existed)
-    costs_count = ProjectCost.query.filter(
-        ProjectCost.invoice_id == invoice.id, ProjectCost.invoice_item_id.is_(None)
-    ).count()
+    # Costs billed by an old line not linked to them (made before cost lines existed), and the lines
+    # that may bill them: lines of Other items and cost lines, never hours lines
+    from app.services.invoice_costs_service import InvoiceCostsService, cost_amount
+
+    old_costs = [{"cost": cost, "amount": cost_amount(cost)} for cost in InvoiceCostsService.old_costs(invoice)]
+    costs_count = len(old_costs)
+    link_lines = [v["item"] for v in other_lines if v["kind"] == "manual"] + [row["item"] for row in cost_rows]
     edited_lines = [v["item"] for v in hours_lines if v["is_time"] and v["item"].is_edited]
 
     layout = normalize_layout(invoice.hours_layout)
@@ -4346,7 +3416,16 @@ def _draft_page_context(invoice):
         "hours_lines": hours_lines,
         "other_lines": other_lines,
         "goods": goods,
+        "goods_available": goods_available,
+        "inventory_on": inventory_on,
+        "stock_items": stock_items,
+        "warehouses": warehouses,
+        "show_goods": bool(goods or goods_available),
+        "good_categories": GOOD_CATEGORIES,
         "costs_count": costs_count,
+        "old_costs": old_costs,
+        "old_costs_total": sum((row["amount"] for row in old_costs), Decimal("0")),
+        "link_lines": link_lines,
         "hours_total": hours_total,
         "hours_billed": hours_billed,
         "hours_billed_text": _hours_text(hours_billed),
@@ -4376,6 +3455,18 @@ def _draft_page_context(invoice):
     }
 
 
+def _expense_category_label(category, directory):
+    """The name an expense's category shows: the directory category it matches by code or name, ignoring
+    case, else the category as stored, title-cased."""
+    key = (category or "").strip().lower()
+    if not key:
+        return ""
+    for entry in directory:
+        if key == (entry.code or "").lower() or key == (entry.name or "").lower():
+            return entry.name
+    return (category or "").title()
+
+
 def _draft_costs_context(invoice, cost_rows):
     """What the Expenses and Project costs blocks of the draft page show."""
     from app.services.invoice_costs_service import (
@@ -4390,6 +3481,8 @@ def _draft_costs_context(invoice, cost_rows):
     service = InvoiceCostsService()
     currency = invoice.currency_code
     can_approve = _can_approve_invoice_expenses()
+    # The expense categories of the directory: an expense shows the name of the one its category matches
+    category_directory = ExpenseCategory.query.order_by(ExpenseCategory.name).all()
     expense_rows = []
     for expense in (
         invoice.expenses.options(joinedload(Expense.user)).order_by(Expense.expense_date.asc(), Expense.id.asc()).all()
@@ -4398,6 +3491,7 @@ def _draft_costs_context(invoice, cost_rows):
             {
                 "expense": expense,
                 "person": (expense.user.display_name or expense.user.username) if expense.user else "",
+                "category": _expense_category_label(expense.category, category_directory),
                 "amount": expense_amount(expense),
                 "statuses": expense_statuses(expense),
                 "other_currency": expense.currency_code != currency,
@@ -4473,6 +3567,7 @@ def _draft_costs_context(invoice, cost_rows):
         "non_billable_items": non_billable,
         "can_approve": can_approve,
         "expense_categories": Expense.get_expense_categories(),
+        "expense_category_directory": category_directory,
         "cost_categories": ExpenseCategory.get_choices(),
         "draft_projects": projects,
         "people": User.query.filter_by(is_active=True).order_by(User.username.asc()).all(),
@@ -4496,7 +3591,8 @@ def _draft_totals(invoice):
     }
 
 
-PREPAID_FREED_WARNING = "Prepaid hours were freed. Rebuild from step 1 to apply them."
+def _prepaid_freed_warning():
+    return _("Prepaid hours were freed. Rebuild from step 1 to apply them.")
 
 
 def _user_project_ids():
@@ -4565,6 +3661,14 @@ def _draft_line(invoice, item_id):
     return item
 
 
+def _draft_db_failure(invoice, action):
+    """A draft action the database refused before the commit: rolled back, logged, a fixed text."""
+    invoice_id = invoice.id
+    db.session.rollback()
+    logger.exception("Draft invoice %s: %s failed in the database", invoice_id, action)
+    return _draft_failed(invoice_id, _("Could not save the invoice due to a database error."), 500, "db_error")
+
+
 def _draft_commit(invoice, action):
     if not safe_commit(f"invoice_draft_{action}", {"invoice_id": invoice.id}):
         return _draft_failed(invoice.id, _("Could not save the invoice due to a database error."), 500, "db_error")
@@ -4572,37 +3676,49 @@ def _draft_commit(invoice, action):
 
 
 # What a draft action says when a value cannot be used: by form field and by problem.
-# The answer is built from these texts only; the exception's own text goes to the log.
-DRAFT_FIELD_LABELS = {
-    "description": "Description",
-    "quantity": "Quantity",
-    "unit_price": "Unit price",
-    "tax_rate": "Line VAT rate",
-    "vat_category": "VAT category",
-    "discount_percent": "Line discount",
-    "discount_amount": "Line discount amount",
-    "position": "Position",
-    "discount": "Discount",
-    "title": "Description",
-    "category": "Category",
-    "amount": "Amount",
-    "date": "Date",
-}
-DRAFT_VALUE_PROBLEMS = {
-    "required": "%(field)s is required.",
-    "not_a_number": "%(field)s must be a number.",
-    "too_low": "%(field)s cannot be below 0.",
-    "too_high": "%(field)s cannot be above 100%%.",
-    "unknown": "%(field)s is not one of the allowed values.",
-    "not_positive": "%(field)s must be above 0.",
-    "not_a_date": "%(field)s must be a date.",
-}
-RECEIPT_PROBLEMS = {
-    "no_file": "Choose a file.",
-    "file_type": "Receipts and bills can be PNG, JPG, GIF or PDF files.",
-    "file_name": "The file name cannot be used; rename the file and try again.",
-    "not_saved": "The file could not be saved. Try again.",
-}
+# The answer is built from these texts only; the exception's own text goes to the log. Each text is a
+# literal in _() so it is extracted for translation.
+def _draft_field_labels():
+    return {
+        "name": _("Name"),
+        "description": _("Description"),
+        "quantity": _("Quantity"),
+        "unit_price": _("Unit price"),
+        "tax_rate": _("Line VAT rate"),
+        "vat_category": _("VAT category"),
+        "discount_percent": _("Line discount"),
+        "discount_amount": _("Line discount amount"),
+        "position": _("Position"),
+        "stock_item_id": _("Stock item"),
+        "warehouse_id": _("Warehouse"),
+        "line": _("Billed by"),
+        "discount": _("Discount"),
+        "title": _("Description"),
+        "category": _("Category"),
+        "amount": _("Amount"),
+        "date": _("Date"),
+    }
+
+
+def _draft_value_problems(field):
+    return {
+        "required": _("%(field)s is required.", field=field),
+        "not_a_number": _("%(field)s must be a number.", field=field),
+        "too_low": _("%(field)s cannot be below 0.", field=field),
+        "too_high": _("%(field)s cannot be above 100%%.", field=field),
+        "unknown": _("%(field)s is not one of the allowed values.", field=field),
+        "not_positive": _("%(field)s must be above 0.", field=field),
+        "not_a_date": _("%(field)s must be a date.", field=field),
+    }
+
+
+def _receipt_problems():
+    return {
+        "no_file": _("Choose a file."),
+        "file_type": _("Receipts and bills can be PNG, JPG, GIF or PDF files."),
+        "file_name": _("The file name cannot be used; rename the file and try again."),
+        "not_saved": _("The file could not be saved. Try again."),
+    }
 
 
 def _draft_error_answer(exc):
@@ -4610,11 +3726,18 @@ def _draft_error_answer(exc):
     from app.services.invoice_time_service import (
         EntryNotOnLineError,
         InvalidHoursLayoutError,
+        InvalidLineTemplateError,
         InvalidLineValueError,
         InvoiceNotDraftError,
         TimeEntryAlreadyInvoicedError,
     )
 
+    if isinstance(exc, InvalidLineTemplateError):
+        if exc.problem == "too_long":
+            return "invalid_line_template", _("The line description is too long: up to 255 characters.")
+        return "invalid_line_template", _(
+            "The line description has an unknown placeholder. Use {date}, {project}, {task}, {person} or {note}."
+        )
     if isinstance(exc, EntryNotOnLineError):
         return "not_on_line", _("This time entry is not on this line.")
     if isinstance(exc, InvoiceNotDraftError):
@@ -4624,12 +3747,12 @@ def _draft_error_answer(exc):
     if isinstance(exc, TimeEntryAlreadyInvoicedError):
         return "already_invoiced", _("A time entry is already on another invoice.")
     if isinstance(exc, InvalidLineValueError):
-        for field, label in DRAFT_FIELD_LABELS.items():
+        for field, label in _draft_field_labels().items():
             if exc.field != field:
                 continue
-            for problem, text in DRAFT_VALUE_PROBLEMS.items():
+            for problem, text in _draft_value_problems(label).items():
                 if exc.problem == problem:
-                    return "invalid_value", _(text, field=_(label))
+                    return "invalid_value", text
         return "invalid_value", _("A value is not valid.")
     answer = _costs_error_answer(exc)
     if answer is not None:
@@ -4672,9 +3795,9 @@ def _costs_error_answer(exc):
             return exc.code, _("The date is before the invoice's period.")
         return exc.code, _("The date is after the invoice's period.")
     if isinstance(exc, ReceiptUploadError):
-        for problem, text in RECEIPT_PROBLEMS.items():
+        for problem, text in _receipt_problems().items():
             if exc.problem == problem:
-                return exc.code, _(text)
+                return exc.code, text
         return exc.code, _("The file could not be saved. Try again.")
     return None
 
@@ -4710,8 +3833,34 @@ def _remove_entry_action(invoice_id, item_id, entry_id, non_billable):
         message += " " + _("The line had no entries left and was removed.")
     elif result["line"] == "manual":
         message += " " + _("The line had no entries left; it was edited by hand, so it stays as a line added by hand.")
-    warnings = [_(PREPAID_FREED_WARNING)] if result["prepaid_freed"] else []
-    return _draft_done(invoice, message, data={"line": result["line"]}, anchor="hours", warnings=warnings)
+    warnings = [_prepaid_freed_warning()] if result["prepaid_freed"] else []
+    data = {"line": result["line"]}
+    fragments = _entry_action_fragments(invoice, item_id) if _wants_json() else None
+    if fragments is not None:
+        data.update(fragments=fragments)
+    return _draft_done(invoice, message, data=data, anchor="hours", warnings=warnings, reload=fragments is None)
+
+
+def _entry_action_fragments(invoice, item_id):
+    """The parts of the draft page × and Non-billable change, for the page to swap in without a reload.
+
+    ``line``: the line again (``html`` empty when it went); ``new_entries``: the block of new entries of
+    the period; ``live``: the hours and total blocks, of which the page takes the elements marked
+    ``data-live``. None when the page must reload: the last hours line went (the block then says so).
+    """
+    context = _draft_page_context(invoice)
+    line = next((view for view in context["hours_lines"] if view["item"].id == item_id), None)
+    if line is None and not context["hours_lines"]:
+        return None
+    return {
+        "line": {
+            "id": f"line-{item_id}",
+            "html": render_template("invoices/_draft_line.html", line=line, **context) if line is not None else "",
+        },
+        "new_entries": render_template("invoices/_draft_new_entries_box.html", **context),
+        "live": render_template("invoices/_draft_hours.html", **context)
+        + render_template("invoices/_draft_total.html", **context),
+    }
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/lines/<int:item_id>/entries/<int:entry_id>/remove", methods=["POST"])
@@ -4752,13 +3901,19 @@ def draft_regroup(invoice_id):
     layout = normalize_layout(request.form.get("hours_layout"))
     if layout is None:
         return _draft_failed(invoice.id, _("Choose how to show the hours."), 400, "invalid_hours_layout")
-    template = normalize_template(_form_template())
     try:
+        InvoiceTimeService.check_template(_form_template())
         lines = InvoiceTimeService().rebuild_lines(
-            invoice, layout, template, keep_edited=_keep_edited(), created_by=current_user.id
+            invoice,
+            layout,
+            normalize_template(_form_template()),
+            keep_edited=_keep_edited(),
+            created_by=current_user.id,
         )
     except InvoiceTimeError as exc:
         return _draft_error(invoice, exc)
+    except SQLAlchemyError:
+        return _draft_db_failure(invoice, "regroup")
     failed = _draft_commit(invoice, "regroup")
     if failed is not None:
         return failed
@@ -4781,6 +3936,8 @@ def draft_apply_template(invoice_id):
         count = InvoiceTimeService().apply_template(invoice, _form_template(), keep_edited=_keep_edited())
     except InvoiceTimeError as exc:
         return _draft_error(invoice, exc)
+    except SQLAlchemyError:
+        return _draft_db_failure(invoice, "apply_template")
     failed = _draft_commit(invoice, "apply_template")
     if failed is not None:
         return failed
@@ -4823,6 +3980,8 @@ DRAFT_LINE_FIELDS = (
     "discount_percent",
     "discount_amount",
     "position",
+    "stock_item_id",
+    "warehouse_id",
 )
 
 
@@ -4861,7 +4020,16 @@ def draft_update_line(invoice_id, item_id):
         line["price_note"] = _("edited") if item.price_edited else _("entries' rate")
     elif item.kind == "cost":
         line["price_note"] = _("edited") if item.price_edited else _("sum of its costs")
-    return _draft_done(invoice, _("Line saved."), data={"line": line}, anchor=f"line-{item.id}", reload=False)
+    warnings = []
+    left = InvoiceTimeService.stock_left(item)
+    if left is not None:
+        line["stock_left"] = _("%(num)s in stock", num=_money_text(left))
+        if Decimal(str(item.quantity or 0)) > left:
+            warehouse = item.warehouse.code if item.warehouse else ""
+            warnings.append(_("Only %(num)s left in %(warehouse)s", num=_money_text(left), warehouse=warehouse))
+    return _draft_done(
+        invoice, _("Line saved."), data={"line": line}, anchor=f"line-{item.id}", reload=False, warnings=warnings
+    )
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/lines/<int:item_id>/delete", methods=["POST"])
@@ -4884,8 +4052,133 @@ def draft_delete_line(invoice_id, item_id):
     message = _("Line removed.")
     if result["entries"]:
         message += " " + _("Its %(num)d time entries are back in Unbilled.", num=result["entries"])
-    warnings = [_(PREPAID_FREED_WARNING)] if result["prepaid_freed"] else []
+    warnings = [_prepaid_freed_warning()] if result["prepaid_freed"] else []
     return _draft_done(invoice, message, warnings=warnings)
+
+
+def _draft_good(invoice, good_id):
+    good = ExtraGood.query.filter_by(id=good_id, invoice_id=invoice.id).first()
+    if good is None:
+        abort(404)
+    return good
+
+
+def _good_values():
+    from app.services.invoice_goods_service import GOOD_FIELDS
+
+    return {field: request.form.get(field) for field in GOOD_FIELDS if field in request.form}
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods", methods=["POST"])
+@login_required
+def draft_add_good(invoice_id):
+    """More actions → Add goods: a good of the invoice itself (no project), in the invoice's currency."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    try:
+        good = InvoiceGoodsService().add_good(invoice, _good_values(), current_user.id)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "add_good")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("Good added."), data={"good_id": good.id}, anchor="draftGoods")
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/add-selected", methods=["POST"])
+@login_required
+def draft_add_project_goods(invoice_id):
+    """Add selected: goods of the invoice's projects move onto the draft."""
+    from flask_babel import ngettext
+
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good_ids = []
+    for raw in request.form.getlist("good_ids[]") or request.form.getlist("good_ids"):
+        try:
+            good_ids.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    try:
+        result = InvoiceGoodsService().add_project_goods(invoice, good_ids)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "add_project_goods")
+    if failed is not None:
+        return failed
+    warnings = []
+    if result["skipped"]:
+        warnings.append(
+            ngettext(
+                "%(num)d good was not added: it is not a good of this invoice's projects, is already on an "
+                "invoice or is in another currency.",
+                "%(num)d goods were not added: they are not goods of this invoice's projects, are already on an "
+                "invoice or are in another currency.",
+                result["skipped"],
+            )
+        )
+    message = ngettext("%(num)d good added.", "%(num)d goods added.", result["added"])
+    return _draft_done(invoice, message, anchor="draftGoods", warnings=warnings)
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/<int:good_id>", methods=["POST"])
+@login_required
+def draft_update_good(invoice_id, good_id):
+    """Change a good on the draft: name, description, SKU, category, quantity, unit price."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good = _draft_good(invoice, good_id)
+    try:
+        InvoiceGoodsService().update_good(invoice, good, _good_values())
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "update_good")
+    if failed is not None:
+        return failed
+    line = {
+        "id": good.id,
+        "quantity": _money_text(good.quantity),
+        "unit_price": _money_text(good.unit_price),
+        "amount": _money_text(good.total_amount),
+    }
+    return _draft_done(invoice, _("Good saved."), data={"line": line}, anchor=f"good-{good.id}", reload=False)
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/goods/<int:good_id>/remove", methods=["POST"])
+@login_required
+def draft_remove_good(invoice_id, good_id):
+    """× on a good: a project's good goes back to its project, a good of the invoice itself is deleted."""
+    from app.services.invoice_goods_service import InvoiceGoodsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    good = _draft_good(invoice, good_id)
+    try:
+        result = InvoiceGoodsService().remove_good(invoice, good)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "remove_good")
+    if failed is not None:
+        return failed
+    if result == "released":
+        message = _("Good taken off the invoice: it is back on its project.")
+    else:
+        message = _("Good removed.")
+    return _draft_done(invoice, message, anchor="draftGoods")
 
 
 def _new_entries_warnings(result):
@@ -4960,6 +4253,30 @@ def draft_notes_terms(invoice_id):
     if failed is not None:
         return failed
     return _draft_done(invoice, _("Notes and terms saved."), anchor="total", reload=False)
+
+
+@invoices_bp.route("/invoices/<int:invoice_id>/save-draft", methods=["POST"])
+@login_required
+def draft_save(invoice_id):
+    """Save as draft: keep what the page holds (Notes and Terms posted with it) and open the invoice view.
+
+    The invoice stays a draft. The page saves line edits on its own before it calls this.
+    """
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    if "notes" in request.form:
+        invoice.notes = (request.form.get("notes") or "").strip()
+    if "terms" in request.form:
+        invoice.terms = (request.form.get("terms") or "").strip()
+    failed = _draft_commit(invoice, "save_draft")
+    if failed is not None:
+        return failed
+    url = url_for("invoices.view_invoice", invoice_id=invoice.id, view="full")
+    flash(_("Draft saved"), "success")
+    if _wants_json():
+        return jsonify({"success": True, "message": _("Draft saved"), "redirect": url})
+    return redirect(url)
 
 
 @invoices_bp.route("/invoices/<int:invoice_id>/discount", methods=["POST"])
@@ -5183,6 +4500,36 @@ def draft_remove_cost(invoice_id, cost_id):
     return _draft_done(invoice, _("Cost taken off the invoice."), anchor="costs")
 
 
+@invoices_bp.route("/invoices/<int:invoice_id>/costs/link", methods=["POST"])
+@login_required
+def draft_link_costs(invoice_id):
+    """Link costs on the draft without a line (``line_for_<cost id>``) to the line that bills them."""
+    from app.services.invoice_costs_service import InvoiceCostsService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    invoice, refusal = _draft_for_action(invoice_id)
+    if refusal is not None:
+        return refusal
+    line_by_cost = {}
+    for key, value in request.form.items():
+        if not key.startswith("line_for_") or not (value or "").strip():
+            continue
+        try:
+            line_by_cost[int(key[len("line_for_") :])] = int(value)
+        except ValueError:
+            continue
+    if not line_by_cost:
+        return _draft_failed(invoice.id, _("Pick the line that bills each cost."), 400, "invalid_value")
+    try:
+        linked = InvoiceCostsService().link_old_costs(invoice, line_by_cost)
+    except InvoiceTimeError as exc:
+        return _draft_error(invoice, exc)
+    failed = _draft_commit(invoice, "link_costs")
+    if failed is not None:
+        return failed
+    return _draft_done(invoice, _("%(num)d costs linked to their lines.", num=linked), anchor="costs")
+
+
 @invoices_bp.route("/invoices/<int:invoice_id>/costs/regroup", methods=["POST"])
 @login_required
 def draft_regroup_costs(invoice_id):
@@ -5223,7 +4570,7 @@ def draft_log_cost(invoice_id):
     project_id = form.get("project_id", type=int)
     if not any(p.id == project_id for p in projects):
         project_id = invoice.project_id
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     if category is not None and not category.is_active:
         category = None
     repeat = (form.get("repeat") or "once").strip()
@@ -5300,7 +4647,7 @@ def _not_logged_row(invoice):
     project_id = form.get("project_id", type=int)
     if project_id not in projects:
         raise ProjectNotOnInvoiceError()
-    category = ExpenseCategory.query.get(form.get("category_id", type=int) or 0)
+    category = db.session.get(ExpenseCategory, form.get("category_id", type=int) or 0)
     return {
         "description": description,
         "project_id": project_id,
@@ -5346,6 +4693,8 @@ def draft_log_missing_cost(invoice_id):
         if invoice.period_end is None:
             raise InvoiceHasNoPeriodError()
         row = _not_logged_row(invoice)
+        # Two "+" at once (two tabs): the second waits for the first, then finds the cost logged
+        Invoice.query.filter_by(id=invoice.id).with_for_update().first()
         if not _still_not_logged(invoice, row):
             raise CostAlreadyLoggedError()
         cost = InvoiceCostsService().log_cost(

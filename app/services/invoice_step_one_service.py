@@ -51,6 +51,7 @@ from app.utils.invoice_time_entry_items import (
     normalize_layout,
     normalize_template,
     round_quantity,
+    too_short_entry_ids,
 )
 from app.utils.prepaid_hours import PrepaidHoursAllocator
 
@@ -535,10 +536,13 @@ class InvoiceStepOneService:
         prepaid, covered = self.prepaid_plan(client, period, entries, invoice)
         result.prepaid = prepaid
         billable = []
+        short = 0
         for entry in entries:
             hours = _hours(entry.duration_seconds) - covered.get(entry.id, Decimal("0"))
             if hours > 0:
                 billable.append(BillableTimeEntry(entry=entry, billable_hours=hours))
+            elif not covered.get(entry.id) and entry.duration_seconds:
+                short += 1  # a few seconds: 0.00 h, so no line (as when the draft is made)
         if layout != LAYOUT_NONE:
             result.prepaid_hours = sum(covered.values(), Decimal("0"))
             lines = build_time_entry_lines(
@@ -555,6 +559,9 @@ class InvoiceStepOneService:
             result.amount = sum((item.line_net for item in lines.items), Decimal("0")).quantize(HOURS)
             entry_projects = {e.id: e.project_id for e in entries}
             names = {p.id: p.name for p in projects}
+            short += len(lines.short_entry_ids)
+            if short:
+                result.warnings.append({"kind": "short_entries", "entries": short})
             for missing in lines.missing_rates:
                 project_id = next((entry_projects.get(i) for i in missing.entry_ids if entry_projects.get(i)), None)
                 result.warnings.append(
@@ -1015,6 +1022,7 @@ class InvoiceStepOneService:
         lines = self.time_links.add_entries(
             invoice, processed, layout, template, created_by=created_by, project=primary
         )
+        lines.short_entry_ids.extend(too_short_entry_ids(processed))
         self.time_links.link_entries(
             invoice,
             None,

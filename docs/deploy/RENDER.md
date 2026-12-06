@@ -43,7 +43,7 @@ The blueprint sets:
 
 Optional (usually leave unset on Render):
 
-- **GUNICORN_MAX_REQUESTS**: Worker recycle after N requests. Defaults to **`0` (disabled)** when `PORT` is set. A single eventlet worker cannot recycle without a brief no-listener window; leave disabled unless you need recycle for memory hygiene.
+- **GUNICORN_MAX_REQUESTS**: Worker recycle after N requests. Defaults to **`0` (disabled)** when `PORT` is set. A single gevent worker cannot recycle without a brief no-listener window; leave disabled unless you need recycle for memory hygiene.
 - **GUNICORN_MAX_REQUESTS_JITTER**: Jitter added to max-requests when recycle is enabled (default `100`).
 
 ## Demo mode (single-user demo)
@@ -80,7 +80,7 @@ If you prefer to create the database and web service manually:
 1. Create a **PostgreSQL** database and note the **Internal Database URL** (or **External** if your app runs elsewhere).
 2. Create a **Web Service** and choose **Deploy an existing image from a registry**.
    - **Image URL**: `ghcr.io/drytrix/timetracker:latest`
-   - **Docker Command**: `gunicorn --bind 0.0.0.0:$PORT --worker-class eventlet --workers 1 --timeout 120 "app:create_app()"`
+   - **Docker Command**: `gunicorn --bind 0.0.0.0:$PORT --worker-class gevent --workers 1 --timeout 120 "app:create_app()"`
    - **Pre-deploy Command**: `flask db upgrade`
    - If the image is private, add GHCR registry credentials in Render (Settings → Registry).
 3. In **Environment**, set **FLASK_APP** to `app:create_app()`, **DATABASE_URL** to the Postgres URL, **SECRET_KEY**, and any demo-mode variables as above.
@@ -93,4 +93,4 @@ If you prefer to create the database and web service manually:
 - **Server failure / `connection refused` on `/_health`**: This is **not** rate limiting. Rate limits return HTTP **429**; `dial tcp … connection refused` means nothing was listening (process restarting, recycling, OOM-killed, or free-tier spin-down). Confirm:
   - Health Check Path is **`/_health`** (liveness only; do not use `/_ready` as Render’s kill/replace probe — DB blips would restart the instance).
   - The running image includes health-probe rate-limit exemptions (`/_health`, `/_ready`, `/api/health`, `/api/v1/health`).
-  - Worker recycle is off by default on Render (`PORT` is set → `GUNICORN_MAX_REQUESTS` defaults to `0`). Set `GUNICORN_MAX_REQUESTS=1000` (and optionally `GUNICORN_MAX_REQUESTS_JITTER`) only if you explicitly want Gunicorn to recycle workers; with a single eventlet worker that can briefly refuse connections and trip this alert.
+  - Worker recycle is off by default on Render (`PORT` is set → `GUNICORN_MAX_REQUESTS` defaults to `0`). Set `GUNICORN_MAX_REQUESTS=1000` (and optionally `GUNICORN_MAX_REQUESTS_JITTER`) only if you explicitly want Gunicorn to recycle workers; with a single gevent worker that can briefly refuse connections and trip this alert.

@@ -1,11 +1,11 @@
 """Gamification routes — badges, leaderboards, and admin CRUD."""
 
-from flask import Blueprint, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
 from app import db
-from app.models.gamification import Badge, Leaderboard, LeaderboardEntry, UserBadge
+from app.models.gamification import Badge, Leaderboard
 from app.services.gamification_service import GamificationService
 from app.utils.db import safe_commit
 from app.utils.permissions import admin_or_permission_required
@@ -117,6 +117,22 @@ def ensure_default_gamification_data():
     safe_commit("seed_gamification")
 
 
+def _build_badge_criteria_from_form():
+    """Build criteria JSON from admin badge form fields."""
+    criteria_type = (request.form.get("criteria_type") or "time_tracked").strip()
+    criteria = {"type": criteria_type}
+    target = request.form.get("target", type=int)
+    if criteria_type == "time_tracked":
+        criteria["target_hours"] = target if target is not None else 10
+    elif criteria_type in ("tasks_completed", "projects_completed"):
+        criteria["target_count"] = target if target is not None else 1
+    elif criteria_type == "streak":
+        criteria["target_days"] = target if target is not None else 7
+    elif criteria_type == "milestone":
+        criteria["milestone_type"] = (request.form.get("milestone_type") or "first_time_entry").strip()
+    return criteria
+
+
 @gamification_bp.route("/gamification/leaderboard")
 @login_required
 def leaderboard_page():
@@ -126,14 +142,20 @@ def leaderboard_page():
     board_id = request.args.get("board_id", type=int)
     board = Leaderboard.query.get(board_id) if board_id else (boards[0] if boards else None)
     entries = []
+    my_rank = None
+    score_unit = "pts"
     if board:
         try:
             svc.calculate_leaderboard(board.id)
         except Exception:
             pass
         entries = svc.get_leaderboard(board.id, limit=50)
+        my_rank = svc.get_user_rank(board.id, current_user.id)
+        score_unit = svc.score_unit_for(board.leaderboard_type)
     my_badges = svc.get_user_badges(current_user.id)
     my_points = svc.get_user_points(current_user.id)
+    my_streak = svc.get_user_streak(current_user.id)
+    catalog = svc.get_badge_catalog(current_user.id)
     return render_template(
         "gamification/leaderboard.html",
         boards=boards,
@@ -141,6 +163,10 @@ def leaderboard_page():
         entries=entries,
         my_badges=my_badges,
         my_points=my_points,
+        my_streak=my_streak,
+        my_rank=my_rank,
+        catalog=catalog,
+        score_unit=score_unit,
     )
 
 
@@ -152,6 +178,8 @@ def api_me():
         {
             "badges": svc.get_user_badges(current_user.id),
             "points": svc.get_user_points(current_user.id),
+            "streak": svc.get_user_streak(current_user.id),
+            "catalog": svc.get_badge_catalog(current_user.id),
         }
     )
 
@@ -192,10 +220,7 @@ def admin_gamification():
                 description=(request.form.get("description") or "").strip() or None,
                 icon=(request.form.get("icon") or "fa-medal").strip(),
                 badge_type=(request.form.get("badge_type") or "achievement").strip(),
-                criteria={
-                    "type": request.form.get("criteria_type") or "time_tracked",
-                    "target_hours": request.form.get("target", type=int) or 10,
-                },
+                criteria=_build_badge_criteria_from_form(),
                 points=request.form.get("points", type=int) or 10,
                 rarity=(request.form.get("rarity") or "common").strip(),
                 is_active=True,
@@ -204,6 +229,24 @@ def admin_gamification():
                 db.session.add(badge)
                 safe_commit("create_badge")
                 flash(_("Badge created"), "success")
+        elif action == "toggle_badge":
+            badge = Badge.query.get(request.form.get("badge_id", type=int))
+            if badge:
+                badge.is_active = not badge.is_active
+                safe_commit("toggle_badge")
+                flash(
+                    _("Badge activated") if badge.is_active else _("Badge deactivated"),
+                    "success",
+                )
+        elif action == "toggle_leaderboard":
+            board = Leaderboard.query.get(request.form.get("board_id", type=int))
+            if board:
+                board.is_active = not board.is_active
+                safe_commit("toggle_leaderboard")
+                flash(
+                    _("Leaderboard activated") if board.is_active else _("Leaderboard deactivated"),
+                    "success",
+                )
         elif action == "leaderboard":
             board = Leaderboard(
                 name=(request.form.get("name") or "").strip(),

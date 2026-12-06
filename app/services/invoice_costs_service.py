@@ -21,6 +21,7 @@ from app import db
 from app.models import Expense, Invoice, InvoiceItem, ProjectCost, RecurringProjectCost
 from app.services.invoice_time_service import (
     LINE_KIND_COST,
+    LINE_KIND_MANUAL,
     InvalidLineValueError,
     InvoiceTimeError,
     InvoiceTimeService,
@@ -299,7 +300,7 @@ class InvoiceCostsService:
             amount = sum((cost_amount(c) for c in group), Decimal("0"))
             item = InvoiceItem(
                 invoice_id=invoice.id,
-                description=description[:500],
+                description=description,
                 quantity=Decimal("1"),
                 unit_price=amount,
                 position=next_position,
@@ -353,9 +354,11 @@ class InvoiceCostsService:
         """Bring a cost line in step with its costs after some were taken off. Returns ``updated`` or ``deleted``.
 
         A line left without costs is deleted. Otherwise its price is the sum of its costs; on a line
-        whose price or quantity was changed by hand the amount goes down by exactly ``removed`` instead
-        (price minus ``removed`` / quantity, never below 0). A description not changed by hand is written
-        again. Totals are recalculated; the caller commits.
+        whose price or quantity was changed by hand the amount goes down by ``removed`` instead, never
+        below 0: the price goes down by ``removed`` / quantity. When that is not a whole cent (3 × 50
+        less 50 would be 3 × 33.33 = 99.99), a price typed by hand stays and the quantity goes down by
+        ``removed`` / price instead (2 × 50 = 100), if that is exact. A description not changed by hand
+        is written again. Totals are recalculated; the caller commits.
         """
         db.session.flush()
         costs = (
@@ -370,14 +373,25 @@ class InvoiceCostsService:
             return "deleted"
         if item.price_edited or item.quantity_edited:
             quantity = Decimal(str(item.quantity or 0))
-            step = Decimal(str(removed or 0)) / quantity if quantity > 0 else Decimal("0")
-            price = Decimal(str(item.unit_price or 0)) - step
-            item.unit_price = max(price, Decimal("0")).quantize(MONEY)
+            price = Decimal(str(item.unit_price or 0))
+            removed = Decimal(str(removed or 0))
+            step = removed / quantity if quantity > 0 else Decimal("0")
+            less = removed / price if price > 0 else None
+            if (
+                item.price_edited
+                and step != step.quantize(MONEY)
+                and less is not None
+                and less == less.quantize(MONEY)
+                and less <= quantity
+            ):
+                item.quantity = quantity - less
+            else:
+                item.unit_price = max(price - step, Decimal("0")).quantize(MONEY)
         else:
             item.quantity = Decimal("1")
             item.unit_price = sum((cost_amount(c) for c in costs), Decimal("0"))
         if not item.description_edited:
-            item.description = self.describe(costs, self.invoice_layout(invoice))[:500]
+            item.description = self.describe(costs, self.invoice_layout(invoice))
         item.total_amount = item.line_net
         db.session.flush()
         invoice.calculate_totals()
@@ -407,6 +421,42 @@ class InvoiceCostsService:
         if cost.invoice_id != invoice.id:
             raise CostNotOnInvoiceError()
         self.release_costs(invoice, [cost])
+
+    @staticmethod
+    def old_costs(invoice: Invoice) -> List[ProjectCost]:
+        """Costs on the invoice without a line: billed by a line typed in before cost lines existed."""
+        if invoice is None or invoice.id is None:
+            return []
+        return (
+            ProjectCost.query.filter(ProjectCost.invoice_id == invoice.id, ProjectCost.invoice_item_id.is_(None))
+            .order_by(ProjectCost.cost_date.asc(), ProjectCost.id.asc())
+            .all()
+        )
+
+    def link_old_costs(self, invoice: Invoice, line_by_cost: Dict[int, int]) -> int:
+        """Link costs without a line to the line that bills them. Returns how many were linked.
+
+        The line (a line of Other items or a cost line, never an hours line) becomes a cost line whose
+        price and text count as edited by hand, so its amount and text stay as they are and a cost
+        taken off it later lowers it by that cost's amount. The caller commits.
+        """
+        self.times._require_draft(invoice)
+        linked = 0
+        for cost_id, item_id in line_by_cost.items():
+            cost = db.session.get(ProjectCost, cost_id)
+            if cost is None or cost.invoice_id != invoice.id or cost.invoice_item_id is not None:
+                raise CostNotOnInvoiceError()
+            item = db.session.get(InvoiceItem, item_id)
+            if item is None or item.invoice_id != invoice.id or item.kind not in (LINE_KIND_MANUAL, LINE_KIND_COST):
+                raise InvalidLineValueError("line", "unknown")
+            cost.invoice_item_id = item.id
+            item.kind = LINE_KIND_COST
+            item.price_edited = True
+            item.description_edited = True
+            linked += 1
+        db.session.flush()
+        invoice.calculate_totals()
+        return linked
 
     def release_line_costs(self, invoice: Invoice, item: InvoiceItem) -> int:
         """The line is being deleted: its costs are unbilled again. The caller deletes the line."""

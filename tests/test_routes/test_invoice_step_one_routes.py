@@ -390,6 +390,7 @@ def test_each_warning_on_its_own_data_and_none_blocks(client, user, setup):
     html = data["html"]["warnings"]
     assert "Before you create" in html
     assert 'data-warning="no_rate"' in html and f"/projects/{setup['norate'].id}/rates" in html
+    assert "h will be billed at 0." in html
     assert 'data-warning="timer_running"' in html
     assert 'data-warning="before_period"' in html
     assert f'data-include-from="{setup["entries"]["before"].start_time.date().isoformat()}"' in html
@@ -399,6 +400,31 @@ def test_each_warning_on_its_own_data_and_none_blocks(client, user, setup):
     resp = client.post("/invoices/new", data=_form(setup, project_ids=[setup["norate"].id]))
     assert resp.status_code == 302
     assert _newest().items.first().unit_price == 0
+
+
+def test_an_entry_of_a_few_seconds_is_left_out_and_said(client, user, setup):
+    """A 10-second entry alone in its line would bill 0.00 h: no line, it stays unbilled, step 1 says so."""
+    _login(client, user)
+    blip = setup["entry"](setup["traffic"], _day(20), 10 / 3600, setup["colleague"])
+    body = dict(
+        client_id=setup["client"].id,
+        period="last_month",
+        project_ids=[setup["analytics"].id, setup["traffic"].id],
+        projects_touched="1",
+        hours_layout="task_person",
+        currency_code="EUR",
+    )
+    html = _summary(client, **body)["html"]["warnings"]
+    assert 'data-warning="short_entries"' in html
+    assert "1 very short entry (under a minute) was left out: it stays unbilled." in html
+    assert client.post("/invoices/new", data=_form(setup)).status_code == 302
+    with client.session_transaction() as flask_session:
+        flashes = [text for _, text in flask_session.get("_flashes", [])]
+    assert "1 very short entry (under a minute) was left out: it stays unbilled." in flashes
+    invoice = _newest()
+    assert blip.id not in _linked_ids(invoice) and _linked_ids(invoice)  # the other entries are billed
+    assert all(Decimal(str(item.quantity)) > 0 for item in invoice.items.all())
+    assert InvoiceTimeService().billing_state(TimeEntry.query.get(blip.id)) == "unbilled"
 
 
 def test_summary_picks_projects_with_hours_until_the_user_chooses(client, user, setup):
@@ -468,6 +494,15 @@ def test_prepaid_plan_shows_whats_left_and_creation_bills_as_before(client, user
     assert sum(Decimal(i.quantity) for i in invoice.items.all()) == Decimal("2.00")
     e = setup["entries"]
     assert _linked_ids(invoice) == {e["a1"].id, e["a2"].id}
+    # The plan's hours are recorded per entry; a fully covered entry is not billed again later
+    from app.models import ClientPrepaidConsumption
+
+    consumptions = ClientPrepaidConsumption.query.filter_by(invoice_id=invoice.id).all()
+    assert len(consumptions) == 2
+    assert sum(c.seconds_consumed for c in consumptions) == 3 * 3600
+    db.session.expire_all()
+    assert TimeEntry.query.get(e["a1"].id).billable is False
+    assert TimeEntry.query.get(e["a2"].id).billable is True
     data = _summary(
         client,
         client_id=cl.id,
@@ -967,3 +1002,20 @@ def test_taken_number_on_a_drafts_step_one_offers_this_months_next_free(client, 
     db.session.expire_all()
     assert Invoice.query.get(first.id).invoice_number == f"EX-{month}-7"
     assert BillingEntity.query.get(entity.id).number_counter == 7
+
+
+def test_step_one_says_a_fixed_text_when_the_hours_cannot_be_added(client, user, setup, monkeypatch):
+    """The exception's own text stays in the log: the page says what the draft page says."""
+    from app.services.invoice_step_one_service import InvoiceStepOneService
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    def refuse(*_args, **_kwargs):
+        raise InvoiceTimeError("internal detail: entry 42 in table invoice_time_links")
+
+    monkeypatch.setattr(InvoiceStepOneService, "add_hours", refuse)
+    _login(client, user)
+    resp = client.post("/invoices/new", data=_form(setup))
+    assert resp.status_code == 409
+    page = resp.get_data(as_text=True)
+    assert "Could not add the time entries: This change could not be made to the draft." in page
+    assert "internal detail" not in page

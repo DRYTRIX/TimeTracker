@@ -336,7 +336,7 @@ function closeBulkStatusDialog() {
 function submitBulkStatus() {
     const status = document.getElementById('bulkStatusSelect').value;
     if (!status) {
-        alert('Please select a status');
+        ttAlert('Please select a status', { variant: 'warning' });
         return;
     }
 
@@ -373,7 +373,7 @@ function submitBulkAssign() {
     const select = document.getElementById('bulkAssignSelect');
     const selected = Array.from(select.selectedOptions).map(o => o.value);
     if (!selected.length) {
-        alert('Please select at least one user');
+        ttAlert('Please select at least one user', { variant: 'warning' });
         return;
     }
 
@@ -414,7 +414,7 @@ function closeBulkProjectDialog() {
 function submitBulkProject() {
     const projectId = document.getElementById('bulkProjectSelect').value;
     if (!projectId) {
-        alert('Please select a project');
+        ttAlert('Please select a project', { variant: 'warning' });
         return;
     }
 
@@ -438,39 +438,34 @@ function submitBulkProject() {
 }
 
 // Delete task confirmation (single)
-function confirmDeleteTask(taskId, taskName, hasTimeEntries) {
+async function confirmDeleteTask(taskId, taskName, hasTimeEntries) {
     if (hasTimeEntries) {
         const msg = (i18nTasksList.confirm_delete_with_entries || 'Cannot delete task "{name}" because it has time entries. Please delete the time entries first.').replace('{name}', taskName);
-        if (window.showAlert) {
-            window.showAlert(msg);
-        } else {
-            alert(msg);
-        }
+        ttAlert(msg, { variant: 'warning' });
         return;
     }
 
     const msg = (i18nTasksList.confirm_delete || 'Are you sure you want to delete the task "{name}"?').replace('{name}', taskName);
-    window.showConfirm(msg, {
+    if (!(await ttConfirm(msg, {
         title: '{{ _("Delete Task") }}',
         confirmText: '{{ _("Delete") }}',
         cancelText: '{{ _("Cancel") }}',
         variant: 'danger'
-    }).then(function(ok){
-        if (!ok) return;
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/tasks/${taskId}/delete`;
+    }))) return;
 
-        // Add CSRF token
-        const csrfInput = document.createElement('input');
-        csrfInput.type = 'hidden';
-        csrfInput.name = 'csrf_token';
-        csrfInput.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content') || '';
-        form.appendChild(csrfInput);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `/tasks/${taskId}/delete`;
 
-        document.body.appendChild(form);
-        form.submit();
-    });
+    // Add CSRF token
+    const csrfInput = document.createElement('input');
+    csrfInput.type = 'hidden';
+    csrfInput.name = 'csrf_token';
+    csrfInput.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content') || '';
+    form.appendChild(csrfInput);
+
+    document.body.appendChild(form);
+    form.submit();
 }
 
 function toggleFilterVisibility() {

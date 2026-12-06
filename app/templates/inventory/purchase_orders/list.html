@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/ui.html" import page_header, empty_state %}
+{% from "components/ui.html" import page_header, empty_state, pagination_nav %}
 
 {% block content %}
 {% set breadcrumbs = [
@@ -12,7 +12,10 @@
     title_text='Purchase Orders',
     subtitle_text='Manage purchase orders to suppliers',
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.new_purchase_order") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Purchase Order</a>' if (current_user.is_admin or has_permission('manage_purchase_orders')) else None
+    actions_html=(
+        '<a href="' + url_for("inventory.export_purchase_orders_csv") + (('?' + request.query_string.decode('utf-8')) if request.query_string else '') + '" class="bg-gray-700 text-white px-4 py-2 rounded-lg hover:bg-gray-800 transition-colors mr-2"><i class="fas fa-file-csv mr-2"></i>' + _('Export CSV') + '</a>'
+        + ('<a href="' + url_for("inventory.new_purchase_order") + '" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Create Purchase Order') + '</a>' if (current_user.is_admin or has_permission('manage_purchase_orders')) else '')
+    )
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm mb-6">
@@ -99,6 +102,7 @@
         </tbody>
     </table>
     </div>
+    {{ pagination_nav(pagination, 'inventory.list_purchase_orders', pagination_url_params|default({}), aria_label=_('Purchase orders pagination')) }}
     {% else %}
     {% set actions %}
     {% if current_user.is_admin or has_permission('manage_purchase_orders') %}

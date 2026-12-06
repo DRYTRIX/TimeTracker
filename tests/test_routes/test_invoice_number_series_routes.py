@@ -1,6 +1,6 @@
 """Number series on the screens and on every path that issues an invoice.
 
-Step 1 and the old form make DRAFT-<id> drafts (or "Set number now"); Mark as issued, Send, bulk
+Step 1 makes DRAFT-<id> drafts (or "Set number now"); Mark as issued, Send, bulk
 status, payments, Peppol, SDI and the API give the series number when the invoice leaves draft. A
 printed number the client already has asks first (409 with the dialog's texts) and can be issued anyway.
 The legal entity page edits the default series and the series by client.
@@ -301,6 +301,54 @@ def test_e_invoice_with_a_repeat_is_not_sent(app, project, test_client, user, se
     assert "issue the invoice with Mark as issued first" in message
 
 
+# --- editing: the draft page, the issued invoice's page, Duplicate ---------------------------------------
+
+
+def test_draft_page_by_edit_has_the_number_row_and_more_actions(
+    app, authenticated_client, project, test_client, user, series
+):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    html = authenticated_client.get(f"/invoices/{draft.id}/edit").get_data(as_text=True)
+    assert 'data-expected-number="CLIENTA-20"' in html and "assigned when issued" in html
+    assert 'id="draftMoreActions"' in html and 'data-show-panel="addGoods"' in html
+    assert "Edit all fields" not in html
+    assert "ttPostIssuing" in html  # Mark as issued checks the printed number
+    resp = _mark_issued(authenticated_client, draft)
+    assert resp.status_code == 200 and resp.get_json()["success"], resp.get_json()
+    db.session.refresh(draft)
+    assert (draft.invoice_number, draft.printed_number) == ("CLIENTA-20", "20")
+
+
+def test_issued_edit_page_shows_the_printed_number_and_the_series(
+    app, authenticated_client, project, test_client, user, series
+):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    assert _mark_issued(authenticated_client, draft).get_json()["success"]
+    html = authenticated_client.get(f"/invoices/{draft.id}/edit").get_data(as_text=True)
+    assert 'id="stillEditable"' in html
+    assert "Invoice CLIENTA-20" in html  # the title, as on the invoice page
+    assert '<span id="issuedDisplayNumber">20</span>' in html  # what the client sees
+    note = html.split('id="issuedNumberNote">', 1)[1].split("</p>", 1)[0]
+    assert "printed as No. 20" in note and "Series" in note
+
+
+def test_duplicate_opens_the_copy_on_its_draft_page(app, authenticated_client, project, test_client, user, series):
+    draft = _draft(project, test_client, user, series.billing_entity)
+    assert _mark_issued(authenticated_client, draft).get_json()["success"]
+    resp = authenticated_client.get(f"/invoices/{draft.id}/duplicate")
+    assert resp.status_code == 302
+    copy = _newest()
+    assert copy.id != draft.id and copy.status == "draft"
+    # Duplicate does not carry From: the copy takes a Settings number, not DRAFT-… and not the series'
+    assert not copy.invoice_number.startswith(("DRAFT-", "CLIENTA-"))
+    assert copy.number_series_id is None and copy.billing_entity_id is None
+    assert resp.headers["Location"].endswith(f"/invoices/{copy.id}")
+    html = authenticated_client.get(resp.headers["Location"]).get_data(as_text=True)
+    assert 'id="invoiceDraft"' in html and copy.invoice_number in html
+    db.session.refresh(draft)
+    assert (draft.invoice_number, draft.status) == ("CLIENTA-20", "issued")  # the original keeps its number
+
+
 # --- creating drafts -----------------------------------------------------------------------------------
 
 
@@ -327,11 +375,15 @@ def _newest():
 
 
 def test_step_one_makes_a_placeholder_draft(app, authenticated_client, project, test_client, series):
-    resp = authenticated_client.post("/invoices/new", data=_step_one(project, test_client, series.billing_entity))
+    data = _step_one(project, test_client, series.billing_entity, invoice_number="ignored-without-set-now")
+    resp = authenticated_client.post("/invoices/new", data=data)
     assert resp.status_code == 302
     inv = _newest()
     assert inv.invoice_number == f"DRAFT-{inv.id}"
     assert billing.last_seq(series, 0) == 19
+    with authenticated_client.session_transaction() as flask_session:
+        flashes = [text for _, text in flask_session.get("_flashes", [])]
+    assert any(text.startswith(f"Draft DRAFT-{inv.id} created") for text in flashes)  # the number after the commit
 
 
 def test_step_one_shows_the_number_row_for_an_entity_without_a_number_format(
@@ -394,25 +446,6 @@ def test_step_one_set_number_now_taken_is_refused(app, authenticated_client, pro
     assert Invoice.query.count() == before
 
 
-def test_old_create_form_makes_a_placeholder_draft(app, authenticated_client, project, test_client, series):
-    authenticated_client.post(
-        "/invoices/create",
-        data={
-            "project_id": project.id,
-            "client_name": test_client.name,
-            "due_date": (date.today() + timedelta(days=30)).isoformat(),
-            "currency_code": "EUR",
-            "billing_entity_id": series.billing_entity_id,
-            "invoice_number": "ignored-without-set-now",
-        },
-    )
-    inv = _newest()
-    assert inv.invoice_number == f"DRAFT-{inv.id}"
-    with authenticated_client.session_transaction() as flask_session:
-        flashes = [text for _, text in flask_session.get("_flashes", [])]
-    assert f"Invoice DRAFT-{inv.id} created successfully" in flashes  # not the DRAFT-<random> before the commit
-
-
 def test_client_is_notified_when_issued_not_when_the_draft_is_made(
     app, authenticated_client, project, test_client, series
 ):
@@ -444,6 +477,69 @@ def test_draft_step_one_assign_from_series_and_gap_warning(
     assert "CLIENTA-25 will become a gap" in resp.get_data(as_text=True)
     db.session.expire_all()
     assert db.session.get(Invoice, inv.id).invoice_number == f"DRAFT-{inv.id}"
+
+
+def _printed_field(page):
+    """(Printed as value, value shown when the page opened, kept as typed?) of a step 1 page."""
+    import re
+
+    value = re.search(r'name="printed_number" id="printed_number" value="([^"]*)"', page).group(1)
+    shown = re.search(r'id="printed_number_preview" value="([^"]*)"', page).group(1)
+    edited = re.search(r'data-printed-edited="([^"]*)"', page).group(1)
+    return value, shown, edited == "1"
+
+
+def test_step_one_shows_printed_as_typed_when_reopened(app, authenticated_client, project, test_client, user, series):
+    inv = _draft(project, test_client, user, series.billing_entity)
+    data = _step_one(
+        project, test_client, series.billing_entity, printed_number="20, of 30 November", printed_number_preview="20"
+    )
+    resp = authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    assert resp.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 30 November"
+
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    # the field shows what the invoice prints, and the series preview does not write over it
+    assert _printed_field(page) == ("20, of 30 November", "20, of 30 November", True)
+
+    # saved again unchanged: the invoice still prints the number typed by hand
+    data = _step_one(
+        project,
+        test_client,
+        series.billing_entity,
+        printed_number="20, of 30 November",
+        printed_number_preview="20, of 30 November",
+    )
+    authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 30 November"
+
+
+def test_step_one_shows_the_series_printed_number_when_not_typed(
+    app, authenticated_client, project, test_client, user, series
+):
+    inv = _draft(project, test_client, user, series.billing_entity)
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    assert _printed_field(page) == ("20", "20", False)
+
+
+def test_step_one_changing_printed_as_changes_what_is_printed(
+    app, authenticated_client, project, test_client, user, series
+):
+    inv = _draft(project, test_client, user, series.billing_entity, printed="20, of 30 November")
+    data = _step_one(
+        project,
+        test_client,
+        series.billing_entity,
+        printed_number="20, of 1 December",
+        printed_number_preview="20, of 30 November",
+    )
+    authenticated_client.post(f"/invoices/{inv.id}/step-1", data=data)
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).display_number == "20, of 1 December"
+    page = authenticated_client.get(f"/invoices/{inv.id}/step-1").get_data(as_text=True)
+    assert _printed_field(page)[0] == "20, of 1 December"
 
 
 def test_delete_held_draft_warns_about_the_gap(app, authenticated_client, project, test_client, user, series):
@@ -586,25 +682,76 @@ def test_entity_page_with_client_legal_entities_off(app, admin_authenticated_cli
     assert BillingEntityNumberSeries.query.get(held.id).client_entity_id == bill_to.id
 
 
+def _entity_page(entity, **numbering):
+    """What Save changes posts from the entity page: the details and the numbering block."""
+    data = {"short_name": entity.short_name, "legal_name": entity.legal_name, "country": entity.country or ""}
+    if numbering:
+        data["numbering_posted"] = "1"
+        data.update(numbering)
+    return data
+
+
 def test_default_series_is_saved_and_checked(app, admin_authenticated_client, entity):
-    url = f"/admin/legal-entities/{entity.id}/numbering"
+    url = f"/admin/legal-entities/{entity.id}"
+    year = f"next_seq_{date.today().year}"
     resp = admin_authenticated_client.post(
-        url,
-        data={"number_format": "ACME-{MM}-{SEQ}", "reset_yearly": "1", f"next_seq_{date.today().year}": "1"},
-        follow_redirects=True,
+        url, data=_entity_page(entity, number_format="ACME-{MM}-{SEQ}", reset_yearly="1", **{year: "1"})
     )
+    assert resp.status_code == 400
     assert "{MM} is not allowed" in resp.get_data(as_text=True)
     resp = admin_authenticated_client.post(
-        url,
-        data={"number_format": "ACME-{SEQ}", "reset_yearly": "1", f"next_seq_{date.today().year}": "1"},
-        follow_redirects=True,
+        url, data=_entity_page(entity, number_format="ACME-{SEQ}", reset_yearly="1", **{year: "1"})
     )
     assert "needs {YYYY} or {YY}" in resp.get_data(as_text=True)
-    admin_authenticated_client.post(
-        url, data={"number_format": "ACME-{YYYY}-{SEQ}", "printed_format": "{SEQ}", "next_seq_0": "7"}
+    resp = admin_authenticated_client.post(
+        url, data=_entity_page(entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="7")
     )
+    assert resp.status_code == 302
     s = BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one()
     assert (s.number_format, s.printed_format, billing.last_seq(s, 0)) == ("ACME-{YYYY}-{SEQ}", "{SEQ}", 6)
+
+
+def test_save_changes_saves_details_and_numbering_together(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="12")
+    data["vat_number"] = "GB123456789"
+    resp = admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data)
+    assert resp.status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB123456789"
+    s = BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one()
+    assert (s.number_format, s.printed_format, billing.last_seq(s, 0)) == ("ACME-{YYYY}-{SEQ}", "{SEQ}", 11)
+
+    # the page as it opens, saved with only the details changed, leaves the numbering as it is
+    page = admin_authenticated_client.get(f"/admin/legal-entities/{entity.id}").get_data(as_text=True)
+    assert 'name="numbering_posted"' in page and "Save numbering" not in page
+    data = _entity_page(
+        entity, number_format="ACME-{YYYY}-{SEQ}", printed_format="{SEQ}", next_seq_0="12", vat_number="GB1"
+    )
+    assert admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data).status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB1"
+    assert billing.last_seq(BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).one(), 0) == 11
+
+
+def test_numbering_error_saves_nothing_and_shows_what_was_typed(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="ACME-{SEQ}-{WEEK}", printed_format="{SEQ}", next_seq_0="3")
+    data["vat_number"] = "GB999"
+    resp = admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data)
+    assert resp.status_code == 400
+    page = resp.get_data(as_text=True)
+    assert "Unknown token(s): {WEEK}" in page
+    assert 'value="ACME-{SEQ}-{WEEK}"' in page and 'value="GB999"' in page
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number is None
+    assert BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).count() == 0
+
+
+def test_entity_without_a_series_saves_details_without_a_format(app, admin_authenticated_client, entity):
+    data = _entity_page(entity, number_format="", printed_format="{NUMBER}", next_seq_0="1", vat_number="GB2")
+    assert admin_authenticated_client.post(f"/admin/legal-entities/{entity.id}", data=data).status_code == 302
+    db.session.expire_all()
+    assert db.session.get(BillingEntity, entity.id).vat_number == "GB2"
+    assert BillingEntityNumberSeries.query.filter_by(billing_entity_id=entity.id).count() == 0
 
 
 def test_series_form_errors(app, admin_authenticated_client, project, test_client, user, series):
@@ -668,7 +815,7 @@ def test_pages_render(app, admin_authenticated_client, project, test_client, adm
         "/invoices/new?client_id=%d" % test_client.id: "seriesNumberBox",
         f"/invoices/{draft.id}/step-1": "The draft itself is DRAFT-",
         f"/invoices/{set_now.id}/step-1": "Assign from the series when issued",
-        f"/invoices/create?project_id={project.id}": "seriesNumberBox",
+        f"/invoices/new?project_id={project.id}": "seriesNumberBox",
         f"/admin/legal-entities/{entity.id}/series/new": "Any legal entity of this client",
         f"/admin/legal-entities/{entity.id}/series/{series.id}": "Next invoice to",
         f"/invoices/{draft.id}?view=full": "ttPostIssuing",

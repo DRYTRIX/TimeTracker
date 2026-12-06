@@ -41,6 +41,7 @@ enabled or disabled by each user without affecting anyone else.
 - **[Linear](LINEAR.md)** — Pull Linear issues as tasks via Personal
   API key.
 - **[Xero](XERO.md)** — Sync invoices and clients with Xero.
+- **[Dexxter](DEXXTER.md)** — File-based sales invoice ZIP (PDF + optional UBL) for upload into Dexxter books (no public API).
 
 ## Conventions
 

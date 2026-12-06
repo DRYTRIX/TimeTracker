@@ -234,6 +234,22 @@ def require_api_token(required_scope=None):
                     resp.headers["Retry-After"] = str(retry_after)
                     return resp
             except Exception as e:
+                # Fail closed in production so a Redis/storage outage cannot bypass limits.
+                flask_env = (current_app.config.get("FLASK_ENV") or "production").strip().lower()
+                if flask_env == "production" and not current_app.config.get("TESTING"):
+                    current_app.logger.error(
+                        "API token rate limit check failed (rejecting request): %s", e, exc_info=True
+                    )
+                    return (
+                        jsonify(
+                            {
+                                "error": "Service Unavailable",
+                                "message": "Rate limiting temporarily unavailable. Try again later.",
+                                "error_code": "rate_limit_unavailable",
+                            }
+                        ),
+                        503,
+                    )
                 current_app.logger.warning("API token rate limit check failed (allowing request): %s", e)
 
             try:

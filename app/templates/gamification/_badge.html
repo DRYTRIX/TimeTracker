@@ -1,0 +1,42 @@
+{# Achievement badge medal.
+   Expects badge as a dict/object with name, icon, rarity, description, points.
+   Optional: earned (bool, default true), size ('sm'|'md'|'lg'), show_label (bool).
+#}
+{% if badge is mapping %}
+  {% set name = badge.get('name', _('Badge')) %}
+  {% set icon_raw = badge.get('icon') or 'fa-medal' %}
+  {% set rarity = (badge.get('rarity') or 'common')|lower %}
+  {% set description = badge.get('description') or '' %}
+  {% set points = badge.get('points', 0) %}
+{% else %}
+  {% set name = badge.name if badge else _('Badge') %}
+  {% set icon_raw = (badge.icon if badge and badge.icon else 'fa-medal') %}
+  {% set rarity = ((badge.rarity if badge and badge.rarity else 'common')|lower) %}
+  {% set description = (badge.description if badge and badge.description else '') %}
+  {% set points = (badge.points if badge and badge.points is defined else 0) %}
+{% endif %}
+{% set earned = earned if earned is defined else true %}
+{% set size = size|default('md') %}
+{% if icon_raw.startswith('fa-') %}
+  {% set icon_class = 'fas ' ~ icon_raw %}
+{% elif icon_raw.startswith('fas ') or icon_raw.startswith('far ') or icon_raw.startswith('fab ') or icon_raw.startswith('fa ') %}
+  {% set icon_class = icon_raw %}
+{% else %}
+  {% set icon_class = 'fas fa-' ~ icon_raw %}
+{% endif %}
+{% set size_class = 'gamification-badge--sm' if size == 'sm' else ('gamification-badge--lg' if size == 'lg' else 'gamification-badge--md') %}
+{% set tip = name ~ ((' · ' ~ points ~ ' pts') if points else '') ~ ((' · ' ~ description) if description else '') ~ ((' · ' ~ _('Locked')) if not earned else '') %}
+<span class="gamification-badge gamification-badge--{{ rarity }} {{ size_class }}{% if not earned %} gamification-badge--locked{% endif %}"
+      title="{{ tip }}"
+      role="img"
+      aria-label="{{ name }}{% if not earned %} ({{ _('Locked') }}){% endif %}">
+  <span class="gamification-badge__ring">
+    <i class="{{ icon_class }}" aria-hidden="true"></i>
+    {% if not earned %}
+    <span class="gamification-badge__lock"><i class="fas fa-lock" aria-hidden="true"></i></span>
+    {% endif %}
+  </span>
+  {% if show_label|default(false) %}
+  <span class="gamification-badge__label">{{ name }}</span>
+  {% endif %}
+</span>

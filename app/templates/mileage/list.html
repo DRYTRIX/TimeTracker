@@ -442,7 +442,7 @@ function submitBulkDelete() {
 
     const checkboxes = document.querySelectorAll('.mileage-entry-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('Please select at least one mileage entry to delete.');
+        ttAlert('Please select at least one mileage entry to delete.', {variant:'warning'});
         return;
     }
 
@@ -488,7 +488,7 @@ function submitBulkStatus() {
 
     const status = statusSelect.value;
     if (!status) {
-        alert('Please select a status');
+        ttAlert('Please select a status', {variant:'warning'});
         return;
     }
 
@@ -504,7 +504,7 @@ function submitBulkStatus() {
 
     const checkboxes = document.querySelectorAll('.mileage-entry-checkbox:checked');
     if (checkboxes.length === 0) {
-        alert('Please select at least one mileage entry to update.');
+        ttAlert('Please select at least one mileage entry to update.', {variant:'warning'});
         return;
     }
 

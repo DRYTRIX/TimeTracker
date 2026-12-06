@@ -119,12 +119,12 @@
         if (!res.ok || !data.ok) {
           oldCol.appendChild(dragged);
           updateCounts();
-          alert(data.error || 'Failed to update stage');
+          ttAlert(data.error || 'Failed to update stage', {variant:'danger'});
         }
       } catch (err) {
         oldCol.appendChild(dragged);
         updateCounts();
-        alert('Failed to update stage');
+        ttAlert('Failed to update stage', {variant:'danger'});
       }
     });
   });

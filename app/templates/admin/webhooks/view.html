@@ -141,29 +141,28 @@
 </div>
 
 <script nonce="{{ csp_nonce() }}">
-function testWebhook(webhookId) {
-    if (!confirm('{{ _("Send a test webhook event?") }}')) {
+async function testWebhook(webhookId) {
+    if (!(await window.ttConfirm('{{ _("Send a test webhook event?") }}'))) {
         return;
     }
 
-    fetch(`/admin/webhooks/${webhookId}/test`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-    })
-    .then(response => response.json())
-    .then(data => {
+    try {
+        const response = await fetch(`/admin/webhooks/${webhookId}/test`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+        });
+        const data = await response.json();
         if (data.success) {
-            alert('{{ _("Test webhook sent successfully!") }}');
+            window.showToast?.('{{ _("Test webhook sent successfully!") }}', 'success');
             location.reload();
         } else {
-            alert('{{ _("Error:") }} ' + (data.error || '{{ _("Unknown error") }}'));
+            await window.ttAlert('{{ _("Error:") }} ' + (data.error || '{{ _("Unknown error") }}'), { variant: 'danger' });
         }
-    })
-    .catch(error => {
-        alert('{{ _("Error sending test webhook:") }} ' + error);
-    });
+    } catch (error) {
+        await window.ttAlert('{{ _("Error sending test webhook:") }} ' + error, { variant: 'danger' });
+    }
 }
 </script>
 {% endblock %}

@@ -31,7 +31,7 @@
                     <select name="supplier_id" id="supplier_id" class="form-input" required {% if is_edit %}disabled{% endif %}>
                         <option value="">{{ _('Select Supplier') }}</option>
                         {% for supplier in suppliers %}
-                        <option value="{{ supplier.id }}" {% if is_edit and purchase_order.supplier_id == supplier.id %}selected{% endif %}>{{ supplier.code }} - {{ supplier.name }}</option>
+                        <option value="{{ supplier.id }}" {% if is_edit and purchase_order.supplier_id == supplier.id %}selected{% elif not is_edit and prefill_supplier_id is defined and prefill_supplier_id == supplier.id %}selected{% endif %}>{{ supplier.code }} - {{ supplier.name }}</option>
                         {% endfor %}
                     </select>
                     {% if is_edit %}
@@ -46,6 +46,15 @@
                 <div>
                     <label for="expected_delivery_date" class="form-label">{{ _('Expected Delivery Date') }}</label>
                     <input type="date" name="expected_delivery_date" id="expected_delivery_date" value="{{ request.form.get('expected_delivery_date', purchase_order.expected_delivery_date.isoformat() if is_edit and purchase_order.expected_delivery_date else '') }}" class="form-input">
+                </div>
+                <div>
+                    <label for="project_id" class="form-label">{{ _('Project') }}</label>
+                    <select name="project_id" id="project_id" class="form-input">
+                        <option value="">{{ _('No project') }}</option>
+                        {% for project in projects %}
+                        <option value="{{ project.id }}" {% if (request.form.get('project_id', purchase_order.project_id if is_edit and purchase_order.project_id else '')|string == project.id|string) %}selected{% endif %}>{{ project.name }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
                 <div>
                     <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
@@ -125,6 +134,10 @@ document.addEventListener('DOMContentLoaded', function() {
         {% if is_edit %}
         {% for item in purchase_order.items %}
         {{ item.to_dict() | tojson }}{% if not loop.last %},{% endif %}
+        {% endfor %}
+        {% elif prefill_items is defined and prefill_items %}
+        {% for item in prefill_items %}
+        {{ item | tojson }}{% if not loop.last %},{% endif %}
         {% endfor %}
         {% endif %}
     ];

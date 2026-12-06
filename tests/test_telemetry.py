@@ -136,15 +136,17 @@ class TestTelemetryEventTypes:
         send_install_ping()
         mock_send.assert_called_once_with(event_type="install")
 
-    @patch("app.utils.telemetry.send_telemetry_ping")
-    def test_send_update_ping(self, mock_send):
-        """Test sending update ping"""
-        send_update_ping("1.0.0", "1.1.0")
-        mock_send.assert_called_once()
-        call_args = mock_send.call_args
-        assert call_args[1]["event_type"] == "update"
-        assert call_args[1]["extra_data"]["old_version"] == "1.0.0"
-        assert call_args[1]["extra_data"]["new_version"] == "1.1.0"
+    @patch("app.telemetry.service.send_base_upgraded_if_needed", return_value=True)
+    @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
+    def test_send_update_ping(self, _configured, mock_upgraded):
+        """Test sending update ping delegates to upgraded census event"""
+        mock_inst = MagicMock()
+        mock_inst.get_last_reported_version.return_value = None
+        with patch.dict(os.environ, {"ENABLE_TELEMETRY": "true"}):
+            with patch("app.utils.installation.get_installation_config", return_value=mock_inst):
+                assert send_update_ping("1.0.0", "1.1.0") is True
+        mock_inst.set_last_reported_version.assert_called_once_with("1.0.0")
+        mock_upgraded.assert_called_once()
 
     @patch("app.utils.telemetry.send_telemetry_ping")
     def test_send_health_ping(self, mock_send):

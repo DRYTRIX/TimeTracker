@@ -434,7 +434,7 @@
     if (!rm) return;
     const row = rowByKey(rm.closest('[data-row]').dataset.row);
     const count = row.cells.reduce((a, c2) => a + c2.length, 0);
-    if (count && !window.confirm(tr(T.deleteRow, { n: count, h: fmt(rowSeconds(row)) }))) return;
+    if (count && !(await ttConfirm(tr(T.deleteRow, { n: count, h: fmt(rowSeconds(row)) }), { variant: 'danger' }))) return;
     if (active && active.row === row) { active = null; renderPanel(); }
     enqueue(async () => {
       try {

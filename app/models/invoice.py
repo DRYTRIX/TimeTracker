@@ -1,8 +1,8 @@
-from datetime import datetime
 from decimal import Decimal
 
 from app import db
 from app.utils.invoice_numbering import allocate_next_invoice_number, default_issue_date
+from app.utils.timezone import utc_now_naive
 
 
 class Invoice(db.Model):
@@ -31,7 +31,7 @@ class Invoice(db.Model):
     issue_date = db.Column(db.Date, nullable=False, default=default_issue_date)
     due_date = db.Column(db.Date, nullable=False)
     status = db.Column(
-        db.String(20), default="draft", nullable=False
+        db.String(20), default="draft", nullable=False, index=True
     )  # 'draft', 'issued', 'sent', 'paid', 'overdue', 'cancelled'(void)
 
     # Billing information
@@ -62,7 +62,7 @@ class Invoice(db.Model):
     payment_notes = db.Column(db.Text, nullable=True)
     amount_paid = db.Column(db.Numeric(10, 2), nullable=True, default=0)
     payment_status = db.Column(
-        db.String(20), nullable=False, default="unpaid"
+        db.String(20), nullable=False, default="unpaid", index=True
     )  # 'unpaid', 'partially_paid', 'fully_paid', 'overpaid'
 
     # Per-invoice VAT category override for Factur-X / ZUGFeRD (nullable = use settings default)
@@ -85,8 +85,8 @@ class Invoice(db.Model):
 
     # Metadata
     created_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now_naive, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utc_now_naive, onupdate=utc_now_naive, nullable=False)
     integration_metadata = db.Column(db.JSON, nullable=True)
 
     # Seller ("From") and payment account, from the optional Legal entities module.
@@ -223,14 +223,14 @@ class Invoice(db.Model):
     @property
     def is_overdue(self):
         """Check if invoice is overdue"""
-        return self.status in ["sent", "issued", "overdue"] and datetime.utcnow().date() > self.due_date
+        return self.status in ["sent", "issued", "overdue"] and utc_now_naive().date() > self.due_date
 
     @property
     def days_overdue(self):
         """Calculate days overdue"""
         if not self.is_overdue:
             return 0
-        return (datetime.utcnow().date() - self.due_date).days
+        return (utc_now_naive().date() - self.due_date).days
 
     @property
     def is_paid(self):
@@ -297,7 +297,7 @@ class Invoice(db.Model):
         )
 
         self.amount_paid = (self.amount_paid or 0) + Decimal(str(amount))
-        self.payment_date = payment_date or datetime.utcnow().date()
+        self.payment_date = payment_date or utc_now_naive().date()
         if payment_method:
             self.payment_method = payment_method
         if payment_reference:
@@ -320,12 +320,18 @@ class Invoice(db.Model):
             if self.payment_status == "partially_paid" and self.status == "paid":
                 self.status = "sent"
 
-    def release_invoiced_costs_and_expenses(self):
-        """Make this invoice's project costs, expenses and prepaid hours billable again.
+    def release_invoiced_costs_and_expenses(self, keep_goods_copy=False):
+        """Make this invoice's project costs, expenses, project goods and prepaid hours billable again.
 
         Call before deleting the invoice. The database only clears their
         ``invoice_id``; ``invoiced`` would stay True and keep them off every
         later invoice.
+
+        A good moved onto the invoice from its project (``project_id`` set) goes back to the project:
+        its ``invoice_id`` is cleared directly, never through ``extra_goods`` (that would delete it as an
+        orphan). With ``keep_goods_copy`` (an invoice being cancelled, not deleted) the good stays on the
+        invoice without a project and the project gets a copy of it (``ExtraGood.hand_back``), so the
+        cancelled invoice and its PDF stay as they were.
 
         Prepaid hours used by the invoice are given back the same way
         ``PrepaidHoursAllocator`` does before it recalculates an invoice: the
@@ -336,11 +342,21 @@ class Invoice(db.Model):
         unique ``time_entry_id``.
         """
         from .client_prepaid_consumption import ClientPrepaidConsumption
+        from .extra_good import ExtraGood
         from .project_cost import ProjectCost
         from .time_entry import TimeEntry
 
         for cost in ProjectCost.query.filter_by(invoice_id=self.id).all():
             cost.unmark_as_invoiced()
+        project_goods = ExtraGood.query.filter(ExtraGood.invoice_id == self.id, ExtraGood.project_id.isnot(None)).all()
+        for good in project_goods:
+            if keep_goods_copy:
+                db.session.add(good.hand_back())
+            else:
+                good.invoice_id = None
+        if project_goods:
+            # Written now: deleting the invoice next must not find them among its goods
+            db.session.flush()
         for expense in self.expenses.all():
             expense.unmark_as_invoiced()
 
@@ -497,7 +513,7 @@ class Invoice(db.Model):
         try:
             from .tax_rule import TaxRule  # local import to avoid circular
 
-            today = self.issue_date or datetime.utcnow().date()
+            today = self.issue_date or utc_now_naive().date()
             query = TaxRule.query.filter(TaxRule.active == True)
             # constrain by date range
             query = query.filter(
@@ -595,7 +611,7 @@ class InvoiceItem(db.Model):
     invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id"), nullable=False, index=True)
 
     # Item details
-    description = db.Column(db.String(500), nullable=False)
+    description = db.Column(db.Text, nullable=False)
     quantity = db.Column(db.Numeric(10, 2), nullable=False, default=1)  # Hours
     unit_price = db.Column(db.Numeric(10, 2), nullable=False)  # Hourly rate
     total_amount = db.Column(db.Numeric(10, 2), nullable=False)
@@ -628,7 +644,7 @@ class InvoiceItem(db.Model):
     is_stock_item = db.Column(db.Boolean, default=False, nullable=False)
 
     # Metadata
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now_naive, nullable=False)
 
     # Relationships
     stock_item = db.relationship("StockItem", foreign_keys=[stock_item_id], lazy="joined")

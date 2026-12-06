@@ -1,7 +1,7 @@
 name: timetracker_mobile
 description: TimeTracker mobile app for Android and iOS
 publish_to: 'none'
-version: 5.23.0+7
+version: 5.24.0+9
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

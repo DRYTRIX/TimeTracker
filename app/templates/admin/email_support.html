@@ -425,7 +425,7 @@ async function refreshStatus() {
         window.location.reload();
     } catch (error) {
         console.error('Failed to refresh status:', error);
-        alert('{{ _("Failed to refresh status. Please try again.") }}');
+        await window.ttAlert('{{ _("Failed to refresh status. Please try again.") }}', { variant: 'danger' });
     } finally {
         icon.classList.remove('fa-spin');
         refreshBtn.disabled = false;

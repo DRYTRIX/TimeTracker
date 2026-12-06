@@ -7,14 +7,20 @@
     <a href="{{ url_for('invoices.export_invoice_pdf', invoice_id=invoice.id) }}" target="_blank" rel="noopener" class="btn btn-secondary" id="previewPdfTop">
         <i class="fas fa-file-pdf mr-1"></i>{{ _('Preview PDF') }}
     </a>
+    <button type="submit" form="notesTermsForm" formaction="{{ url_for('invoices.draft_save', invoice_id=invoice.id) }}" class="btn btn-secondary" data-save-draft
+            title="{{ _('Saves what is on the page and opens the invoice; it stays a draft') }}">{{ _('Save as draft') }}</button>
     <button type="button" class="btn btn-success" data-mark-issued
             title="{{ _('The invoice is ready: lines and amounts are locked, its time entries are billed') }}">
         <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
     </button>
-    <a href="{{ url_for('invoices.edit_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary" id="editAllFields"
-       title="{{ _('The full edit form: every field, expenses and goods') }}">{{ _('Edit all fields') }}</a>
-    <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, view='full') }}" class="btn btn-secondary"
-       title="{{ _('Send by email, Peppol, approval, payments') }}">{{ _('More actions') }}</a>
+    <details class="relative" id="draftMoreActions">
+        <summary class="btn btn-secondary cursor-pointer list-none" aria-haspopup="true">{{ _('More actions') }} <i class="fas fa-chevron-down ml-1 text-xs" aria-hidden="true"></i></summary>
+        <ul class="absolute right-0 mt-2 w-72 z-30 bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-lg shadow-lg py-1" role="menu">
+            <li role="none"><a role="menuitem" href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id, view='full') }}" class="block px-4 py-2 hover:bg-background-light dark:hover:bg-background-dark" id="moreFullPage">{{ _('Send, Peppol, approval, payments') }}</a></li>
+            <li role="none"><button type="button" role="menuitem" class="w-full text-left px-4 py-2 hover:bg-background-light dark:hover:bg-background-dark" data-show-panel="addGoods" id="moreAddGoods">{{ _('Add goods') }}</button></li>
+            <li role="none"><a role="menuitem" href="{{ url_for('invoices.duplicate_invoice', invoice_id=invoice.id) }}" class="block px-4 py-2 hover:bg-background-light dark:hover:bg-background-dark" id="moreDuplicate">{{ _('Duplicate') }}</a></li>
+        </ul>
+    </details>
 </div>
 {% endset %}
 {{ page_header('fas fa-file-invoice', _('Invoice %(number)s', number=invoice.invoice_number), subtitle_text=_('Draft · lines and their time entries'), actions_html=actions, breadcrumbs=[{'text': _('Invoices'), 'url': url_for('invoices.list_invoices')}, {'text': invoice.invoice_number}]) }}
@@ -35,7 +41,7 @@
             <button type="button" class="text-lg leading-none" data-dismiss-warnings aria-label="{{ _('Close') }}">&times;</button>
         </div>
     </div>
-    {% include 'invoices/_draft_new_entries.html' %}
+    {% include 'invoices/_draft_new_entries_box.html' %}
     {% include 'invoices/_draft_hours.html' %}
     {% include 'invoices/_draft_expenses.html' %}
     {% include 'invoices/_draft_costs.html' %}

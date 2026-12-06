@@ -157,7 +157,7 @@ function submitBulkDelete() {
 
     const checkboxes = document.querySelectorAll('.invoice-checkbox:checked');
     if (checkboxes.length === 0) {
-        if (window.ttAlert) window.ttAlert('Please select at least one invoice to delete.', {variant:'warning'}); else if (window.showAlert) window.showAlert('Please select at least one invoice to delete.'); else window.alert('Please select at least one invoice to delete.');
+        window.ttAlert('Please select at least one invoice to delete.', { variant: 'warning' });
         return;
     }
 
@@ -289,7 +289,7 @@ function submitBulkStatus() {
 
     const status = statusSelect.value;
     if (!status) {
-        if (window.ttAlert) window.ttAlert('Please select a status', {variant:'warning'}); else if (window.showAlert) window.showAlert('Please select a status'); else window.alert('Please select a status');
+        window.ttAlert('Please select a status', { variant: 'warning' });
         return;
     }
 
@@ -323,7 +323,7 @@ function submitBulkStatus() {
     // Add selected invoice IDs to form
     const checkboxes = document.querySelectorAll('.invoice-checkbox:checked');
     if (checkboxes.length === 0) {
-        if (window.ttAlert) window.ttAlert('Please select at least one invoice to update.', {variant:'warning'}); else if (window.showAlert) window.showAlert('Please select at least one invoice to update.'); else window.alert('Please select at least one invoice to update.');
+        window.ttAlert('Please select at least one invoice to update.', { variant: 'warning' });
         return;
     }
 

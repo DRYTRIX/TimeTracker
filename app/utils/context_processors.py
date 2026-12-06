@@ -194,6 +194,19 @@ def register_context_processors(app):
             getattr(current_user, "is_authenticated", False) and getattr(current_user, "is_admin", False)
         )
 
+        # One-time census re-consent for legacy installs (admins with manage_telemetry)
+        show_census_consent = False
+        if getattr(current_user, "is_authenticated", False):
+            try:
+                from app.utils.installation import get_installation_config
+                from app.utils.permissions import check_permission
+
+                can_manage = is_admin_user or check_permission(current_user, "manage_telemetry")
+                if can_manage and get_installation_config().needs_census_consent():
+                    show_census_consent = True
+            except Exception:
+                show_census_consent = False
+
         support_ui_json = None
         layout_support_prompt = None
         support_usage_stats_modal = None
@@ -287,6 +300,7 @@ def register_context_processors(app):
             "app_name": "Time Tracker",
             "app_version": version_value,
             "is_admin_user": is_admin_user,
+            "show_census_consent": show_census_consent,
             "timezone": timezone_name,
             "timezone_offset": get_timezone_offset_for_timezone(timezone_name),
             "user_timezone": user_timezone,

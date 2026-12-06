@@ -237,7 +237,7 @@
             <div class="mt-4" id="line-template-field">
                 <label for="line_template" class="block text-sm font-medium mb-1">{{ _('Line description') }}</label>
                 <div class="flex gap-2">
-                    <input type="text" id="line_template" name="line_template" maxlength="255" value="{{ current_template }}" class="form-input flex-1 text-sm">
+                    <textarea id="line_template" name="line_template" rows="2" maxlength="255" class="form-input flex-1 font-mono text-sm">{{ current_template }}</textarea>
                     <button type="button" class="btn btn-secondary text-sm" id="line-template-reset">{{ _('Reset') }}</button>
                 </div>
                 <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">
@@ -284,6 +284,9 @@
         'noLines': _('No hours lines'),
         'dueOne': _('%(num)s day after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__'),
         'dueMany': _('%(num)s days after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__'),
+        'dueSame': _('Due on the issue date'),
+        'dueOwnOne': _('%(num)s day after the issue date', num='__DAYS__'),
+        'dueOwnMany': _('%(num)s days after the issue date', num='__DAYS__'),
         'numberLater': _('Number given on create'),
         'taken': _('Number already taken by %(invoice)s', invoice='__REF__'),
         'nextFree': _('Use next free: %(number)s', number='__NUMBER__'),
@@ -344,14 +347,23 @@ document.addEventListener('DOMContentLoaded', function () {
         return c ? ((data.defaults || {}).byClient || {})[c] || null : null;
     }
     // Due date: as many days after the issue date as on the client's last invoice (30 for a new client)
+    function ownDueHint() {
+        var issue = parseDay(issueEl && issueEl.value), due = parseDay(dueEl && dueEl.value);
+        if (!issue || !due || due < issue) return '';
+        var days = Math.round((due - issue) / 86400000);
+        return days === 0 ? T.dueSame : (days === 1 ? T.dueOwnOne : T.dueOwnMany).replace('__DAYS__', days);
+    }
+    if (dueEl) dueEl.addEventListener('change', function () { setTimeout(applyDue, 0); });
     function applyDue() {
         var cd = clientDefaults();
         var fromClient = cd && cd.days != null;
         if (dueHint) {
-            dueHint.textContent = fromClient
+            // A due date set by hand: its own period; else the client's, like their last invoice
+            var hint = touched(dueEl) ? ownDueHint() : (fromClient
                 ? (cd.days === 1 ? T.dueOne : T.dueMany).replace('__DAYS__', cd.days).replace('__CLIENT__', cd.client)
-                : '';
-            dueHint.classList.toggle('hidden', !fromClient);
+                : '');
+            dueHint.textContent = hint;
+            dueHint.classList.toggle('hidden', !hint);
         }
         var issue = parseDay(issueEl && issueEl.value);
         if (issue && !touched(dueEl)) setDate(dueEl, isoDay(addDays(issue, fromClient ? cd.days : (data.defaults || {}).defaultDays || 30)));

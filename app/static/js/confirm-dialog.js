@@ -4,14 +4,22 @@
  * Exports: window.ttConfirm, window.ttAlert
  * Back-compat: window.showConfirm, window.showAlert
  *
- * Messages render as plain text by default. Pass `html: true` to render the
- * message as HTML (e.g. formatted change summaries); the caller is then
- * responsible for escaping any user-controlled interpolation.
+ * Messages always render as plain text (textContent).
  *
  * Remaining native alert()/confirm() call sites should migrate to ttAlert/ttConfirm.
  */
 (function (global) {
   'use strict';
+
+  // base.html may load both the core-a1 bundle (which includes this file) and the
+  // source fallback. Tear down any prior capture listeners before re-binding so
+  // handlers are not doubled and the latest source wins.
+  if (typeof global.__ttConfirmDialogCleanup === 'function') {
+    try {
+      global.__ttConfirmDialogCleanup();
+    } catch (_) {}
+    global.__ttConfirmDialogCleanup = null;
+  }
 
   var ROOT_ID = 'tt-dialog-root';
   var previousFocus = null;
@@ -48,7 +56,6 @@
       cancelText: options.cancelText || 'Cancel',
       variant: options.variant || 'primary',
       mode: options.mode || 'confirm',
-      html: Boolean(options.html),
     };
   }
 
@@ -145,15 +152,9 @@
       var msgEl = document.createElement('p');
       msgEl.id = descId;
       msgEl.className =
-        'text-sm text-text-muted-light dark:text-text-muted-dark' +
-        (options.html ? '' : ' whitespace-pre-wrap');
-      if (options.html) {
-        if (message && typeof Node !== 'undefined' && message instanceof Node) {
-          msgEl.replaceChildren();
-          msgEl.appendChild(message);
-        } else {
-          msgEl.innerHTML = message != null ? String(message) : '';
-        }
+        'text-sm text-text-muted-light dark:text-text-muted-dark whitespace-pre-wrap';
+      if (message && typeof Node !== 'undefined' && message instanceof Node) {
+        msgEl.textContent = message.textContent != null ? String(message.textContent) : '';
       } else {
         msgEl.textContent = message != null ? String(message) : '';
       }
@@ -270,6 +271,96 @@
       } catch (__) {}
       return Promise.resolve();
     }
+  }
+
+  /**
+   * Declarative confirm for forms/links/buttons:
+   *   <form data-confirm="Delete?" data-confirm-variant="danger">...</form>
+   *   <button type="submit" data-confirm="Sure?" form="...">
+   *   <a href="..." data-confirm="Leave?">
+   * After the user confirms, the original action is replayed once with a bypass flag.
+   */
+  var BYPASS_ATTR = 'data-tt-confirm-bypass';
+
+  function confirmOptionsFromEl(el) {
+    return {
+      title: el.getAttribute('data-confirm-title') || '',
+      variant: el.getAttribute('data-confirm-variant') || 'danger',
+      confirmText: el.getAttribute('data-confirm-ok') || undefined,
+      cancelText: el.getAttribute('data-confirm-cancel') || undefined,
+    };
+  }
+
+  function findConfirmTrigger(target, eventType) {
+    if (!target || !target.closest) return null;
+    if (eventType === 'submit') {
+      return target.closest('form[data-confirm]');
+    }
+    var el = target.closest('[data-confirm]');
+    if (!el) return null;
+    // Prefer form-level data-confirm on submit buttons so the form handler owns it.
+    if (eventType === 'click' && el.tagName === 'FORM') return null;
+    return el;
+  }
+
+  function replayConfirmedAction(el, submitter) {
+    el.setAttribute(BYPASS_ATTR, '1');
+    try {
+      if (el.tagName === 'FORM') {
+        if (typeof el.requestSubmit === 'function') {
+          el.requestSubmit(submitter || undefined);
+        } else {
+          HTMLFormElement.prototype.submit.call(el);
+        }
+        return;
+      }
+      if (el.tagName === 'A' && el.href) {
+        if (el.target === '_blank') {
+          global.open(el.href, '_blank');
+        } else {
+          global.location.href = el.href;
+        }
+        return;
+      }
+      if (typeof el.click === 'function') {
+        el.click();
+      }
+    } finally {
+      // Clear on next tick so nested handlers still see the bypass.
+      global.setTimeout(function () {
+        try {
+          el.removeAttribute(BYPASS_ATTR);
+        } catch (_) {}
+      }, 0);
+    }
+  }
+
+  function onConfirmEvent(e) {
+    var el = findConfirmTrigger(e.target, e.type);
+    if (!el) return;
+    if (el.getAttribute(BYPASS_ATTR) === '1') return;
+
+    var message = el.getAttribute('data-confirm');
+    if (!message) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    var submitter = e.submitter || null;
+    ttConfirm(message, confirmOptionsFromEl(el)).then(function (ok) {
+      if (ok) {
+        replayConfirmedAction(el.tagName === 'BUTTON' && el.form ? el.form : el, submitter || el);
+      }
+    });
+  }
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('submit', onConfirmEvent, true);
+    document.addEventListener('click', onConfirmEvent, true);
+    global.__ttConfirmDialogCleanup = function () {
+      document.removeEventListener('submit', onConfirmEvent, true);
+      document.removeEventListener('click', onConfirmEvent, true);
+    };
   }
 
   global.ttConfirm = ttConfirm;

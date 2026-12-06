@@ -11,7 +11,8 @@
     icon_class='fas fa-exclamation-triangle',
     title_text='Low Stock Alerts',
     subtitle_text='Items below reorder point',
-    breadcrumbs=breadcrumbs
+    breadcrumbs=breadcrumbs,
+    actions_html='<a href="' + url_for('inventory.reports_low_stock') + '" class="btn btn-secondary"><i class="fas fa-chart-bar mr-2"></i>' + _('Low Stock Report') + '</a>' if (current_user.is_admin or has_permission('view_inventory_reports')) else None
 ) }}
 
 <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
@@ -43,9 +44,15 @@
                 <td class="p-4 text-rose-600 font-semibold" data-label="{{ _('Shortfall') }}">{{ alert.shortfall }}</td>
                 <td class="p-4" data-label="{{ _('Reorder Qty') }}">{{ alert.reorder_quantity or '—' }}</td>
                 <td class="p-4 mobile-actions" data-label="{{ _('Actions') }}">
-                    <a href="{{ url_for('inventory.view_stock_item', item_id=alert.item.id) }}" class="text-primary hover:underline">
+                    <a href="{{ url_for('inventory.view_stock_item', item_id=alert.item.id) }}" class="text-primary hover:underline mr-3" title="{{ _('View item') }}">
                         <i class="fas fa-eye"></i>
                     </a>
+                    {% if current_user.is_admin or has_permission('manage_purchase_orders') %}
+                    {% set po_qty = alert.reorder_quantity if alert.reorder_quantity else alert.shortfall %}
+                    <a href="{{ url_for('inventory.new_purchase_order', stock_item_id=alert.item.id, warehouse_id=alert.warehouse.id, quantity=po_qty) }}" class="text-primary hover:underline text-sm">
+                        <i class="fas fa-shopping-cart mr-1"></i>{{ _('Create PO') }}
+                    </a>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}

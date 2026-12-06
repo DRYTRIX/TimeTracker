@@ -8,12 +8,25 @@
     {'text': supplier.name}
 ] %}
 
+{% set supplier_actions %}
+{% if current_user.is_admin or has_permission('manage_suppliers') %}
+<a href="{{ url_for('inventory.edit_supplier', supplier_id=supplier.id) }}" class="btn btn-primary mr-2"><i class="fas fa-edit mr-2"></i>{{ _('Edit') }}</a>
+{% if supplier.is_active %}
+<form method="POST" action="{{ url_for('inventory.delete_supplier', supplier_id=supplier.id) }}" class="inline"
+      onsubmit="event.preventDefault(); window.showConfirm({{ _('Deactivate this supplier? Historical purchase orders and links will be preserved.')|tojson }}, { title: {{ _('Deactivate Supplier')|tojson }}, confirmText: {{ _('Deactivate')|tojson }} }).then(ok => { if (ok) this.submit(); });">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition-colors"><i class="fas fa-ban mr-2"></i>{{ _('Deactivate') }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endset %}
+
 {{ page_header(
     icon_class='fas fa-truck',
     title_text=supplier.name,
     subtitle_text=supplier.code,
     breadcrumbs=breadcrumbs,
-    actions_html='<a href="' + url_for("inventory.edit_supplier", supplier_id=supplier.id) + '" class="btn btn-primary"><i class="fas fa-edit mr-2"></i>Edit</a>' if (current_user.is_admin or has_permission('manage_suppliers')) else None
+    actions_html=supplier_actions if (current_user.is_admin or has_permission('manage_suppliers')) else None
 ) }}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

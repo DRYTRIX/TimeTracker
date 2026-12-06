@@ -29,6 +29,7 @@ from app.utils.invoice_time_entry_items import (
     normalize_layout,
     normalize_template,
     round_quantity,
+    template_problem,
 )
 
 UNBILLED = "unbilled"
@@ -143,6 +144,16 @@ class InvalidLineValueError(InvoiceTimeError):
         self.field = field
         self.problem = problem
         super().__init__(f"{field}: {problem}")
+
+
+class InvalidLineTemplateError(InvoiceTimeError):
+    """A line template that cannot be used: ``problem`` is ``unknown_placeholder`` or ``too_long``."""
+
+    code = "invalid_line_template"
+
+    def __init__(self, problem: str):
+        self.problem = problem
+        super().__init__(f"line template: {problem}")
 
 
 class EntryNotOnLineError(InvoiceTimeError):
@@ -762,6 +773,13 @@ class InvoiceTimeService:
         return layout, resolved or default_line_template(layout)
 
     @staticmethod
+    def check_template(template: Optional[str]) -> None:
+        """Raise InvalidLineTemplateError for a typed template with an unknown placeholder or too long."""
+        problem = template_problem(template)
+        if problem is not None:
+            raise InvalidLineTemplateError(problem)
+
+    @staticmethod
     def remember_layout(invoice: Invoice, project, layout: str, template: Optional[str]) -> None:
         """Store the layout and template on the invoice and, when ``project`` is given, on the project.
 
@@ -922,6 +940,7 @@ class InvoiceTimeService:
         The caller commits.
         """
         self._require_draft(invoice)
+        self.check_template(template)
         project = invoice.project
         layout = normalize_layout(invoice.hours_layout)
         if layout in (None, LAYOUT_NONE):
@@ -1166,7 +1185,7 @@ class InvoiceTimeService:
             price = self.default_hours_rate(invoice) if hours else Decimal("0")
         item = InvoiceItem(
             invoice_id=invoice.id,
-            description=description[:500],
+            description=description,
             quantity=quantity.quantize(MONEY_PLACES),
             unit_price=price.quantize(MONEY_PLACES),
             position=self._next_position(invoice),
@@ -1182,7 +1201,7 @@ class InvoiceTimeService:
 
         Keys: ``description``, ``quantity``, ``unit_price``, ``tax_rate`` (empty: the invoice's),
         ``vat_category`` (empty: the invoice's), ``discount_percent``, ``discount_amount``,
-        ``position``. A time or cost line whose description, quantity or price changes is marked as
+        ``position``, and on a line of Other items ``stock_item_id`` and ``warehouse_id``. A time or cost line whose description, quantity or price changes is marked as
         edited by hand, as in the edit form. The caller commits.
         """
         self._require_draft(invoice)
@@ -1232,10 +1251,72 @@ class InvoiceTimeService:
             position = self.parse_amount(values["position"], "position", allow_empty=True)
             if position is not None:
                 item.position = int(position)
+        if "stock_item_id" in values or "warehouse_id" in values:
+            previous_stock_item_id = item.stock_item_id
+            previous_warehouse_id = item.warehouse_id
+            self._set_line_stock(item, values)
+            from app.utils.inventory_reservations import sync_invoice_line_reservation
+
+            sync_invoice_line_reservation(
+                invoice,
+                item,
+                previous_stock_item_id=previous_stock_item_id,
+                previous_warehouse_id=previous_warehouse_id,
+            )
         item.total_amount = item.line_net
         db.session.flush()
         invoice.calculate_totals()
         return item
+
+    @staticmethod
+    def _stock_id(values: Dict, field: str, current: Optional[int]) -> Optional[int]:
+        if field not in values:
+            return current
+        text = (str(values[field]) if values[field] is not None else "").strip()
+        if not text:
+            return None
+        try:
+            return int(text)
+        except ValueError:
+            raise InvalidLineValueError(field, "unknown") from None
+
+    def _set_line_stock(self, item: InvoiceItem, values: Dict) -> None:
+        """The stock item and warehouse of a line of Other items.
+
+        Picking a stock item marks the line as a stock item and, when its price is 0, takes the
+        item's default price; clearing it clears the warehouse too. Reservations are optional
+        (``INVENTORY_AUTO_RESERVE_ON_INVOICE``). Stock goes down when the invoice is sent (or paid).
+        """
+        from app.models import StockItem, Warehouse
+
+        if item.kind in HOURS_LINE_KINDS or item.kind == LINE_KIND_COST:
+            raise InvalidLineValueError("stock_item_id", "unknown")
+        stock_item_id = self._stock_id(values, "stock_item_id", item.stock_item_id)
+        warehouse_id = self._stock_id(values, "warehouse_id", item.warehouse_id)
+        stock_item = None
+        if stock_item_id is not None:
+            stock_item = db.session.get(StockItem, stock_item_id)
+            if stock_item is None:
+                raise InvalidLineValueError("stock_item_id", "unknown")
+        else:
+            warehouse_id = None
+        if warehouse_id is not None and db.session.get(Warehouse, warehouse_id) is None:
+            raise InvalidLineValueError("warehouse_id", "unknown")
+        item.stock_item_id = stock_item_id
+        item.warehouse_id = warehouse_id
+        item.is_stock_item = stock_item_id is not None
+        if stock_item is not None and stock_item.default_price and Decimal(str(item.unit_price or 0)) == 0:
+            item.unit_price = Decimal(str(stock_item.default_price)).quantize(MONEY_PLACES)
+
+    @staticmethod
+    def stock_left(item: InvoiceItem) -> Optional[Decimal]:
+        """What the line's warehouse has of its stock item (on hand less reserved), or None without both."""
+        from app.models import WarehouseStock
+
+        if not (item.stock_item_id and item.warehouse_id):
+            return None
+        row = WarehouseStock.query.filter_by(stock_item_id=item.stock_item_id, warehouse_id=item.warehouse_id).first()
+        return Decimal(str(row.quantity_available)) if row is not None else Decimal("0")
 
     def delete_line(self, invoice: Invoice, item: InvoiceItem) -> Dict:
         """Delete a draft line; its time entries go back to Unbilled with the prepaid hours they used here,
@@ -1248,6 +1329,9 @@ class InvoiceTimeService:
         freed = self.release_dropped_prepaid(invoice, hours.keys())
         # A cost line's project costs are unbilled again with it
         from app.models import ProjectCost
+        from app.utils.inventory_reservations import cancel_invoice_stock_reservation
+
+        cancel_invoice_stock_reservation(invoice.id, item.stock_item_id, item.warehouse_id)
 
         for cost in ProjectCost.query.filter(ProjectCost.invoice_item_id == item.id).all():
             cost.unmark_as_invoiced()
@@ -1618,7 +1702,7 @@ class InvoiceTimeService:
                     entry.paid = False
                     entry.invoice_number = None
 
-        invoice.release_invoiced_costs_and_expenses()
+        invoice.release_invoiced_costs_and_expenses(keep_goods_copy=True)
         db.session.flush()
         return len(links)
 

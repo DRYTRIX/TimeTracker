@@ -249,6 +249,8 @@ def test_created_draft_bills_what_is_ticked_and_the_rest_stays_unbilled(client, 
     invoice = _create(client, setup, expenses=("train", "hotel", "lunch"), costs=("metabase", "looker", "old_nonbill"))
     assert {e.id for e in invoice.expenses.all()} == {exp["train"].id, exp["hotel"].id, exp["lunch"].id}
     assert _reload(exp["traffic"]).invoice_id is None
+    # An expense is billed as it is: it does not become a line
+    assert invoice.items.filter(InvoiceItem.description.in_(["Train", "Hotel", "Lunch"])).count() == 0
     # Unticked: left as it is
     photos = _reload(costs["photos"])
     assert (photos.invoice_id, photos.invoiced) == (None, False)
@@ -427,10 +429,14 @@ def test_unticking_on_a_drafts_step_one_lets_go(client, user, setup):
 def test_draft_page_shows_expenses_and_cost_lines(client, user, setup):
     _login(client, user)
     exp, costs = setup["expenses"], setup["costs"]
+    exp["train"].description = "Return ticket to the client"
+    db.session.commit()
     invoice = _create(client, setup, expenses=("train", "hotel", "lunch"), costs=("metabase", "looker"))
     html = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
     assert 'id="expenses"' in html and 'id="costs"' in html
     assert f'id="expense-{exp["hotel"].id}"' in html
+    # Each expense shows its title and description
+    assert "Train" in html and "Return ticket to the client" in html
     assert f'/invoices/{invoice.id}/expenses/{exp["train"].id}/remove' in html
     assert f'data-approve-expense="{exp["hotel"].id}"' in html
     assert "Add receipt" in html
@@ -714,24 +720,14 @@ def test_cancel_lets_go_and_reissue_moves_costs_to_the_copy_of_their_line(client
         assert (cost.invoice_id, cost.invoice_item_id, cost.invoiced) == (None, None, False)
 
 
-def test_edit_all_fields_keeps_cost_lines_and_lets_go_of_a_removed_one(client, user, setup):
+def test_draft_page_keeps_an_edited_cost_line_and_lets_go_of_a_removed_one(client, user, setup):
     _login(client, user)
     invoice = _create(client, setup, expenses=(), costs=("metabase", "looker"), layout="cost")
     keep, drop = _cost_lines(invoice)
-    time_line = invoice.items.filter_by(kind="time").first()
-    rows = [time_line, keep]
-    data = {
-        "client_name": invoice.client_name,
-        "due_date": invoice.due_date.isoformat(),
-        "tax_rate": "0",
-        "item_id[]": [r.id for r in rows],
-        "description[]": [r.description for r in rows],
-        "quantity[]": [str(r.quantity) for r in rows],
-        "unit_price[]": [str(r.unit_price) for r in rows[:1]] + ["95"],
-        "item_time_entry_ids[]": [time_line.time_entry_ids or "", ""],
-    }
-    resp = client.post(f"/invoices/{invoice.id}/edit", data=data)
-    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
+    # A new price on one cost line, × on the other
+    _edit_line(client, invoice, keep, unit_price="95")
+    resp = client.post(f"/invoices/{invoice.id}/lines/{drop.id}/delete", headers=JSON)
+    assert resp.status_code == 200, resp.get_data(as_text=True)[:2000]
     lines = _cost_lines(invoice)
     assert len(lines) == 1 and lines[0].price_edited
     kept_cost = ProjectCost.query.filter_by(invoice_item_id=lines[0].id).one()
@@ -759,17 +755,6 @@ def test_api_put_items_keeps_cost_lines_by_id_and_lets_go_of_the_others(app, cli
     assert _reload(setup["costs"]["looker"]).invoice_id is None
 
 
-def test_generate_from_time_makes_cost_lines(client, user, setup):
-    _login(client, user)
-    invoice = _create(client, setup, expenses=(), costs=())
-    looker = setup["costs"]["looker"]
-    resp = client.post(f"/invoices/{invoice.id}/generate-from-time", data={"project_costs[]": [looker.id]})
-    assert resp.status_code == 302
-    looker = _reload(looker)
-    line = InvoiceItem.query.get(looker.invoice_item_id)
-    assert (line.kind, line.invoice_id, line.description) == (LINE_KIND_COST, invoice.id, "Looker (Software)")
-
-
 def test_recurring_cost_generator_links_the_cost_to_its_recurring_cost(app, setup):
     from app.services.recurring_project_cost_service import RecurringProjectCostService
 
@@ -784,38 +769,22 @@ def test_recurring_cost_generator_links_the_cost_to_its_recurring_cost(app, setu
 # --- review fixes -------------------------------------------------------------------------------
 
 
-def _second_draft(setup, user, number="INV-COSTS-B"):
-    invoice = Invoice(
-        invoice_number=number,
-        project_id=setup["analytics"].id,
-        client_name=setup["client"].name,
-        due_date=date.today() + timedelta(days=30),
-        created_by=user.id,
-        client_id=setup["client"].id,
-    )
-    invoice.period_start, invoice.period_end = LAST.start, LAST.end
-    db.session.add(invoice)
-    db.session.commit()
-    return invoice
-
-
-def test_generate_from_time_takes_only_what_this_invoice_may_bill(client, user, setup):
+def test_step_one_takes_only_what_this_invoice_may_bill(client, user, setup):
     _login(client, user)
     first = _create(client, setup, expenses=("train",), costs=("looker",))
-    second = _second_draft(setup, user)
-    looker, train = setup["costs"]["looker"], setup["expenses"]["train"]
+    # Step 1 of a second invoice ticks what draft A bills, another client's expense and what B may bill
+    second = _create(
+        client,
+        setup,
+        projects=("analytics", "traffic"),
+        expenses=("train", "other", "traffic"),
+        costs=("looker", "photos"),
+        hours_layout="none",
+    )
+    looker, train = _reload(setup["costs"]["looker"]), _reload(setup["expenses"]["train"])
     other_client = setup["expenses"]["other"]
     photos = setup["costs"]["photos"]
-    resp = client.post(
-        f"/invoices/{second.id}/generate-from-time",
-        data={
-            "project_costs[]": [looker.id, photos.id],
-            "expenses[]": [train.id, other_client.id, setup["expenses"]["traffic"].id],
-        },
-    )
-    assert resp.status_code == 302
     # On draft A they stay, with their line; A's total is unchanged
-    looker, train = _reload(looker), _reload(train)
     assert looker.invoice_id == first.id and InvoiceItem.query.get(looker.invoice_item_id).invoice_id == first.id
     assert train.invoice_id == first.id
     assert Decimal(_reload(first).subtotal) == Decimal("80") + 50 + 200
@@ -824,17 +793,13 @@ def test_generate_from_time_takes_only_what_this_invoice_may_bill(client, user, 
     assert _reload(photos).invoice_id == second.id
     assert _reload(setup["expenses"]["traffic"]).invoice_id == second.id
     assert Decimal(_reload(second).subtotal) == Decimal("40") + 15
-    with client.session_transaction() as sess:
-        flashes = [m for _c, m in sess.get("_flashes", [])]
-    assert any("Not added" in m and str(looker.id) in m and str(other_client.id) in m for m in flashes)
 
 
-def test_generate_from_time_does_not_take_a_cost_of_an_issued_invoice(client, user, setup):
+def test_step_one_does_not_take_a_cost_of_an_issued_invoice(client, user, setup):
     _login(client, user)
     first = _create(client, setup, expenses=(), costs=("looker",))
     _issue(client, first)
-    second = _second_draft(setup, user)
-    client.post(f"/invoices/{second.id}/generate-from-time", data={"project_costs[]": [setup["costs"]["looker"].id]})
+    second = _create(client, setup, expenses=(), costs=("looker",), hours_layout="none")
     assert _reload(setup["costs"]["looker"]).invoice_id == first.id
     assert _cost_lines(second) == []
 
@@ -867,6 +832,19 @@ def test_x_on_a_cost_of_a_line_with_edited_quantity_and_price(client, user, setu
     line = _reload(line)
     assert Decimal(line.total_amount) == Decimal("160.00")  # 200 - 40, not 200 - 80
     assert Decimal(_reload(invoice).subtotal) == Decimal("80") + 160
+
+
+def test_x_on_a_cost_of_a_line_with_an_edited_price_keeps_the_price(client, user, setup):
+    """3 × 50 less a cost of 40 is 2.2 × 50 = 110, not 3 × 36.67 = 110.01: the price typed by hand stays."""
+    _login(client, user)
+    invoice = _create(client, setup, expenses=(), costs=("metabase", "photos"), layout="one_line")
+    line = _cost_lines(invoice)[0]  # 100 + 40
+    _edit_line(client, invoice, line, quantity="3", unit_price="50")
+    client.post(f"/invoices/{invoice.id}/costs/{setup['costs']['photos'].id}/remove", headers=JSON)
+    line = _reload(line)
+    assert (Decimal(line.quantity), Decimal(line.unit_price)) == (Decimal("2.20"), Decimal("50.00"))
+    assert Decimal(line.total_amount) == Decimal("110.00")  # 150 - 40
+    assert Decimal(_reload(invoice).subtotal) == Decimal("80") + 110
 
 
 def test_regroup_asks_about_a_line_with_an_edited_quantity(client, user, setup):
@@ -1395,6 +1373,25 @@ def test_a_second_plus_on_the_same_row_is_refused(client, user, earlier):
     }
     assert ProjectCost.query.filter_by(description="BigQuery", cost_date=LAST.end).count() == 1
     assert Decimal(_reload(invoice).subtotal) == before + 120
+
+
+def test_plus_locks_the_draft_before_it_checks_the_row(client, user, earlier, monkeypatch):
+    """Two "+" at once from two tabs: the draft row is locked first, so the second finds the cost logged."""
+    from sqlalchemy.orm import Query
+
+    locked = []
+    original = Query.with_for_update
+
+    def spy(query, *args, **kwargs):
+        locked.append(query.column_descriptions[0]["entity"])
+        return original(query, *args, **kwargs)
+
+    _login(client, user)
+    invoice = _create(client, earlier, expenses=(), costs=())
+    monkeypatch.setattr(Query, "with_for_update", spy)
+    resp = client.post(f"/invoices/{invoice.id}/costs/not-logged", data=_bigquery(earlier), headers=JSON)
+    assert resp.status_code == 200
+    assert Invoice in locked
 
 
 def test_make_it_recurring_twice_is_refused(client, user, earlier):

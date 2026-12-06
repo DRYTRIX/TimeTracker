@@ -8,7 +8,7 @@
         <div class="grid grid-cols-12 gap-3 items-start">
             <div class="col-span-12 md:col-span-6">
                 <label class="sr-only" for="line-description-{{ item.id }}">{{ _('Description') }}</label>
-                <textarea id="line-description-{{ item.id }}" name="description" rows="{{ [item.description.count('\n') + 1, 2]|max }}" maxlength="500"
+                <textarea id="line-description-{{ item.id }}" name="description" rows="{{ [item.description.count('\n') + 1, 2]|max }}"
                           class="form-input w-full font-normal" required>{{ item.description }}</textarea>
                 <div class="flex flex-wrap gap-2 items-center mt-1 text-xs">
                     {% if (line.is_time or line.kind == 'cost') and item.description_edited %}<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" data-badge="text-edited">{{ _('text edited') }}</span>{% endif %}
@@ -45,8 +45,9 @@
                 {{ ngettext('%(num)d entry', '%(num)d entries', line.entry_count) }} · {{ _('%(hours)s h tracked', hours=line.tracked_text) }} · <span class="underline">{{ _('show') }}</span>
             </button>
             {% endif %}
+            {% set stock_fields = inventory_on and line.kind not in ('time', 'manual_hours', 'cost') %}
             <details class="relative">
-                <summary class="cursor-pointer text-text-muted-light dark:text-text-muted-dark list-none"><i class="fas fa-ellipsis-h mr-1"></i>{{ _('VAT, discount, position') }}</summary>
+                <summary class="cursor-pointer text-text-muted-light dark:text-text-muted-dark list-none"><i class="fas fa-ellipsis-h mr-1"></i>{{ _('VAT, discount, position, stock') if stock_fields else _('VAT, discount, position') }}</summary>
                 <div class="mt-2 grid grid-cols-2 md:grid-cols-5 gap-2 p-3 rounded-lg bg-background-light dark:bg-background-dark">
                     <label class="text-xs">{{ _('Line VAT rate') }}
                         <input type="text" inputmode="decimal" name="tax_rate" value="{{ money(item.tax_rate) if item.tax_rate is not none else '' }}" placeholder="{{ money(invoice.tax_rate) }}" class="form-input w-full">
@@ -66,6 +67,23 @@
                     <label class="text-xs">{{ _('Position') }}
                         <input type="number" name="position" value="{{ item.position or 0 }}" class="form-input w-full">
                     </label>
+                    {% if stock_fields %}
+                    <label class="text-xs md:col-span-2">{{ _('Stock item') }}
+                        <select name="stock_item_id" class="form-input w-full" data-stock-item>
+                            <option value="">{{ _('Not from stock') }}</option>
+                            {% for stock in stock_items %}<option value="{{ stock.id }}" {% if item.stock_item_id == stock.id %}selected{% endif %}>{{ stock.sku }} · {{ stock.name }}</option>{% endfor %}
+                            {% if item.stock_item_id and item.stock_item and item.stock_item not in stock_items %}<option value="{{ item.stock_item_id }}" selected>{{ item.stock_item.sku }} · {{ item.stock_item.name }}</option>{% endif %}
+                        </select>
+                    </label>
+                    <label class="text-xs md:col-span-2">{{ _('Warehouse') }}
+                        <select name="warehouse_id" class="form-input w-full">
+                            <option value="">{{ _('Choose a warehouse') }}</option>
+                            {% for wh in warehouses %}<option value="{{ wh.id }}" {% if item.warehouse_id == wh.id %}selected{% endif %}>{{ wh.code }} · {{ wh.name }}</option>{% endfor %}
+                        </select>
+                        <span class="block mt-1 text-text-muted-light dark:text-text-muted-dark" data-field="stock_left">{{ line.stock_left or '' }}</span>
+                    </label>
+                    <p class="col-span-2 md:col-span-5 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Picking a stock item fills the price when it is 0 and shows what is left in the warehouse. No reservation: stock goes down when the invoice is sent.') }}</p>
+                    {% endif %}
                 </div>
             </details>
             <button type="submit" class="btn btn-secondary btn-sm" data-line-save>{{ _('Save line') }}</button>

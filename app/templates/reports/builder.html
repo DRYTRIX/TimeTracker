@@ -276,9 +276,7 @@
 
 function ttNotify(msg, variant) {
     variant = variant || 'info';
-    if (window.ttAlert) return window.ttAlert(msg, { variant: variant });
-    if (window.showAlert) return window.showAlert(msg);
-    window.alert(msg);
+    return window.ttAlert(msg, { variant: variant });
 }
 
 let reportConfig = {
@@ -520,7 +518,7 @@ function removeComponent(componentId) {
 function previewReport() {
     // Check if data source is selected
     if (!reportConfig.data_source) {
-        if (window.ttAlert) window.ttAlert('{{ _("Please select a data source first") }}', { variant: 'warning' }); else if (window.showAlert) window.showAlert('{{ _("Please select a data source first") }}'); else window.alert('{{ _("Please select a data source first") }}');
+        window.ttAlert('{{ _("Please select a data source first") }}', { variant: 'warning' });
         return;
     }
 
@@ -734,7 +732,7 @@ document.getElementById('saveForm').addEventListener('submit', async (e) => {
 
     // Validate name
     if (!name) {
-        if (window.ttAlert) window.ttAlert('{{ _("Please enter a report name") }}', { variant: 'warning' }); else if (window.showAlert) window.showAlert('{{ _("Please enter a report name") }}'); else window.alert('{{ _("Please enter a report name") }}');
+        window.ttAlert('{{ _("Please enter a report name") }}', { variant: 'warning' });
         submitButton.disabled = false;
         submitButton.innerHTML = originalButtonText;
         return;
@@ -742,7 +740,7 @@ document.getElementById('saveForm').addEventListener('submit', async (e) => {
 
     // Validate data source is selected
     if (!reportConfig.data_source) {
-        if (window.ttAlert) window.ttAlert('{{ _("Please select a data source first") }}', { variant: 'warning' }); else if (window.showAlert) window.showAlert('{{ _("Please select a data source first") }}'); else window.alert('{{ _("Please select a data source first") }}');
+        window.ttAlert('{{ _("Please select a data source first") }}', { variant: 'warning' });
         submitButton.disabled = false;
         submitButton.innerHTML = originalButtonText;
         return;
@@ -972,7 +970,7 @@ async function copyShareUrl() {
 }
 
 async function revokeShareLink(token) {
-    const _revokeOk = window.ttConfirm ? await window.ttConfirm('{{ _("Revoke this share link?") }}', { title: '{{ _("Revoke") }}', variant: 'danger' }) : (window.showConfirm ? await window.showConfirm('{{ _("Revoke this share link?") }}', { variant: 'danger' }) : window.confirm('{{ _("Revoke this share link?") }}'));
+    const _revokeOk = await window.ttConfirm('{{ _("Revoke this share link?") }}', { title: '{{ _("Revoke") }}', variant: 'danger' });
     if (!_revokeOk) return;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const response = await fetch(`{{ url_for('custom_reports.revoke_shared_report_link', view_id=saved_view.id, token='__TOKEN__') }}`.replace('__TOKEN__', token), {

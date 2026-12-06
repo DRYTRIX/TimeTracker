@@ -226,6 +226,21 @@ def create_app(config=None):
             "Set the SECRET_KEY environment variable to a secure random value."
         )
 
+    # Production safety: AUTH_METHOD=none is passwordless login — refuse unless break-glass flag set
+    if (
+        not app.config.get("TESTING")
+        and (app.config.get("FLASK_ENV") or os.getenv("FLASK_ENV", "production")) == "production"
+    ):
+        from app.utils.auth_method import allows_passwordless_login, normalize_auth_method
+
+        auth_method = normalize_auth_method(app.config.get("AUTH_METHOD") or os.getenv("AUTH_METHOD", "local"))
+        allow_none = os.getenv("ALLOW_AUTH_METHOD_NONE", "false").lower() in ("1", "true", "yes")
+        if allows_passwordless_login(auth_method) and not allow_none:
+            raise ValueError(
+                "AUTH_METHOD=none disables passwords and is unsafe on untrusted networks. "
+                "Use local/oidc/ldap/saml, or set ALLOW_AUTH_METHOD_NONE=true only as an explicit break-glass."
+            )
+
     # Production: warn when rate-limit storage is process-local memory
     if (
         not app.config.get("TESTING")
@@ -302,21 +317,21 @@ def create_app(config=None):
         pg_host = os.getenv("POSTGRES_HOST", "db")
         app.config["SQLALCHEMY_DATABASE_URI"] = f"postgresql+psycopg2://{pg_user}:{pg_pass}@{pg_host}:5432/{pg_db}"
 
-    # Bound PostgreSQL query/lock waits and patch psycopg2 for eventlet — only
-    # when eventlet is actually driving the process. Applying timeouts in CLI /
+    # Bound PostgreSQL query/lock waits and patch psycopg2 for gevent — only
+    # when gevent is actually driving the process. Applying timeouts in CLI /
     # flask db upgrade / scripts would cut off long DDL and break jobs that hold
     # a transaction open across HTTP (e.g. integration sync). Milliseconds;
     # 0 disables a limit. Also skipped during TT_BOOTSTRAP_MODE=migrate.
     db_uri = str(app.config.get("SQLALCHEMY_DATABASE_URI") or "")
-    eventlet_patched = False
+    green_patched = False
     try:
-        import eventlet.patcher
+        from gevent import monkey as gevent_monkey
 
-        eventlet_patched = bool(eventlet.patcher.is_monkey_patched("socket"))
+        green_patched = bool(gevent_monkey.is_module_patched("socket"))
     except Exception:
-        eventlet_patched = False
+        green_patched = False
 
-    if eventlet_patched and db_uri.startswith("postgresql") and os.getenv("TT_BOOTSTRAP_MODE") != "migrate":
+    if green_patched and db_uri.startswith("postgresql") and os.getenv("TT_BOOTSTRAP_MODE") != "migrate":
         engine_opts = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
         # idle_in_transaction defaults to 0 (disabled): scheduler jobs often hold
         # a session open while calling external APIs; a short timeout aborts them.
@@ -334,16 +349,16 @@ def create_app(config=None):
         )
         app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_opts
 
-    # Route psycopg2's socket waits through the eventlet hub: libpq uses its own C
-    # networking and bypasses eventlet's socket patching, so without this every
+    # Route psycopg2's socket waits through the gevent hub: libpq uses its own C
+    # networking and bypasses gevent's socket patching, so without this every
     # query blocks the whole worker, not just the requesting greenlet.
-    if eventlet_patched:
+    if green_patched:
         try:
-            import psycogreen.eventlet
+            import psycogreen.gevent
 
-            psycogreen.eventlet.patch_psycopg()
+            psycogreen.gevent.patch_psycopg()
         except Exception as exc:
-            app.logger.warning("psycopg2/eventlet patch skipped (%s); DB calls may block the worker", exc)
+            app.logger.warning("psycopg2/gevent patch skipped (%s); DB calls may block the worker", exc)
 
     # Initialize extensions
     db.init_app(app)
@@ -372,9 +387,19 @@ def create_app(config=None):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     # Socket.IO: never "*". Allowlist + same-host (callable re-checked per request).
+    # Use async_mode=gevent only when the gunicorn gevent worker has monkey-patched;
+    # tests/CLI keep auto-detect (threading) so they do not require gevent.
     from app.utils.cors import socketio_cors_allowed_origin
 
-    socketio.init_app(app, cors_allowed_origins=socketio_cors_allowed_origin)
+    socketio_kwargs = {"cors_allowed_origins": socketio_cors_allowed_origin}
+    if green_patched:
+        socketio_kwargs["async_mode"] = "gevent"
+    # Optional Redis message queue for multi-worker Socket.IO (requires sticky
+    # sessions at the reverse proxy when --workers > 1).
+    redis_url = (os.getenv("REDIS_URL") or "").strip()
+    if redis_url:
+        socketio_kwargs["message_queue"] = redis_url
+    socketio.init_app(app, **socketio_kwargs)
     oauth.init_app(app)
 
     # Optional Firebase Admin for FCM mobile idle wake-up (Issue #722). No-op when unset.
@@ -491,13 +516,22 @@ def create_app(config=None):
                 # Register tasks after app context is available, passing app instance
                 with app.app_context():
                     register_scheduled_tasks(scheduler, app=app)
-                    # Base telemetry: send first_seen once per install (idempotent)
+                    # Census: first_seen once per install (idempotent), upgraded when
+                    # version changed, and a heartbeat when first_seen was already sent
+                    # so restarts/upgrades register without waiting for the 03:00 job.
                     try:
-                        from app.telemetry.service import send_base_first_seen
+                        from app.telemetry.service import (
+                            send_base_first_seen,
+                            send_base_heartbeat,
+                            send_base_upgraded_if_needed,
+                        )
 
-                        send_base_first_seen()
+                        first_seen_sent = send_base_first_seen()
+                        send_base_upgraded_if_needed()
+                        if not first_seen_sent:
+                            send_base_heartbeat()
                     except Exception:
-                        logger.debug("send_base_first_seen failed", exc_info=True)
+                        logger.debug("send_base_first_seen / upgraded / heartbeat failed", exc_info=True)
             else:
                 app.logger.info("BackgroundScheduler not started (SCHEDULER_ENABLED but leadership lock not acquired)")
         elif not scheduler_enabled:
@@ -1612,6 +1646,13 @@ def create_app(config=None):
 
     register_error_handlers(app)
 
+    try:
+        from app.services.chat_integration_service import register_chat_integration_handlers
+
+        register_chat_integration_handlers()
+    except Exception as e:
+        app.logger.warning("Could not register chat integration handlers: %s", e)
+
     # Register context processors
     from app.utils.context_processors import register_context_processors
 
@@ -1667,199 +1708,21 @@ def create_app(config=None):
             except Exception:
                 app.logger.debug("Rollback after admin promotion failed", exc_info=True)
 
-    # Initialize database on first request
+    # Initialize database on first request (schema via Alembic in production)
+    from app.utils.database_bootstrap import bootstrap_database
+
     def initialize_database():
-        try:
-            # Import models to ensure they are registered
-            from app.models import Comment, Issue, Project, Settings, Task, TaskActivity, TimeEntry, User
+        with app.app_context():
+            bootstrap_database(app, re_raise=False)
 
-            # Create database tables
-            db.create_all()
-
-            # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import (
-                migrate_issues_table,
-                migrate_private_comment_chat_attachments,
-                migrate_task_management_tables,
-            )
-
-            migrate_task_management_tables()
-            migrate_issues_table()
-            migrate_private_comment_chat_attachments()
-
-            # Create default admin user or demo user if it doesn't exist
-            if app.config.get("DEMO_MODE"):
-                demo_username = (app.config.get("DEMO_USERNAME") or "demo").strip().lower()
-                from app.models import Role
-
-                demo_user = User.query.filter_by(username=demo_username).first()
-                if not demo_user:
-                    demo_user = User(username=demo_username, role="user")
-                    demo_user.is_active = True
-                    demo_user.set_password(app.config.get("DEMO_PASSWORD", "demo"))
-
-                    user_role = Role.query.filter_by(name="user").first()
-                    if user_role:
-                        demo_user.roles.append(user_role)
-
-                    db.session.add(demo_user)
-                    db.session.commit()
-                    print(f"Created demo user: {demo_username}")
-                else:
-                    # One-time upgrade: older installs created the demo account as admin (SSTI risk).
-                    user_role = Role.query.filter_by(name="user").first()
-                    changed = False
-                    if demo_user.role != "user":
-                        demo_user.role = "user"
-                        changed = True
-                    for r in list(demo_user.roles):
-                        if r.name in ("admin", "super_admin"):
-                            demo_user.roles.remove(r)
-                            changed = True
-                    if user_role and user_role not in demo_user.roles:
-                        demo_user.roles.append(user_role)
-                        changed = True
-                    if changed:
-                        db.session.commit()
-                        print(f"Updated demo user privileges: {demo_username}")
-                try:
-                    from app.utils.seed_demo_data import seed_demo_sample_data
-
-                    seed_demo_sample_data(app)
-                except Exception as seed_err:
-                    print(f"Demo sample data seed skipped: {seed_err}")
-            else:
-                admin_username = app.config.get("ADMIN_USERNAMES", ["admin"])[0]
-                if not User.query.filter_by(username=admin_username).first():
-                    from app.models import Role
-
-                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
-                    if not bootstrap_password:
-                        print(
-                            f"Skipped creating default admin user '{admin_username}': "
-                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
-                        )
-                    else:
-                        # Always set a password so AUTH_METHOD=saml/oidc/none cannot
-                        # yield an empty-credential remote admin takeover.
-                        admin_user = User(username=admin_username, role="admin")
-                        admin_user.is_active = True
-                        admin_user.set_password(bootstrap_password)
-                        admin_user.password_change_required = True
-
-                        admin_role = Role.query.filter_by(name="admin").first()
-                        if admin_role:
-                            admin_user.roles.append(admin_role)
-
-                        db.session.add(admin_user)
-                        db.session.commit()
-                        print(
-                            f"Created default admin user: {admin_username} "
-                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
-                        )
-
-            print("Database initialized successfully")
-        except Exception as e:
-            print(f"Error initializing database: {e}")
-            # Don't raise the exception, just log it
-
-    # Store the initialization function for later use
     app.initialize_database = initialize_database
 
     return app
 
 
 def init_database(app):
-    """Initialize database tables and create default admin user"""
+    """Initialize database tables and create default admin user (CLI `flask init-db`)."""
+    from app.utils.database_bootstrap import bootstrap_database
+
     with app.app_context():
-        try:
-            # Import models to ensure they are registered
-            from app.models import Comment, Issue, Project, Settings, Task, TaskActivity, TimeEntry, User
-
-            # Create database tables
-            db.create_all()
-
-            # Check and migrate Task Management tables if needed
-            from app.utils.legacy_migrations import (
-                migrate_issues_table,
-                migrate_private_comment_chat_attachments,
-                migrate_task_management_tables,
-            )
-
-            migrate_task_management_tables()
-            migrate_issues_table()
-            migrate_private_comment_chat_attachments()
-
-            # Create default admin user or demo user if it doesn't exist
-            if app.config.get("DEMO_MODE"):
-                demo_username = (app.config.get("DEMO_USERNAME") or "demo").strip().lower()
-                from app.models import Role
-
-                demo_user = User.query.filter_by(username=demo_username).first()
-                if not demo_user:
-                    demo_user = User(username=demo_username, role="user")
-                    demo_user.is_active = True
-                    demo_user.set_password(app.config.get("DEMO_PASSWORD", "demo"))
-
-                    user_role = Role.query.filter_by(name="user").first()
-                    if user_role:
-                        demo_user.roles.append(user_role)
-
-                    db.session.add(demo_user)
-                    db.session.commit()
-                    print(f"Created demo user: {demo_username}")
-                else:
-                    # One-time upgrade: older installs created the demo account as admin (SSTI risk).
-                    user_role = Role.query.filter_by(name="user").first()
-                    changed = False
-                    if demo_user.role != "user":
-                        demo_user.role = "user"
-                        changed = True
-                    for r in list(demo_user.roles):
-                        if r.name in ("admin", "super_admin"):
-                            demo_user.roles.remove(r)
-                            changed = True
-                    if user_role and user_role not in demo_user.roles:
-                        demo_user.roles.append(user_role)
-                        changed = True
-                    if changed:
-                        db.session.commit()
-                        print(f"Updated demo user privileges: {demo_username}")
-                try:
-                    from app.utils.seed_demo_data import seed_demo_sample_data
-
-                    seed_demo_sample_data(app)
-                except Exception as seed_err:
-                    print(f"Demo sample data seed skipped: {seed_err}")
-            else:
-                admin_username = app.config.get("ADMIN_USERNAMES", ["admin"])[0]
-                if not User.query.filter_by(username=admin_username).first():
-                    from app.models import Role
-
-                    bootstrap_password = (app.config.get("ADMIN_BOOTSTRAP_PASSWORD") or "").strip()
-                    if not bootstrap_password:
-                        print(
-                            f"Skipped creating default admin user '{admin_username}': "
-                            "set ADMIN_BOOTSTRAP_PASSWORD and restart to bootstrap."
-                        )
-                    else:
-                        admin_user = User(username=admin_username, role="admin")
-                        admin_user.is_active = True
-                        admin_user.set_password(bootstrap_password)
-                        admin_user.password_change_required = True
-
-                        admin_role = Role.query.filter_by(name="admin").first()
-                        if admin_role:
-                            admin_user.roles.append(admin_role)
-
-                        db.session.add(admin_user)
-                        db.session.commit()
-                        print(
-                            f"Created default admin user: {admin_username} "
-                            "(password set from ADMIN_BOOTSTRAP_PASSWORD; change on first login)"
-                        )
-
-            print("Database initialized successfully")
-        except Exception as e:
-            print(f"Error initializing database: {e}")
-            raise
+        bootstrap_database(app, re_raise=True)

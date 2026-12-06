@@ -175,7 +175,7 @@ function useTemplate(templateId) {
         })
         .catch(error => {
             console.error('Error loading template:', error);
-            alert('Failed to load template. Please try again.');
+            ttAlert('Failed to load template. Please try again.', {variant:'danger'});
         });
 }
 </script>

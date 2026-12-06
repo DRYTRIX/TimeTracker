@@ -11,9 +11,9 @@ Note: This is a foundation implementation. Redis integration requires:
 import json
 import logging
 import os
-from datetime import timedelta
+import time
 from functools import wraps
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -26,26 +26,57 @@ except ImportError:
     REDIS_AVAILABLE = False
     logger.warning("Redis not available. Install with: pip install redis")
 
+# Cache a successful client, or a failed attempt, so we do not reconnect/log
+# on every call. Failed attempts may be retried after REDIS_RETRY_SECONDS.
+_redis_client = None
+_redis_client_failed_at: Optional[float] = None
+_REDIS_RETRY_SECONDS = 60.0
+
+
+def _reset_redis_client_cache() -> None:
+    """Clear cached Redis client state (for tests)."""
+    global _redis_client, _redis_client_failed_at
+    _redis_client = None
+    _redis_client_failed_at = None
+
 
 def get_redis_client():
     """
     Get Redis client instance.
 
     Returns:
-        Redis client or None if Redis is not configured
+        Redis client or None if Redis is not configured / unavailable
     """
+    global _redis_client, _redis_client_failed_at
+
     if not REDIS_AVAILABLE:
         return None
 
-    redis_url = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    if _redis_client is not None:
+        return _redis_client
+
+    if _redis_client_failed_at is not None:
+        if (time.monotonic() - _redis_client_failed_at) < _REDIS_RETRY_SECONDS:
+            return None
+        _redis_client_failed_at = None
+
+    # Empty string (common when docker-compose passes REDIS_URL=${REDIS_URL:-})
+    # must be treated as "not configured", not as a bad URL to connect to.
+    redis_url = (os.getenv("REDIS_URL") or "").strip()
+    if not redis_url:
+        return None
 
     try:
         client = redis.from_url(redis_url, decode_responses=True)
         # Test connection
         client.ping()
+        _redis_client = client
+        _redis_client_failed_at = None
         return client
     except Exception as e:
-        logger.warning(f"Redis connection failed: {e}. Caching disabled.")
+        logger.warning("Redis connection failed: %s. Caching disabled.", e)
+        _redis_client = None
+        _redis_client_failed_at = time.monotonic()
         return None
 
 

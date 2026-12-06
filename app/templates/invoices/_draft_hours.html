@@ -53,16 +53,16 @@
         <div class="border-t border-border-light dark:border-border-dark p-4 flex flex-wrap justify-between items-center gap-3">
             <div class="flex flex-wrap items-center gap-4">
                 <button type="button" class="btn btn-secondary" data-toggle="addHoursLine" aria-controls="addHoursLine" id="addHoursLineButton">+ {{ _('Add hours line') }}</button>
-                <span class="text-sm">{{ _('Total hours') }} <strong id="hoursBilled">{{ hours_billed_text }} h</strong>
-                    <span class="text-text-muted-light dark:text-text-muted-dark">· {{ _('tracked %(hours)s h', hours=tracked_text) }}</span></span>
+                <span class="text-sm">{{ _('Total hours') }} <strong id="hoursBilled" data-live>{{ hours_billed_text }} h</strong>
+                    <span class="text-text-muted-light dark:text-text-muted-dark" id="hoursTracked" data-live>· {{ _('tracked %(hours)s h', hours=tracked_text) }}</span></span>
             </div>
-            <span class="text-lg">{{ _('Hours') }} <strong id="hoursTotal">{{ money(hours_total) }} {{ invoice.currency_code }}</strong></span>
+            <span class="text-lg">{{ _('Hours') }} <strong id="hoursTotal" data-live>{{ money(hours_total) }} {{ invoice.currency_code }}</strong></span>
         </div>
         <form method="POST" action="{{ url_for('invoices.draft_add_line', invoice_id=invoice.id) }}" id="addHoursLine" class="hidden border-t border-border-light dark:border-border-dark p-4 grid grid-cols-12 gap-3" data-draft-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="line_type" value="hours">
             <label class="col-span-12 md:col-span-6 text-sm">{{ _('Description') }}
-                <textarea name="description" rows="2" maxlength="500" required class="form-input w-full" placeholder="{{ _('e.g. Support, December') }}"></textarea>
+                <textarea name="description" rows="2" required class="form-input w-full" placeholder="{{ _('e.g. Support, December') }}"></textarea>
             </label>
             <label class="col-span-4 md:col-span-2 text-sm">{{ _('Hours') }}
                 <input type="text" inputmode="decimal" name="quantity" required class="form-input w-full text-right">

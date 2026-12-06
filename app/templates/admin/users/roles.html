@@ -21,6 +21,11 @@
                 <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
                     {{ _('Select the roles this user should have. Users inherit all permissions from their assigned roles.') }}
                 </p>
+                {% if not current_user.is_super_admin %}
+                <p class="text-sm text-amber-700 dark:text-amber-300 mb-4">
+                    {{ _('Only Super Admins can assign the Admin or Super Admin role. Those options are hidden from this list.') }}
+                </p>
+                {% endif %}
 
                 <div class="space-y-3">
                     {% for role in all_roles %}

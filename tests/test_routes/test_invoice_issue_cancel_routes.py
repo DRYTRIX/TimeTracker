@@ -35,6 +35,8 @@ def billing(app, user):
     cl = ClientFactory(name="Issue Client", email="issue@example.com")
     db.session.flush()
     project = ProjectFactory(name="Issue Project", client_id=cl.id, hourly_rate=Decimal("100.00"))
+    # The user's own project: step 1 lets a user bill the projects they see
+    project.created_by = user.id
     db.session.flush()
     start = datetime(2026, 10, 5, 9, 0)
     entries = [
@@ -71,29 +73,32 @@ def billing(app, user):
 
 
 def _draft(client, user, billing, number="INV-ISSUE-1"):
-    """A draft billing the three entries, the cost and the expense, built by Generate from Time."""
-    inv = InvoiceFactory(
-        invoice_number=number,
-        project_id=billing["project"].id,
-        client_id=billing["client"].id,
-        client_name=billing["client"].name,
-        created_by=user.id,
-        tax_rate=Decimal("0"),
-    )
-    inv.status = "draft"
-    db.session.commit()
+    """A draft billing the three entries, the cost and the expense, made in step 1 for October 2026."""
     _login(client, user)
     resp = client.post(
-        f"/invoices/{inv.id}/generate-from-time",
+        "/invoices/new",
         data={
-            "time_entries[]": [str(e.id) for e in billing["entries"]],
-            "project_costs[]": [str(billing["cost"].id)],
-            "expenses[]": [str(billing["expense"].id)],
+            "client_id": billing["client"].id,
+            "period": "custom",
+            "period_start": "2026-10-01",
+            "period_end": "2026-10-31",
+            "project_ids": [billing["project"].id],
+            "projects_touched": "1",
+            "hours_layout": "task",
+            "currency_code": "EUR",
+            "tax_rate": "0",
         },
     )
-    assert resp.status_code == 302
+    assert resp.status_code == 302, resp.get_data(as_text=True)[:2000]
     db.session.expire_all()
-    return Invoice.query.get(inv.id)
+    inv = Invoice.query.filter_by(client_id=billing["client"].id, status="draft").order_by(Invoice.id.desc()).first()
+    # Without a legal entity step 1 numbers from the global series; these tests name the number
+    inv.invoice_number = number
+    db.session.commit()
+    assert {e.id for e in billing["entries"]} == set(InvoiceTimeService.invoice_entry_ids(inv))
+    assert ProjectCost.query.get(billing["cost"].id).invoice_id == inv.id
+    assert Expense.query.get(billing["expense"].id).invoice_id == inv.id
+    return inv
 
 
 def _issue(client, inv):
@@ -357,7 +362,7 @@ def test_only_cancel_returns_everything_to_unbilled(client, user, billing):
     assert Expense.query.get(billing["expense"].id).invoice_id is None
     assert ClientPrepaidConsumption.query.filter_by(invoice_id=inv.id).count() == 0
 
-    # Everything is in Generate from Time again
+    # Everything can be billed again
     from app.services import InvoiceService
 
     second = InvoiceFactory(
@@ -447,7 +452,8 @@ def test_time_entries_list_shows_a_badge_per_state_with_one_query(client, user, 
     )
     draft.status = "draft"
     db.session.commit()
-    client.post(f"/invoices/{draft.id}/generate-from-time", data={"time_entries[]": [str(on_draft.id)]})
+    InvoiceTimeService().add_entries(draft, [on_draft], "task", created_by=user.id)
+    db.session.commit()
 
     # Count the queries that read invoice links while the page renders
     link_queries = []
@@ -751,3 +757,21 @@ def test_one_place_to_cancel_an_issued_invoice(client, user, billing):
     page = client.get(f"/invoices/{inv.id}").get_data(as_text=True)
     assert f"cancelInvoice({inv.id})" not in page
     assert 'id="correctMenu"' in page and 'id="cancelReissueModal"' in page
+
+
+def test_status_change_refused_by_time_entries_answers_a_fixed_text(client, user, billing, monkeypatch):
+    from app.services.invoice_time_service import InvoiceTimeError
+
+    def refuse(*_args, **_kwargs):
+        raise InvoiceTimeError("internal detail: link 7 of entry 42")
+
+    monkeypatch.setattr(InvoiceTimeService, "on_status_change", refuse)
+    _login(client, user)
+    inv = _draft(client, user, billing)
+    resp = client.post(f"/invoices/{inv.id}/status", data={"new_status": "issued"})
+    assert resp.status_code == 400
+    body = resp.get_json()
+    assert body == {
+        "error": "invoice_time_error",
+        "message": "Could not update linked time entries for this status change",
+    }
