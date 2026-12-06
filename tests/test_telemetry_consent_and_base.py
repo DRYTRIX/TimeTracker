@@ -607,7 +607,7 @@ class TestCensusConsentRoute:
             )
         assert response.status_code in (302, 303)
         assert installation_config.get_telemetry_preference() is True
-        assert installation_config.get_census_consent_version() == 1
+        assert installation_config.get_census_consent_version() == 2
         assert installation_config.needs_census_consent() is False
         mock_send.assert_called_once()
 
@@ -627,7 +627,7 @@ class TestCensusConsentRoute:
             )
         assert response.status_code in (302, 303)
         assert installation_config.get_telemetry_preference() is False
-        assert installation_config.get_census_consent_version() == 1
+        assert installation_config.get_census_consent_version() == 2
         assert installation_config.needs_census_consent() is False
         mock_send.assert_not_called()
 
@@ -681,6 +681,33 @@ class TestCensusConsentPromptVisibility:
     def test_prompt_hidden_after_consent(self, admin_authenticated_client, installation_config, monkeypatch):
         monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
         installation_config.mark_setup_complete(telemetry_enabled=False)
+
+        response = admin_authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" not in response.data
+
+    def test_admin_sees_prompt_after_v1_decline(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+            "census_consent_version": 1,
+        }
+        installation_config._save_config()
+
+        response = admin_authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" in response.data
+        assert b"censusConsentSnoozed:v2" in response.data
+
+    def test_prompt_hidden_when_already_sharing(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": True,
+            "census_consent_version": 1,
+        }
+        installation_config._save_config()
 
         response = admin_authenticated_client.get("/")
         assert response.status_code == 200

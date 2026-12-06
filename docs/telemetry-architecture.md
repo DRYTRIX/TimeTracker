@@ -10,18 +10,18 @@ TimeTracker uses an **opt-in install census** (Home Assistant style). There is *
 | **Operator OTLP** | Only if operator sets `OTEL_EXPORTER_OTLP_*` | Their own traces/metrics | Operator-owned collector |
 | **Prometheus** | Local scrape `/metrics` | Instance health | Stays on the install |
 
-- **Consent:** `installation.json` (`telemetry_enabled` + `census_consent_version`) and Admin → Settings / Usage statistics. Env `ENABLE_TELEMETRY` overrides for tests/ops.
+- **Consent:** `installation.json` (`telemetry_enabled` + `census_consent_version`) and Admin → Settings / Usage statistics. Leave `ENABLE_TELEMETRY` **unset** so the Admin/setup preference applies; set it only as an ops override or kill-switch (when set, it wins and the re-consent card is suppressed).
 - **Identifier:** Random `install_id` UUID in installation config.
 
 ### Upgrading from older versions
 
 Before the opt-in census, `telemetry_enabled: false` only meant “no detailed analytics”; the base heartbeat was always sent. After the census change, that flag is treated as opt-out, so most upgrades go silent.
 
-- Legacy installs (setup complete, no `census_consent_version`) get a **one-time admin re-consent card** (Share / No thanks / Ask me later). Answering stamps `census_consent_version` so the prompt does not return.
+- Installs with `census_consent_version` behind the current `CENSUS_CONSENT_VERSION` (and sharing still off) get a **one-time admin re-consent card** (Share / No thanks / Ask me later). Answering stamps the current version so the prompt does not return. Version **2** re-asks installs that declined under version 1; installs already sharing are not prompted.
 - New installs that answer the setup wizard already stamp the consent version and are never prompted again.
 - Opting in (wizard, Admin toggle, Settings, or the re-consent card) sends census events immediately (`first_seen` if needed, `upgraded` if needed, then `heartbeat`), so the install does not wait for the 03:00 job.
 - On scheduler leadership startup, if `first_seen` was already sent, a heartbeat is sent so restarts/upgrades register without waiting until 03:00.
-- `ENABLE_TELEMETRY` in the environment suppresses the re-consent prompt (explicit ops/test override).
+- Compose files leave `ENABLE_TELEMETRY` unset by default so UI opt-in works; set `true`/`false` only when you need an explicit override.
 
 ## Install census (opt-in)
 

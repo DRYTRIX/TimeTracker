@@ -587,7 +587,7 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 - Optional events: `upgraded` / `goodbye` in addition to `first_seen` / `heartbeat`
 - **No Grafana / vendor OTLP phone-home**
 - **No PII:** no emails, hostnames, project/time content
-- **Opt-in:** setup wizard or Admin → Usage statistics / `ENABLE_TELEMETRY=true`
+- **Opt-in:** setup wizard or Admin → Usage statistics (leave `ENABLE_TELEMETRY` unset). Optional ops override: `ENABLE_TELEMETRY=true`
 - Hosted by the project when you opt in · architecture: [`docs/telemetry-architecture.md`](docs/telemetry-architecture.md)
 
 **Rollouts and kill switches** use **environment variables** and [`app/config.py`](app/config.py) (for example `DEMO_MODE`, `ALLOW_SELF_REGISTER`, `ENABLE_TELEMETRY`, `SINGLE_ACTIVE_TIMER`). **Per-user UI visibility** preferences are stored on the user record. With **`DEMO_MODE`**, the auto-created login is a standard **user** (no admin or settings access); see [`docs/deploy/RENDER.md`](docs/deploy/RENDER.md).
@@ -599,8 +599,9 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
 SENTRY_TRACES_RATE=0.1  # 10% sampling for performance traces
 
-# Share anonymous install census (optional; also toggle in Admin)
-ENABLE_TELEMETRY=true
+# Prefer Admin → Usage statistics. Optional ops override / kill-switch:
+# ENABLE_TELEMETRY=true   # force on
+# ENABLE_TELEMETRY=false  # force off (suppresses UI preference)
 
 # Optional: export traces/metrics to YOUR OpenTelemetry collector
 OTEL_EXPORTER_OTLP_ENDPOINT=https://your-collector.example/otlp
@@ -623,7 +624,7 @@ This starts:
 
 ### Privacy & Data Protection
 
-> **Telemetry**: TimeTracker can optionally send an anonymous install census ping (version/platform). Sharing is **opt-in** and off by default. No personal data is collected. Disable via Admin or leave `ENABLE_TELEMETRY` unset/`false`.
+> **Telemetry**: TimeTracker can optionally send an anonymous install census ping (version/platform). Sharing is **opt-in** and off by default. No personal data is collected. Enable or disable via Admin → Usage statistics; leave `ENABLE_TELEMETRY` unset unless you need an ops override.
 
 **What we DON'T collect:**
 - ❌ Email addresses or usernames

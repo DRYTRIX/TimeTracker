@@ -42,8 +42,9 @@ def is_telemetry_enabled() -> bool:
     """
     Check if telemetry is enabled.
 
-    Checks both environment variable and user preference from installation config.
-    User preference takes precedence over environment variable.
+    When ``ENABLE_TELEMETRY`` is set in the environment (tests/ops override or
+    kill-switch), that value wins. When unset, use the Admin/setup preference
+    from installation config (off by default).
     """
     # Environment variable takes precedence for tests/CI and explicit overrides
     env_value = os.getenv("ENABLE_TELEMETRY")
