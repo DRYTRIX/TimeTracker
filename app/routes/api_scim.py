@@ -368,8 +368,8 @@ def scim_replace_user(user_id: str):
     data = request.get_json(silent=True) or {}
     try:
         _apply_user_fields(user, data)
-    except ValueError as exc:
-        return _scim_error(str(exc), 400)
+    except ValueError:
+        return _scim_error("userName is reserved", 400)
     if not safe_commit("scim_replace_user", {"user_id": user.id}):
         return _scim_error("Failed to update user", 500)
     _audit("updated", user, "SCIM user replaced")
@@ -427,8 +427,8 @@ def scim_patch_user(user_id: str):
             elif not path and isinstance(value, dict):
                 try:
                     _apply_user_fields(user, value)
-                except ValueError as exc:
-                    return _scim_error(str(exc), 400)
+                except ValueError:
+                    return _scim_error("userName is reserved", 400)
 
     deactivated = not user.is_active
     if not safe_commit("scim_patch_user", {"user_id": user.id}):
