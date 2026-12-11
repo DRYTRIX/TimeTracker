@@ -17,7 +17,7 @@ services:
       - ENABLE_METRICS=${ENABLE_METRICS:-true}
       - OTEL_METRICS_EXPORT_INTERVAL_MS=${OTEL_METRICS_EXPORT_INTERVAL_MS:-60000}
 
-      # Install census: leave ENABLE_TELEMETRY unset so Admin/setup preference applies
+      # Install census: leave ENABLE_TELEMETRY unset so Admin/setup preference applies (on by default for new setups)
       # (ops override: true|false). Official images embed CENSUS_URL.
       - TELE_SALT=${TELE_SALT:-change-me}
       - APP_VERSION=${APP_VERSION:-1.0.0}

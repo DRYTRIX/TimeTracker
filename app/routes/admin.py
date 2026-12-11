@@ -1585,7 +1585,7 @@ def toggle_telemetry():
 
             send_census_on_opt_in()
         except Exception as e:
-            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
+            safe_log(current_app.logger, "debug", "Census enable send failed: %s", e)
 
     app_module.log_event("admin.telemetry_toggled", user_id=current_user.id, new_state=new_state)
     app_module.track_event(current_user.id, "admin.telemetry_toggled", {"enabled": new_state})
@@ -1603,7 +1603,8 @@ def toggle_telemetry():
 @admin_or_permission_required("manage_telemetry")
 def census_consent():
     """
-    One-time re-consent for legacy installs after the switch to opt-in census.
+    One-time re-consent when census_consent_version is behind the current policy
+    (e.g. after the switch to opt-out default).
 
     Expects form field ``decision`` = ``yes`` or ``no``.
     """
@@ -1640,7 +1641,7 @@ def census_consent():
 
             send_census_on_opt_in()
         except Exception as e:
-            safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
+            safe_log(current_app.logger, "debug", "Census enable send failed: %s", e)
         flash(_("Anonymous usage statistics enabled. Thank you for helping improve TimeTracker!"), "success")
     else:
         flash(
@@ -2233,7 +2234,7 @@ def settings():
 
                     send_census_on_opt_in()
                 except Exception as e:
-                    safe_log(current_app.logger, "debug", "Census opt-in send failed: %s", e)
+                    safe_log(current_app.logger, "debug", "Census enable send failed: %s", e)
 
         # Ensure settings object is in the session (important for new instances)
         if settings_obj not in db.session:

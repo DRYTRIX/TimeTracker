@@ -1,13 +1,13 @@
 """
 Analytics / census configuration for TimeTracker.
 
-Census URL is embedded at build time for official release images so opt-in
+Census URL is embedded at build time for official release images so
 installations can phone home to the first-party install census. Values cannot
 be overridden via environment for the baked-in URL (operators who want zero
-egress simply leave telemetry disabled — the default).
+egress disable sharing in Admin or set ENABLE_TELEMETRY=false).
 
 Key Privacy Protections:
-- Telemetry / census is OPT-IN (disabled by default)
+- Telemetry / census is OPT-OUT for new installs (on by default; disable anytime)
 - No personally identifiable information is ever collected
 - Users can disable anytime via admin dashboard
 - Payload schema is fixed and documented
@@ -25,8 +25,8 @@ CENSUS_URL_DEFAULT = "%%CENSUS_URL_PLACEHOLDER%%"
 SENTRY_DSN_DEFAULT = "%%SENTRY_DSN_PLACEHOLDER%%"
 SENTRY_TRACES_RATE_DEFAULT = "0.1"
 
-# Telemetry Configuration
-TELE_ENABLED_DEFAULT = "false"  # Disabled by default for privacy
+# Telemetry Configuration (new installs; Admin/setup preference still gates sends)
+TELE_ENABLED_DEFAULT = "true"
 
 # Dockerfile default ARG APP_VERSION=dev-0; treat as unset so setup.py is used in generic images.
 _DOCKER_DEFAULT_APP_VERSION_PLACEHOLDER = "dev-0"
@@ -109,7 +109,8 @@ def get_analytics_config():
     Get analytics / census configuration.
 
     Census URL is embedded at build time for official images. Users control
-    whether anything is sent via the opt-in toggle (disabled by default).
+    whether anything is sent via the Admin/setup preference (on by default for
+    new installs; disable anytime).
     """
     census_url = CENSUS_URL_DEFAULT if not _is_placeholder(CENSUS_URL_DEFAULT) else ""
     census_url = (census_url or "").rstrip("/")
@@ -122,7 +123,7 @@ def get_analytics_config():
         "sentry_dsn": sentry_dsn,
         "sentry_traces_rate": float(SENTRY_TRACES_RATE_DEFAULT),
         "app_version": app_version,
-        "telemetry_enabled_default": False,
+        "telemetry_enabled_default": True,
         # Legacy keys kept empty so old callers do not see baked-in Grafana OTLP
         "otel_exporter_otlp_endpoint": "",
         "otel_exporter_otlp_token": "",

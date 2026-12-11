@@ -298,7 +298,7 @@
                     <!-- Step 7: Privacy & finish -->
                     <div class="wizard-step hidden" data-step="7">
                         <h2 class="font-display text-xl font-bold tracking-tight">{{ _('Privacy & finish') }}</h2>
-                        <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Almost done. You can optionally help improve TimeTracker — completely anonymous, and off unless you choose it.') }}</p>
+                        <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Almost done. Anonymous usage statistics are on by default — uncheck below if you prefer not to share. Completely anonymous, and you can change this anytime.') }}</p>
                         <div class="mt-4 rounded-xl border-2 border-primary/40 bg-primary/5 dark:bg-primary/10 p-5">
                             <div class="flex items-start gap-3 mb-3">
                                 <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
@@ -310,10 +310,10 @@
                                 </div>
                             </div>
                             <label class="flex items-start cursor-pointer rounded-lg border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-4 hover:border-primary/50 transition">
-                                <input type="checkbox" name="telemetry_enabled" id="telemetry_enabled" class="mt-1 h-5 w-5 text-primary border-border-light dark:border-border-dark rounded focus:ring-primary">
+                                <input type="checkbox" name="telemetry_enabled" id="telemetry_enabled" checked class="mt-1 h-5 w-5 text-primary border-border-light dark:border-border-dark rounded focus:ring-primary">
                                 <span class="ml-3 text-sm">
-                                    <span class="font-semibold text-text-light dark:text-text-dark">{{ _('Yes, share anonymous usage statistics') }}</span>
-                                    <span class="block text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Sends a tiny daily ping: app version and platform only. No personal or business data.') }}</span>
+                                    <span class="font-semibold text-text-light dark:text-text-dark">{{ _('Share anonymous usage statistics') }}</span>
+                                    <span class="block text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('On by default. Sends a tiny daily ping: app version and platform only. No personal or business data. Uncheck to opt out.') }}</span>
                                 </span>
                             </label>
                             <details class="text-sm mt-3">

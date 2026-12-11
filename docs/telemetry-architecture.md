@@ -1,12 +1,12 @@
 # Telemetry Architecture
 
-TimeTracker uses an **opt-in install census** (Home Assistant style). There is **no Grafana / OTLP phone-home** for product telemetry.
+TimeTracker uses an **opt-out install census** for new installs (Home Assistant style phone-home; sharing can be disabled anytime). There is **no Grafana / OTLP phone-home** for product telemetry.
 
 ## Overview
 
 | Layer | When | Purpose | Data |
 |-------|------|---------|------|
-| **Install census** | Only when admin opts in | Active installs, version/platform mix, coarse scale/stack dims | Fixed JSON to first-party `POST /v1/ping` |
+| **Install census** | When sharing is enabled (on by default for new installs) | Active installs, version/platform mix, coarse scale/stack dims | Fixed JSON to first-party `POST /v1/ping` |
 | **Operator OTLP** | Only if operator sets `OTEL_EXPORTER_OTLP_*` | Their own traces/metrics | Operator-owned collector |
 | **Prometheus** | Local scrape `/metrics` | Instance health | Stays on the install |
 
@@ -15,15 +15,15 @@ TimeTracker uses an **opt-in install census** (Home Assistant style). There is *
 
 ### Upgrading from older versions
 
-Before the opt-in census, `telemetry_enabled: false` only meant “no detailed analytics”; the base heartbeat was always sent. After the census change, that flag is treated as opt-out, so most upgrades go silent.
+Before the opt-in census, `telemetry_enabled: false` only meant “no detailed analytics”; the base heartbeat was always sent. After the census change, that flag gated sharing, so most upgrades went silent until re-consent. This release switches **new installs to opt-out** (sharing on by default) and bumps `CENSUS_CONSENT_VERSION` to **3**.
 
-- Installs with `census_consent_version` behind the current `CENSUS_CONSENT_VERSION` (and sharing still off) get a **one-time admin re-consent card** (Share / No thanks / Ask me later). Answering stamps the current version so the prompt does not return. Version **2** re-asks installs that declined under version 1; installs already sharing are not prompted.
-- New installs that answer the setup wizard already stamp the consent version and are never prompted again.
-- Opting in (wizard, Admin toggle, Settings, or the re-consent card) sends census events immediately (`first_seen` if needed, `upgraded` if needed, then `heartbeat`), so the install does not wait for the 03:00 job.
+- Installs with `census_consent_version` behind the current `CENSUS_CONSENT_VERSION` (and sharing still off) get a **one-time admin re-consent card** (Share / No thanks / Ask me later). Answering stamps the current version so the prompt does not return. Version **3** re-asks installs that declined under version 1 or 2; installs already sharing are not prompted and are **not** auto-enabled if they previously declined.
+- New installs that answer the setup wizard already stamp the consent version and are never prompted again (checkbox checked by default; uncheck to opt out).
+- Enabling sharing (wizard, Admin toggle, Settings, or the re-consent card) sends census events immediately (`first_seen` if needed, `upgraded` if needed, then `heartbeat`), so the install does not wait for the 03:00 job.
 - On scheduler leadership startup, if `first_seen` was already sent, a heartbeat is sent so restarts/upgrades register without waiting until 03:00.
-- Compose files leave `ENABLE_TELEMETRY` unset by default so UI opt-in works; set `true`/`false` only when you need an explicit override.
+- Compose files leave `ENABLE_TELEMETRY` unset by default so the Admin/setup preference applies; set `true`/`false` only when you need an explicit override.
 
-## Install census (opt-in)
+## Install census (opt-out for new installs)
 
 - **Schema version:** `3` (receiver should also accept legacy `1`/`2` during rollout).
 - **Top-level fields:** `schema_version`, `app` (`timetracker`), `install_id`, `event` (`first_seen` \| `heartbeat` \| `upgraded` \| `goodbye`), `app_version`, `install_method` (`compose` \| `k8s` \| `docker` \| `native` \| `unknown`), `platform`, `architecture`, `release_channel`, `locale`, and (on `upgraded` only) `previous_version`.
@@ -35,9 +35,9 @@ Before the opt-in census, `telemetry_enabled: false` only meant “no detailed a
   - `runtime` — Python `major.minor` (e.g. `3.12`) or `unknown`
   - `features` — sorted subset of `invoicing`, `kanban`, `api`, `webhooks`, `reports`, `integrations` (module enabled and/or existence of an active token/webhook/integration; never counts). Empty list when nothing is detected.
 - **Undeclared keys are dropped** on the client before POST (top-level and inside `dims`; unknown feature strings filtered).
-- **Events:** `first_seen` once; daily `heartbeat`; `upgraded` when the reported version changes; `goodbye` when sharing is turned off (best-effort, while still opted in).
+- **Events:** `first_seen` once; daily `heartbeat`; `upgraded` when the reported version changes; `goodbye` when sharing is turned off (best-effort, while still sharing).
 - **Sink:** Baked-in `CENSUS_URL` at release build → `{CENSUS_URL}/v1/ping`.
-- **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by opt-in; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error; feature checks omit on failure).
+- **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by sharing preference; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error; feature checks omit on failure).
 - **Receiver:** project-hosted census service — upsert one row per install, 60-day idle TTL, auth-gated aggregates.
 - **No PII:** No emails, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, or project/time content. Country (if any) is derived server-side from edge headers; raw IP is not stored on the install record.
 
@@ -66,4 +66,4 @@ Deploy a census receiver that accepts **schema 3** (and preferably still accepts
 
 ## Operator observability
 
-Set `OTEL_EXPORTER_OTLP_ENDPOINT` + `OTEL_EXPORTER_OTLP_TOKEN` to export traces/metrics to **your** collector. That path is independent of the install census opt-in.
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` + `OTEL_EXPORTER_OTLP_TOKEN` to export traces/metrics to **your** collector. That path is independent of the install census preference.
