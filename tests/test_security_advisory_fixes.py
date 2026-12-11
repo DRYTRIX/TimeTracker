@@ -116,9 +116,9 @@ def test_manager_cannot_claim_admin_username(client, app, user):
     """GHSA-rg75: managers must not rename into ADMIN_USERNAMES to escalate."""
     from flask import url_for
 
+    from app import db
     from app.models import User
     from app.models.permission import Role
-    from app import db
     from tests.conftest import _assign_role_to_user
 
     with app.app_context():

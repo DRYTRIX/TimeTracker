@@ -322,9 +322,7 @@ def test_crm_lists_scoped_to_owner(client, app):
     db.session.add_all([alice_deal, bob_deal, alice_lead, bob_lead])
     db.session.commit()
 
-    token, plain = ApiToken.create_token(
-        user_id=bob.id, name="Bob CRM", scopes="read:deals,read:leads"
-    )
+    token, plain = ApiToken.create_token(user_id=bob.id, name="Bob CRM", scopes="read:deals,read:leads")
     db.session.add(token)
     db.session.commit()
 

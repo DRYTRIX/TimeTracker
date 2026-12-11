@@ -340,10 +340,7 @@ def generate_report_data(config, user_id=None):
             requesting_user = User.query.get(user_id) if user_id else None
             can_view_all = bool(
                 requesting_user
-                and (
-                    requesting_user.is_admin
-                    or requesting_user.has_permission("view_all_time_entries")
-                )
+                and (requesting_user.is_admin or requesting_user.has_permission("view_all_time_entries"))
             )
             filter_user_id = filters.get("user_id") if can_view_all else user_id
 

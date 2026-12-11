@@ -160,7 +160,6 @@ def test_task_report_hides_other_users_secret_tasks(client, app, admin_user, use
     """Low-priv users must not see other users' private project/task data in task report."""
     from app import db
     from app.models import Client, Project, Settings, Task, TimeEntry, User
-
     from tests.conftest import _assign_role_to_user
 
     with app.app_context():
