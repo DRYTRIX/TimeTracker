@@ -309,6 +309,15 @@ def create_time_entry():
     if err_resp:
         return err_resp
 
+    from app.utils.scope_filter import user_can_access_client, user_can_access_project
+
+    project_id = validated.get("project_id")
+    client_id = validated.get("client_id")
+    if project_id and not user_can_access_project(g.api_user, project_id):
+        return forbidden_response("You do not have access to this project")
+    if client_id and not project_id and not user_can_access_client(g.api_user, client_id):
+        return forbidden_response("You do not have access to this client")
+
     time_tracking_service = TimeTrackingService()
     start_time, end_time, duration_seconds, err_resp = _resolve_entry_times(
         time_tracking_service, target_user_id, validated
@@ -318,8 +327,8 @@ def create_time_entry():
 
     result = time_tracking_service.create_manual_entry(
         user_id=target_user_id,
-        project_id=validated.get("project_id"),
-        client_id=validated.get("client_id"),
+        project_id=project_id,
+        client_id=client_id,
         start_time=start_time,
         end_time=end_time,
         duration_seconds=duration_seconds,

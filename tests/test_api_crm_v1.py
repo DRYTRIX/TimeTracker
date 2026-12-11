@@ -276,3 +276,64 @@ def test_convert_lead_to_deal(client, api_token):
     assert body["lead"]["status"] == "converted"
     assert body["deal"]["name"] == "From Lead"
     assert Deal.query.get(body["deal"]["id"]).lead_id == lead_id
+
+
+def test_crm_lists_scoped_to_owner(client, app):
+    """Non-admin CRM list endpoints must not disclose other users' deals/leads."""
+    from app.models import Lead
+
+    alice = User(username="crm_alice", email="crm_alice@example.com", role="user")
+    alice.is_active = True
+    bob = User(username="crm_bob", email="crm_bob@example.com", role="user")
+    bob.is_active = True
+    db.session.add_all([alice, bob])
+    db.session.commit()
+
+    alice_deal = Deal(
+        name="Alice Secret Deal",
+        created_by=alice.id,
+        stage="prospecting",
+        status="open",
+        value=Decimal("9999"),
+        owner_id=alice.id,
+    )
+    bob_deal = Deal(
+        name="Bob Secret Deal",
+        created_by=bob.id,
+        stage="prospecting",
+        status="open",
+        value=Decimal("111"),
+        owner_id=bob.id,
+    )
+    alice_lead = Lead(
+        first_name="Alice",
+        last_name="Lead",
+        status="new",
+        owner_id=alice.id,
+        created_by=alice.id,
+    )
+    bob_lead = Lead(
+        first_name="Bob",
+        last_name="Lead",
+        status="new",
+        owner_id=bob.id,
+        created_by=bob.id,
+    )
+    db.session.add_all([alice_deal, bob_deal, alice_lead, bob_lead])
+    db.session.commit()
+
+    token, plain = ApiToken.create_token(user_id=bob.id, name="Bob CRM", scopes="read:deals,read:leads")
+    db.session.add(token)
+    db.session.commit()
+
+    r = client.get("/api/v1/deals", headers=_auth(plain))
+    assert r.status_code == 200
+    names = [d["name"] for d in r.get_json().get("deals", [])]
+    assert "Bob Secret Deal" in names
+    assert "Alice Secret Deal" not in names
+
+    r = client.get("/api/v1/leads", headers=_auth(plain))
+    assert r.status_code == 200
+    lead_names = [f"{l.get('first_name')} {l.get('last_name')}" for l in r.get_json().get("leads", [])]
+    assert any("Bob" in n for n in lead_names)
+    assert not any("Alice" in n for n in lead_names)

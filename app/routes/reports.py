@@ -684,6 +684,24 @@ def summary_report():
     )
 
 
+def _task_report_scope(project_id, user_id):
+    """Apply can_view_all / project scope for task reports.
+
+    Returns (project_id, user_id, error_msg, allowed_project_ids).
+    """
+    from app.utils.scope_filter import get_allowed_project_ids, user_can_access_project
+
+    can_view_all = current_user.is_admin or current_user.has_permission("view_all_time_entries")
+    if user_id and not can_view_all and user_id != current_user.id:
+        return project_id, user_id, _("You do not have permission to view other users' time entries"), None
+    if not can_view_all:
+        user_id = current_user.id
+    if project_id and not user_can_access_project(current_user, project_id):
+        return project_id, user_id, _("You do not have permission to view this project"), None
+    allowed_project_ids = get_allowed_project_ids(current_user)
+    return project_id, user_id, None, allowed_project_ids
+
+
 @reports_bp.route("/reports/tasks")
 @login_required
 @module_enabled("reports")
@@ -717,6 +735,12 @@ def task_report():
         flash(_("Invalid date format"), "error")
         return render_template("reports/task_report.html", projects=projects, users=users)
 
+    scoped = _task_report_scope(project_id, user_id)
+    if scoped[2]:
+        flash(scoped[2], "error")
+        return render_template("reports/task_report.html", projects=projects, users=users)
+    project_id, user_id, _scope_err, allowed_project_ids = scoped
+
     # Base tasks query: all tasks that have time entries within the date range
     tasks_query = Task.query.join(TimeEntry, TimeEntry.task_id == Task.id).filter(
         TimeEntry.end_time.isnot(None), TimeEntry.start_time >= start_dt, TimeEntry.start_time <= end_dt
@@ -724,6 +748,8 @@ def task_report():
 
     if project_id:
         tasks_query = tasks_query.filter(TimeEntry.project_id == project_id)
+    elif allowed_project_ids is not None:
+        tasks_query = tasks_query.filter(TimeEntry.project_id.in_(allowed_project_ids or []))
 
     # Optional: only tasks that have time entries by a specific user
     if user_id:
@@ -1539,6 +1565,12 @@ def export_task_excel():
         flash(_("Invalid date format"), "error")
         return redirect(url_for("reports.task_report"))
 
+    scoped = _task_report_scope(project_id, user_id)
+    if scoped[2]:
+        flash(scoped[2], "error")
+        return redirect(url_for("reports.task_report"))
+    project_id, user_id, _scope_err, allowed_project_ids = scoped
+
     # Get tasks: all tasks that have time entries within the date range (eager load to avoid N+1)
     tasks_query = Task.query.join(TimeEntry, TimeEntry.task_id == Task.id).filter(
         TimeEntry.end_time.isnot(None), TimeEntry.start_time >= start_dt, TimeEntry.start_time <= end_dt
@@ -1546,6 +1578,8 @@ def export_task_excel():
 
     if project_id:
         tasks_query = tasks_query.filter(TimeEntry.project_id == project_id)
+    elif allowed_project_ids is not None:
+        tasks_query = tasks_query.filter(TimeEntry.project_id.in_(allowed_project_ids or []))
 
     if user_id:
         tasks_query = tasks_query.filter(TimeEntry.user_id == user_id)

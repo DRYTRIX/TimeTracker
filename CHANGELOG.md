@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.24.1] - 2026-12-11
+### Fixed
+
+- **Security advisories (authz / fail-closed)** — Task report and Excel export honor `view_all_time_entries` and project scope; report builder unpaid filter is scoped; project sub-pages and recurring-cost / time-entry APIs enforce project access; Kanban column mutations require `manage_kanban`; CRM deal/lead/activity lists default to the caller's ownership; reserved `ADMIN_USERNAMES` cannot be claimed via user edit; PayPal webhooks fail closed when verification is unconfigured; open redirect via control characters / `%09` in `next` is rejected.
+
 ## [5.24.0] - 2026-12-06
 ### Added
 

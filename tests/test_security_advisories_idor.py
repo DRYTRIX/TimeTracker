@@ -517,3 +517,79 @@ def test_legacy_client_notes_api_requires_client_access(client, app):
     assert r.status_code == 200
     ids = [n["id"] for n in r.get_json().get("notes", [])]
     assert note.id not in ids
+
+
+# ----- GHSA-33g5 / GHSA-pcfj / GHSA-968v: project sub-pages + recurring costs + time entries -----
+
+
+def test_project_subpages_require_access(client, app):
+    owner = _make_user("subpage_owner", admin=True)
+    outsider = _make_user("subpage_outsider")
+    c = Client(name="Subpage Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Secret Subpage Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    _login(client, outsider)
+    for path in (
+        f"/projects/{p.id}/dashboard",
+        f"/projects/{p.id}/costs",
+        f"/projects/{p.id}/time-entries-overview",
+    ):
+        r = client.get(path)
+        assert r.status_code == 403, path
+
+
+def test_recurring_costs_api_requires_project_access(client, app):
+    owner = _make_user("rc_owner", admin=True)
+    outsider = _make_user("rc_outsider")
+    c = Client(name="RC Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="RC Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    tok = _token(outsider, "read:projects,write:projects")
+    r = client.get(f"/api/v1/projects/{p.id}/recurring-costs", headers=_auth(tok))
+    assert r.status_code in (403, 404)
+
+    r = client.post(
+        f"/api/v1/projects/{p.id}/recurring-costs",
+        headers=_auth(tok),
+        json={
+            "description": "pwn",
+            "amount": 100,
+            "frequency": "monthly",
+            "next_run_date": "2027-01-01",
+            "category": "other",
+        },
+    )
+    assert r.status_code in (403, 404)
+
+
+def test_time_entry_create_requires_project_access(client, app):
+    owner = _make_user("te_owner", admin=True)
+    outsider = _make_user("te_outsider")
+    c = Client(name="TE Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="TE Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    tok = _token(outsider, "read:time_entries,write:time_entries")
+    r = client.post(
+        "/api/v1/time-entries",
+        headers=_auth(tok),
+        json={
+            "project_id": p.id,
+            "start_time": "2026-12-02T09:00:00",
+            "end_time": "2026-12-02T10:00:00",
+            "notes": "x",
+            "billable": True,
+        },
+    )
+    assert r.status_code in (403, 404)

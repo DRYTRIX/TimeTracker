@@ -984,6 +984,13 @@ def list_kanban_columns():
     return jsonify({"columns": [c.to_dict() for c in cols]})
 
 
+def _require_manage_kanban():
+    """Return a 403 response if the API user lacks manage_kanban (mirrors web UI)."""
+    if g.api_user.is_admin or g.api_user.has_permission("manage_kanban"):
+        return None
+    return jsonify({"error": "Permission denied: manage_kanban required"}), 403
+
+
 @api_v1_bp.route("/kanban/columns", methods=["POST"])
 @require_api_token("write:tasks")
 def create_kanban_column():
@@ -992,11 +999,21 @@ def create_kanban_column():
     tags:
       - Kanban
     """
+    denied = _require_manage_kanban()
+    if denied:
+        return denied
     data = request.get_json() or {}
     required = ["key", "label"]
     missing = [f for f in required if not data.get(f)]
     if missing:
         return jsonify({"error": f"Missing required fields: {', '.join(missing)}"}), 400
+    project_id = data.get("project_id")
+    if project_id:
+        from app.utils.api_object_auth import require_project_access
+
+        err = require_project_access(project_id, edit=True)
+        if err:
+            return err
     col = KanbanColumn(
         key=data["key"],
         label=data["label"],
@@ -1006,7 +1023,7 @@ def create_kanban_column():
         is_active=bool(data.get("is_active", True)),
         is_system=bool(data.get("is_system", False)),
         is_complete_state=bool(data.get("is_complete_state", False)),
-        project_id=data.get("project_id"),
+        project_id=project_id,
     )
     db.session.add(col)
     db.session.commit()
@@ -1021,9 +1038,16 @@ def update_kanban_column(col_id):
     tags:
       - Kanban
     """
-    from sqlalchemy.orm import joinedload
-
+    denied = _require_manage_kanban()
+    if denied:
+        return denied
     col = KanbanColumn.query.filter_by(id=col_id).first_or_404()
+    if col.project_id:
+        from app.utils.api_object_auth import require_project_access
+
+        err = require_project_access(col.project_id, edit=True)
+        if err:
+            return err
 
     data = request.get_json() or {}
     for field in ("key", "label", "icon", "color", "position", "is_active", "is_complete_state"):
@@ -1041,9 +1065,16 @@ def delete_kanban_column(col_id):
     tags:
       - Kanban
     """
-    from sqlalchemy.orm import joinedload
-
+    denied = _require_manage_kanban()
+    if denied:
+        return denied
     col = KanbanColumn.query.filter_by(id=col_id).first_or_404()
+    if col.project_id:
+        from app.utils.api_object_auth import require_project_access
+
+        err = require_project_access(col.project_id, edit=True)
+        if err:
+            return err
 
     if col.is_system:
         return jsonify({"error": "Cannot delete system column"}), 400
@@ -1061,11 +1092,20 @@ def reorder_kanban_columns():
     tags:
       - Kanban
     """
+    denied = _require_manage_kanban()
+    if denied:
+        return denied
     data = request.get_json() or {}
     ids = data.get("column_ids") or []
     project_id = data.get("project_id")
     if not isinstance(ids, list) or not ids:
         return jsonify({"error": "column_ids must be a non-empty list"}), 400
+    if project_id:
+        from app.utils.api_object_auth import require_project_access
+
+        err = require_project_access(project_id, edit=True)
+        if err:
+            return err
     KanbanColumn.reorder_columns(ids, project_id=project_id)
     return jsonify({"message": "Columns reordered successfully"})
 
@@ -2097,6 +2137,12 @@ def delete_project_cost(cost_id):
 @require_api_token("read:projects")
 def list_recurring_project_costs(project_id):
     """List recurring project cost templates."""
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id)
+    if err:
+        return err
+
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 50, type=int)
 
@@ -2129,6 +2175,12 @@ def list_recurring_project_costs(project_id):
 @require_api_token("write:projects")
 def create_recurring_project_cost(project_id):
     """Create a recurring project cost template."""
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id, edit=True)
+    if err:
+        return err
+
     data = request.get_json() or {}
     required = ["description", "amount", "frequency", "next_run_date"]
     missing = [field for field in required if not data.get(field)]
@@ -2178,6 +2230,11 @@ def create_recurring_project_cost(project_id):
 @api_v1_bp.route("/projects/<int:project_id>/recurring-costs/<int:rid>", methods=["GET"])
 @require_api_token("read:projects")
 def get_recurring_project_cost(project_id, rid):
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id)
+    if err:
+        return err
     recurring = RecurringProjectCost.query.filter_by(id=rid, project_id=project_id).first_or_404()
     return jsonify({"recurring_cost": recurring.to_dict()})
 
@@ -2185,6 +2242,11 @@ def get_recurring_project_cost(project_id, rid):
 @api_v1_bp.route("/projects/<int:project_id>/recurring-costs/<int:rid>", methods=["PUT", "PATCH"])
 @require_api_token("write:projects")
 def update_recurring_project_cost(project_id, rid):
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id, edit=True)
+    if err:
+        return err
     recurring = RecurringProjectCost.query.filter_by(id=rid, project_id=project_id).first_or_404()
     data = request.get_json() or {}
 
@@ -2230,6 +2292,11 @@ def update_recurring_project_cost(project_id, rid):
 @api_v1_bp.route("/projects/<int:project_id>/recurring-costs/<int:rid>", methods=["DELETE"])
 @require_api_token("write:projects")
 def delete_recurring_project_cost(project_id, rid):
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id, edit=True)
+    if err:
+        return err
     recurring = RecurringProjectCost.query.filter_by(id=rid, project_id=project_id).first_or_404()
     db.session.delete(recurring)
     db.session.commit()
@@ -2239,6 +2306,11 @@ def delete_recurring_project_cost(project_id, rid):
 @api_v1_bp.route("/projects/<int:project_id>/recurring-costs/<int:rid>/generate", methods=["POST"])
 @require_api_token("write:projects")
 def generate_recurring_project_cost(project_id, rid):
+    from app.utils.api_object_auth import require_project_access
+
+    err = require_project_access(project_id, edit=True)
+    if err:
+        return err
     recurring = RecurringProjectCost.query.filter_by(id=rid, project_id=project_id).first_or_404()
     data = request.get_json(silent=True) or {}
     force = bool(data.get("force", True))  # API generate was always a manual force

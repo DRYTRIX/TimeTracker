@@ -18,6 +18,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.security]
         "  ",
         "dashboard",
         "https://evil.com/path",
+        "/\t/evil.com",
+        "/%09/evil.com",
+        "/\r/evil.com",
+        "/\n/evil.com",
+        "/%0a/evil.com",
+        "/%0d/evil.com",
     ],
 )
 def test_is_safe_relative_url_rejects_unsafe(url):

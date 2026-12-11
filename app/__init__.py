@@ -1685,18 +1685,21 @@ def create_app(config=None):
 
     register_cli_commands(app)
 
-    # Promote configured admin usernames automatically on each request (idempotent)
+    # Promote configured admin usernames automatically on each request (idempotent).
+    # Username-edit paths must refuse claims of ADMIN_USERNAMES so this cannot
+    # be abused for privilege escalation via rename.
     @app.before_request
     def _promote_admin_users_on_request():
         try:
             from flask_login import current_user
 
+            from app.utils.deleted_usernames import is_configured_admin_username
+
             if not current_user or not getattr(current_user, "is_authenticated", False):
                 return
-            admin_usernames = [u.strip().lower() for u in app.config.get("ADMIN_USERNAMES", ["admin"])]
             if (
                 current_user.username
-                and current_user.username.lower() in admin_usernames
+                and is_configured_admin_username(current_user.username)
                 and current_user.role != "admin"
             ):
                 current_user.role = "admin"

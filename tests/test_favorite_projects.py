@@ -325,12 +325,12 @@ class TestProjectFavoriteMethods:
 class TestFavoriteProjectRoutes:
     """Test favorite project routes and endpoints."""
 
-    def test_favorite_project_route(self, app, client_fixture, test_user, test_project):
+    def test_favorite_project_route(self, app, client_fixture, test_admin, test_project):
         """Test favoriting a project via POST route."""
         with app.app_context():
-            # Login as test user
+            # Login as admin (unrestricted project scope)
             with client_fixture.session_transaction() as sess:
-                sess["_user_id"] = str(test_user)
+                sess["_user_id"] = str(test_admin)
 
             # Favorite the project
             response = client_fixture.post(
@@ -342,20 +342,20 @@ class TestFavoriteProjectRoutes:
             assert data["success"] is True
 
             # Verify in database
-            user = db.session.get(User, test_user)
+            user = db.session.get(User, test_admin)
             assert user.is_project_favorite(test_project)
 
-    def test_unfavorite_project_route(self, app, client_fixture, test_user, test_project):
+    def test_unfavorite_project_route(self, app, client_fixture, test_admin, test_project):
         """Test unfavoriting a project via POST route."""
         with app.app_context():
             # Setup: Add to favorites first
-            user = db.session.get(User, test_user)
+            user = db.session.get(User, test_admin)
             project = db.session.get(Project, test_project)
             user.add_favorite_project(project)
 
             # Login
             with client_fixture.session_transaction() as sess:
-                sess["_user_id"] = str(test_user)
+                sess["_user_id"] = str(test_admin)
 
             # Unfavorite the project
             response = client_fixture.post(
@@ -367,14 +367,14 @@ class TestFavoriteProjectRoutes:
             assert data["success"] is True
 
             # Verify in database
-            user = db.session.get(User, test_user)
+            user = db.session.get(User, test_admin)
             assert not user.is_project_favorite(test_project)
 
-    def test_favorite_nonexistent_project(self, app, client_fixture, test_user):
+    def test_favorite_nonexistent_project(self, app, client_fixture, test_admin):
         """Test favoriting a non-existent project returns 404."""
         with app.app_context():
             with client_fixture.session_transaction() as sess:
-                sess["_user_id"] = str(test_user)
+                sess["_user_id"] = str(test_admin)
 
             response = client_fixture.post("/projects/99999/favorite")
             assert response.status_code == 404
