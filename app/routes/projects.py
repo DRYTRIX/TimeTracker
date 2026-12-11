@@ -1565,8 +1565,8 @@ def bulk_status_change():
 @login_required
 def favorite_project(project_id):
     """Add a project to user's favorites"""
-    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
+    _require_project_access(project_id)
 
     try:
         # Check if already favorited
@@ -1611,8 +1611,8 @@ def favorite_project(project_id):
 @login_required
 def unfavorite_project(project_id):
     """Remove a project from user's favorites"""
-    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
+    _require_project_access(project_id)
 
     try:
         # Check if not favorited

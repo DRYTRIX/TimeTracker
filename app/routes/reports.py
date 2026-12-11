@@ -739,7 +739,7 @@ def task_report():
     if scoped[2]:
         flash(scoped[2], "error")
         return render_template("reports/task_report.html", projects=projects, users=users)
-    project_id, user_id, _, allowed_project_ids = scoped
+    project_id, user_id, _scope_err, allowed_project_ids = scoped
 
     # Base tasks query: all tasks that have time entries within the date range
     tasks_query = Task.query.join(TimeEntry, TimeEntry.task_id == Task.id).filter(
@@ -1569,7 +1569,7 @@ def export_task_excel():
     if scoped[2]:
         flash(scoped[2], "error")
         return redirect(url_for("reports.task_report"))
-    project_id, user_id, _, allowed_project_ids = scoped
+    project_id, user_id, _scope_err, allowed_project_ids = scoped
 
     # Get tasks: all tasks that have time entries within the date range (eager load to avoid N+1)
     tasks_query = Task.query.join(TimeEntry, TimeEntry.task_id == Task.id).filter(
