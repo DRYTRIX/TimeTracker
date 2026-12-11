@@ -100,3 +100,57 @@ def test_cap_scopes_strips_admin_for_non_admin():
     assert "read:*" not in scopes
     assert "write:*" not in scopes
     assert "admin:all" not in scopes
+
+
+def test_claims_admin_username_helper():
+    from app.utils.deleted_usernames import claims_admin_username, is_configured_admin_username
+
+    cfg = {"ADMIN_USERNAMES": ["ttadmin", "admin"]}
+    assert is_configured_admin_username("ttadmin", config=cfg) is True
+    assert claims_admin_username("ttadmin", current_username="manager1", config=cfg) is True
+    assert claims_admin_username("ttadmin", current_username="ttadmin", config=cfg) is False
+    assert claims_admin_username("regular", current_username="manager1", config=cfg) is False
+
+
+def test_manager_cannot_claim_admin_username(client, app, user):
+    """GHSA-rg75: managers must not rename into ADMIN_USERNAMES to escalate."""
+    from flask import url_for
+
+    from app.models import User
+    from app.models.permission import Role
+    from app import db
+    from tests.conftest import _assign_role_to_user
+
+    with app.app_context():
+        app.config["ADMIN_USERNAMES"] = ["ttadmin", "admin"]
+        manager = User.query.filter_by(username="mgr_escalation").first()
+        if not manager:
+            manager = User(username="mgr_escalation", role="manager", email="mgr_esc@example.com")
+            manager.is_active = True
+            manager.set_password("password123")
+            db.session.add(manager)
+            db.session.flush()
+            _assign_role_to_user(manager, "manager")
+            db.session.commit()
+        manager_id = manager.id
+        target = User.query.get(user.id)
+        target_id = target.id
+        original_username = target.username
+
+    with client:
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(manager_id)
+
+        response = client.post(
+            url_for("admin.edit_user", user_id=target_id),
+            data={"username": "ttadmin", "role": "manager", "is_active": "on"},
+            follow_redirects=True,
+        )
+        assert response.status_code == 200
+        assert b"updated successfully" not in response.data
+        assert b"reserved" in response.data.lower() or b"administrator" in response.data.lower()
+
+    with app.app_context():
+        refreshed = User.query.get(target_id)
+        assert refreshed.username == original_username
+        assert refreshed.role != "admin"

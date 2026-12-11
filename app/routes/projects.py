@@ -7,6 +7,7 @@ from decimal import Decimal
 from flask import (
     Blueprint,
     Response,
+    abort,
     current_app,
     flash,
     jsonify,
@@ -52,6 +53,15 @@ from app.utils.safe_redirect import safe_redirect, safe_redirect_target
 from app.utils.timezone import convert_app_datetime_to_user
 
 _project_service = ProjectService()
+
+
+def _require_project_access(project_id):
+    """Abort 403 if the current user cannot access the given project."""
+    from app.utils.scope_filter import user_can_access_project
+
+    if not user_can_access_project(current_user, project_id):
+        abort(403)
+
 
 projects_bp = Blueprint("projects", __name__)
 
@@ -701,6 +711,7 @@ def view_project(project_id):
 @login_required
 def project_dashboard(project_id):
     """Project dashboard with comprehensive analytics and visualizations"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # Track page view
@@ -894,6 +905,7 @@ def project_time_entries_overview(project_id):
 
     from sqlalchemy.orm import joinedload
 
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     start_date = (request.args.get("start_date") or "").strip()
@@ -1141,6 +1153,7 @@ def edit_project(project_id):
 @login_required
 def archive_project(project_id):
     """Archive a project with optional reason"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # Check permissions
@@ -1193,6 +1206,7 @@ def archive_project(project_id):
 @login_required
 def unarchive_project(project_id):
     """Unarchive a project"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # Check permissions
@@ -1551,6 +1565,7 @@ def bulk_status_change():
 @login_required
 def favorite_project(project_id):
     """Add a project to user's favorites"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     try:
@@ -1596,6 +1611,7 @@ def favorite_project(project_id):
 @login_required
 def unfavorite_project(project_id):
     """Remove a project from user's favorites"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     try:
@@ -1672,6 +1688,7 @@ def _apply_cost_category(record, current_category_id=None):
 @login_required
 def list_costs(project_id):
     """List all costs for a project"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # Get filters from query params
@@ -1731,6 +1748,7 @@ def list_costs(project_id):
 @login_required
 def add_cost(project_id):
     """Add a new cost to a project"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     if request.method == "POST":
@@ -1795,6 +1813,7 @@ def add_cost(project_id):
 @login_required
 def edit_cost(project_id, cost_id):
     """Edit a project cost"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     cost = ProjectCost.query.get_or_404(cost_id)
 
@@ -1883,6 +1902,7 @@ def edit_cost(project_id, cost_id):
 @login_required
 def delete_cost(project_id, cost_id):
     """Delete a project cost"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     cost = ProjectCost.query.get_or_404(cost_id)
 
@@ -2094,6 +2114,7 @@ def delete_rate(project_id, override_id):
 @login_required
 def api_project_costs(project_id):
     """API endpoint to get project costs"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     start_date_str = request.args.get("start_date")
@@ -2187,6 +2208,7 @@ def _parse_recurring_cost_form(project_id):
 @login_required
 def list_recurring_costs(project_id):
     """List recurring costs for a project."""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     from app.services.recurring_project_cost_service import RecurringProjectCostService
 
@@ -2198,6 +2220,7 @@ def list_recurring_costs(project_id):
 @login_required
 def add_recurring_cost(project_id):
     """Add a recurring project cost template."""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     if request.method == "POST":
@@ -2233,6 +2256,7 @@ def add_recurring_cost(project_id):
 @login_required
 def edit_recurring_cost(project_id, rid):
     """Edit a recurring project cost template."""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     recurring = RecurringProjectCost.query.get_or_404(rid)
 
@@ -2302,6 +2326,7 @@ def edit_recurring_cost(project_id, rid):
 @login_required
 def delete_recurring_cost(project_id, rid):
     """Delete a recurring project cost template."""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     recurring = RecurringProjectCost.query.get_or_404(rid)
 
@@ -2326,6 +2351,7 @@ def delete_recurring_cost(project_id, rid):
 @login_required
 def generate_recurring_cost_now(project_id, rid):
     """Manually generate a project cost from a recurring template."""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     recurring = RecurringProjectCost.query.get_or_404(rid)
 
@@ -2353,6 +2379,7 @@ def generate_recurring_cost_now(project_id, rid):
 @login_required
 def list_goods(project_id):
     """List all extra goods for a project"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # Get goods
@@ -2379,6 +2406,7 @@ def list_goods(project_id):
 @login_required
 def add_good(project_id):
     """Add a new extra good to a project"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     from app.models import StockItem
 
@@ -2451,6 +2479,7 @@ def add_good(project_id):
 @login_required
 def edit_good(project_id, good_id):
     """Edit a project extra good"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     good = ExtraGood.query.get_or_404(good_id)
     from app.models import StockItem
@@ -2534,6 +2563,7 @@ def edit_good(project_id, good_id):
 @login_required
 def delete_good(project_id, good_id):
     """Delete a project extra good"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
     good = ExtraGood.query.get_or_404(good_id)
 
@@ -2567,6 +2597,7 @@ def delete_good(project_id, good_id):
 @login_required
 def api_project_goods(project_id):
     """API endpoint to get project extra goods"""
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     goods = ExtraGood.get_project_goods(project_id)
@@ -2595,6 +2626,7 @@ def upload_project_attachment(project_id):
     from flask import current_app, send_file
     from werkzeug.utils import secure_filename
 
+    _require_project_access(project_id)
     project = Project.query.get_or_404(project_id)
 
     # File upload configuration

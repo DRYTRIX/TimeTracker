@@ -35,7 +35,8 @@ def list_leads():
         query = query.filter(~Lead.status.in_(["converted", "lost"]))
     if source:
         query = query.filter_by(source=source)
-    if owner_id and not g.api_user.is_admin:
+    if not g.api_user.is_admin:
+        # Non-admins only see their own leads (ignore/override owner filter)
         query = query.filter_by(owner_id=g.api_user.id)
     elif owner_id:
         query = query.filter_by(owner_id=owner_id)

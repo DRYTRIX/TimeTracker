@@ -1171,6 +1171,14 @@ def create_user():
             all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
             return render_template("admin/user_form.html", user=None, all_roles=all_roles)
 
+        from app.utils.deleted_usernames import is_configured_admin_username
+
+        # Reserved ADMIN_USERNAMES may only be used when creating a true admin account
+        if is_configured_admin_username(username) and role_name not in ("admin", "super_admin"):
+            flash(_("That username is reserved for administrator accounts."), "error")
+            all_roles = filter_assignable_roles(current_user, Role.query.order_by(Role.name).all())
+            return render_template("admin/user_form.html", user=None, all_roles=all_roles)
+
         allowed, role_err = user_can_assign_role(current_user, role_name)
         if not allowed:
             flash(_(role_err), "error")
@@ -1253,6 +1261,19 @@ def edit_user(user_id):
 
         if not username:
             flash(_("Username is required"), "error")
+            return render_template(
+                "admin/user_form.html",
+                user=user,
+                clients=clients,
+                all_roles=all_roles,
+                assigned_client_ids=assigned_client_ids,
+            )
+
+        from app.utils.deleted_usernames import claims_admin_username
+
+        # Prevent privilege escalation by renaming into ADMIN_USERNAMES
+        if claims_admin_username(username, current_username=user.username):
+            flash(_("That username is reserved for administrator accounts."), "error")
             return render_template(
                 "admin/user_form.html",
                 user=user,

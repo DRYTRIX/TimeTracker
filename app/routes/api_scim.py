@@ -305,6 +305,10 @@ def scim_create_user():
     username = (data.get("userName") or "").strip().lower()
     if not username:
         return _scim_error("userName is required", 400)
+    from app.utils.deleted_usernames import is_configured_admin_username
+
+    if is_configured_admin_username(username):
+        return _scim_error("userName is reserved", 400)
     if User.query.filter_by(username=username).first():
         return _scim_error("userName already exists", 409)
 
@@ -331,7 +335,12 @@ def scim_create_user():
 
 def _apply_user_fields(user: User, data: dict) -> None:
     if "userName" in data and data["userName"]:
-        user.username = str(data["userName"]).strip().lower()
+        from app.utils.deleted_usernames import claims_admin_username
+
+        new_username = str(data["userName"]).strip().lower()
+        if claims_admin_username(new_username, current_username=user.username):
+            raise ValueError("userName is reserved")
+        user.username = new_username
     if "externalId" in data:
         val = data.get("externalId")
         user.scim_external_id = str(val).strip() if val else None
@@ -357,7 +366,10 @@ def scim_replace_user(user_id: str):
     if not user:
         return _scim_error("User not found", 404)
     data = request.get_json(silent=True) or {}
-    _apply_user_fields(user, data)
+    try:
+        _apply_user_fields(user, data)
+    except ValueError as exc:
+        return _scim_error(str(exc), 400)
     if not safe_commit("scim_replace_user", {"user_id": user.id}):
         return _scim_error("Failed to update user", 500)
     _audit("updated", user, "SCIM user replaced")
@@ -413,7 +425,10 @@ def scim_patch_user(user_id: str):
                 elif isinstance(value, str):
                     user.email = value.strip().lower() or None
             elif not path and isinstance(value, dict):
-                _apply_user_fields(user, value)
+                try:
+                    _apply_user_fields(user, value)
+                except ValueError as exc:
+                    return _scim_error(str(exc), 400)
 
     deactivated = not user.is_active
     if not safe_commit("scim_patch_user", {"user_id": user.id}):
