@@ -560,8 +560,8 @@ SESSION_COOKIE_SECURE=true
 
 TimeTracker includes **optional** analytics and monitoring features to help improve the application and understand how it's being used. All analytics features are:
 
-- ✅ **Disabled by default** — You must explicitly opt-in
 - ✅ **Privacy-first** — No personally identifiable information (PII) is collected
+- ✅ **Disable anytime** — Install census is on by default for new installs; uncheck in setup or Admin → Usage statistics to opt out
 - ✅ **Self-hostable** — Run your own analytics infrastructure
 - ✅ **Transparent** — All data collection is documented
 
@@ -583,13 +583,13 @@ TimeTracker includes **optional** analytics and monitoring features to help impr
 - **Opt-in:** Set `SENTRY_DSN` environment variable
 
 #### 4. **Install census** (Optional, anonymous)
-- Opt-in daily phone-home to the project’s first-party census (`POST /v1/ping`, `schema_version` 3)
+- Daily phone-home to the project’s first-party census (`POST /v1/ping`, `schema_version` 3) when sharing is enabled
 - Fixed allowlisted schema: install UUID, app (`timetracker`), version, install method, locale; product fields under `dims` (seat bucket, auth/db/runtime enums, feature allowlist). Undeclared keys are dropped.
 - Optional events: `upgraded` / `goodbye` in addition to `first_seen` / `heartbeat`
 - **No Grafana / vendor OTLP phone-home**
 - **No PII:** no emails, hostnames, project/time content
-- **Opt-in:** setup wizard or Admin → Usage statistics (leave `ENABLE_TELEMETRY` unset). Optional ops override: `ENABLE_TELEMETRY=true`
-- Hosted by the project when you opt in · architecture: [`docs/telemetry-architecture.md`](docs/telemetry-architecture.md)
+- **Opt-out for new installs:** setup wizard checkbox is checked by default; disable via Admin → Usage statistics (leave `ENABLE_TELEMETRY` unset). Optional ops override: `ENABLE_TELEMETRY=true|false`
+- Hosted by the project when sharing is on · architecture: [`docs/telemetry-architecture.md`](docs/telemetry-architecture.md)
 
 **Rollouts and kill switches** use **environment variables** and [`app/config.py`](app/config.py) (for example `DEMO_MODE`, `ALLOW_SELF_REGISTER`, `ENABLE_TELEMETRY`, `SINGLE_ACTIVE_TIMER`). **Per-user UI visibility** preferences are stored on the user record. With **`DEMO_MODE`**, the auto-created login is a standard **user** (no admin or settings access); see [`docs/deploy/RENDER.md`](docs/deploy/RENDER.md).
 
@@ -625,7 +625,7 @@ This starts:
 
 ### Privacy & Data Protection
 
-> **Telemetry**: TimeTracker can optionally send an anonymous install census ping (version/platform). Sharing is **opt-in** and off by default. No personal data is collected. Enable or disable via Admin → Usage statistics; leave `ENABLE_TELEMETRY` unset unless you need an ops override.
+> **Telemetry**: TimeTracker can send an anonymous install census ping (version/platform). Sharing is **on by default for new installs** (opt-out); disable anytime via Admin → Usage statistics. No personal data is collected. Leave `ENABLE_TELEMETRY` unset unless you need an ops override.
 
 **What we DON'T collect:**
 - ❌ Email addresses or usernames

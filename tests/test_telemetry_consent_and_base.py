@@ -1,5 +1,5 @@
 """
-Tests for opt-in install census client (schema v3).
+Tests for preference-gated install census client (schema v3).
 """
 
 from unittest.mock import MagicMock, patch
@@ -8,7 +8,7 @@ import pytest
 
 
 class TestConsentGate:
-    """Product analytics helpers are no-ops; census gated by opt-in."""
+    """Product analytics helpers are no-ops; census gated by sharing preference."""
 
     def test_send_analytics_event_is_noop(self):
         from app.telemetry.service import send_analytics_event
@@ -519,7 +519,7 @@ class TestInstallIdInPayloads:
 
 
 class TestSendCensusOnOptIn:
-    """Immediate census send after opt-in (bypasses telemetry_sent marker)."""
+    """Immediate census send after sharing is enabled (bypasses telemetry_sent marker)."""
 
     @patch("app.utils.telemetry.is_telemetry_enabled", return_value=True)
     @patch("app.config.analytics_defaults.has_census_configured", return_value=True)
@@ -607,7 +607,7 @@ class TestCensusConsentRoute:
             )
         assert response.status_code in (302, 303)
         assert installation_config.get_telemetry_preference() is True
-        assert installation_config.get_census_consent_version() == 2
+        assert installation_config.get_census_consent_version() == 3
         assert installation_config.needs_census_consent() is False
         mock_send.assert_called_once()
 
@@ -627,7 +627,7 @@ class TestCensusConsentRoute:
             )
         assert response.status_code in (302, 303)
         assert installation_config.get_telemetry_preference() is False
-        assert installation_config.get_census_consent_version() == 2
+        assert installation_config.get_census_consent_version() == 3
         assert installation_config.needs_census_consent() is False
         mock_send.assert_not_called()
 
@@ -664,7 +664,8 @@ class TestCensusConsentPromptVisibility:
         response = admin_authenticated_client.get("/")
         assert response.status_code == 200
         assert b"censusConsentRoot" in response.data
-        assert b"Share anonymous usage statistics" in response.data or b"Share anonymous stats" in response.data
+        assert b"Share anonymous stats" in response.data or b"anonymous usage statistics" in response.data
+        assert b"censusConsentSnoozed:v3" in response.data
 
     def test_non_admin_does_not_see_prompt(self, authenticated_client, installation_config, monkeypatch):
         monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
@@ -698,7 +699,21 @@ class TestCensusConsentPromptVisibility:
         response = admin_authenticated_client.get("/")
         assert response.status_code == 200
         assert b"censusConsentRoot" in response.data
-        assert b"censusConsentSnoozed:v2" in response.data
+        assert b"censusConsentSnoozed:v3" in response.data
+
+    def test_admin_sees_prompt_after_v2_decline(self, admin_authenticated_client, installation_config, monkeypatch):
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        installation_config._config = {
+            "setup_complete": True,
+            "telemetry_enabled": False,
+            "census_consent_version": 2,
+        }
+        installation_config._save_config()
+
+        response = admin_authenticated_client.get("/")
+        assert response.status_code == 200
+        assert b"censusConsentRoot" in response.data
+        assert b"censusConsentSnoozed:v3" in response.data
 
     def test_prompt_hidden_when_already_sharing(self, admin_authenticated_client, installation_config, monkeypatch):
         monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)

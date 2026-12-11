@@ -81,22 +81,22 @@ class TestInstallationConfig:
         # Initially not complete
         assert not installation_config.is_setup_complete()
 
-        # Mark as complete
-        installation_config.mark_setup_complete(telemetry_enabled=True)
+        # Mark as complete (default telemetry_enabled=True for opt-out)
+        installation_config.mark_setup_complete()
         assert installation_config.is_setup_complete()
         assert installation_config.get_telemetry_preference() is True
-        assert installation_config.get_census_consent_version() == 2
+        assert installation_config.get_census_consent_version() == 3
         assert not installation_config.needs_census_consent()
 
         # Verify persistence
         config2 = InstallationConfig()
         assert config2.is_setup_complete()
         assert config2.get_telemetry_preference() is True
-        assert config2.get_census_consent_version() == 2
+        assert config2.get_census_consent_version() == 3
 
     def test_telemetry_preference(self, installation_config):
         """Test telemetry preference management"""
-        # Default is False
+        # Missing key stays False so legacy/off installs do not silently enable
         assert installation_config.get_telemetry_preference() is False
 
         # Enable telemetry
@@ -224,17 +224,17 @@ class TestInstallationConfig:
 
         fresh.set_census_consent(True)
         assert fresh.get_telemetry_preference() is True
-        assert fresh.get_census_consent_version() == 2
+        assert fresh.get_census_consent_version() == 3
         assert fresh.needs_census_consent() is False
 
         with open(config_path, "r") as f:
             data = json.load(f)
         assert data["telemetry_enabled"] is True
-        assert data["census_consent_version"] == 2
+        assert data["census_consent_version"] == 3
         assert "census_consent_at" in data
 
     def test_v1_decline_needs_consent_after_version_bump(self, installation_config, temp_config_dir, monkeypatch):
-        """Prior opt-out stamped at consent v1 must be re-asked when version is 2."""
+        """Prior decline stamped at consent v1 must be re-asked when version is 3."""
         monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
         config_path = os.path.join(temp_config_dir, "installation.json")
         with open(config_path, "w") as f:
@@ -243,6 +243,22 @@ class TestInstallationConfig:
                     "setup_complete": True,
                     "telemetry_enabled": False,
                     "census_consent_version": 1,
+                },
+                f,
+            )
+        fresh = InstallationConfig()
+        assert fresh.needs_census_consent() is True
+
+    def test_v2_decline_needs_consent_after_opt_out_bump(self, installation_config, temp_config_dir, monkeypatch):
+        """Prior decline stamped at consent v2 must be re-asked after opt-out version 3."""
+        monkeypatch.delenv("ENABLE_TELEMETRY", raising=False)
+        config_path = os.path.join(temp_config_dir, "installation.json")
+        with open(config_path, "w") as f:
+            json.dump(
+                {
+                    "setup_complete": True,
+                    "telemetry_enabled": False,
+                    "census_consent_version": 2,
                 },
                 f,
             )

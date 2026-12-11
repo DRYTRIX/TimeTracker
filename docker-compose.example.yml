@@ -43,7 +43,7 @@ services:
       - ENABLE_METRICS=${ENABLE_METRICS:-true}
       - OTEL_METRICS_EXPORT_INTERVAL_MS=${OTEL_METRICS_EXPORT_INTERVAL_MS:-60000}
       - OTEL_DEBUG_LOGGING=${OTEL_DEBUG_LOGGING:-false}
-      # Leave ENABLE_TELEMETRY unset so Admin/setup preference applies (ops override: true|false).
+      # Leave ENABLE_TELEMETRY unset so Admin/setup preference applies (on by default for new setups; ops override: true|false).
       - TELE_SALT=${TELE_SALT:-}
       # AI helper (off by default; no Ollama in this compose — use external provider or root docker-compose --profile ai)
       - AI_ENABLED=${AI_ENABLED:-false}

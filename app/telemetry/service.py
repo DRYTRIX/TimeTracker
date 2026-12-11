@@ -1,7 +1,8 @@
 """
 Consent-aware install census client (Home Assistant–style).
 
-- Opt-in only: nothing is sent unless the admin enabled anonymous usage statistics.
+- Preference-gated: nothing is sent unless sharing is enabled (new installs
+  default on; Admin/setup can disable anytime).
 - Fixed JSON schema posted to the first-party census receiver (no Grafana/OTLP).
 - Detailed product event streaming is a no-op (local consent helpers retained).
 """
@@ -74,14 +75,14 @@ _AUTH_MODE_MAP = {
 
 
 def is_detailed_analytics_enabled() -> bool:
-    """Historical name: same opt-in gate as install census sharing."""
+    """Historical name: same preference gate as install census sharing."""
     from app.utils.telemetry import is_telemetry_enabled
 
     return is_telemetry_enabled()
 
 
 def is_census_enabled() -> bool:
-    """True when the admin opted in to share anonymous usage statistics."""
+    """True when anonymous usage statistics sharing is enabled."""
     from app.utils.telemetry import is_telemetry_enabled
 
     return is_telemetry_enabled()

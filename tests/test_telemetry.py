@@ -81,9 +81,9 @@ class TestTelemetryEnabled:
             with patch.dict(os.environ, {"ENABLE_TELEMETRY": value}):
                 assert is_telemetry_enabled() == expected
 
-    def test_telemetry_disabled_by_default(self):
-        """Test that telemetry is disabled by default"""
-        # Mock installation config to force fallback to environment variable
+    def test_telemetry_off_when_setup_incomplete_or_unavailable(self):
+        """Pre-setup / missing preference path does not phone home."""
+        # Mock installation config to force fallback when env is unset
         with patch("app.utils.telemetry.get_installation_config") as mock_config:
             mock_config.side_effect = Exception("Force fallback to env var")
             with patch.dict(os.environ, {}, clear=True):

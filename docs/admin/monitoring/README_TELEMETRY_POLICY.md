@@ -2,7 +2,7 @@
 
 ## Quick Summary
 
-- Telemetry / install census is **OPT-IN** (disabled by default)
+- Telemetry / install census is **OPT-OUT for new installs** (on by default; disable anytime)
 - Official builds may embed a **census URL** (public; no client secret)
 - You control sharing in setup and Admin → Usage statistics
 - **No PII** collected
@@ -10,9 +10,9 @@
 
 ## Policy Statement
 
-TimeTracker can share an anonymous install heartbeat with the project’s first-party census so maintainers understand how many installs are active, which versions run in the field, and coarse product-shape signals (scale buckets, stack enums, and a fixed feature allowlist). Sharing is **strictly opt-in**.
+TimeTracker can share an anonymous install heartbeat with the project’s first-party census so maintainers understand how many installs are active, which versions run in the field, and coarse product-shape signals (scale buckets, stack enums, and a fixed feature allowlist). New installs share by default; you can opt out during setup or later in Admin. Existing installs that previously declined are re-prompted once and are not auto-enabled.
 
-## What We Collect (only if you opt in)
+## What We Collect (only when sharing is enabled)
 
 ```
 ✅ schema_version (3), app (timetracker)
@@ -25,7 +25,7 @@ TimeTracker can share an anonymous install heartbeat with the project’s first-
 ✅ dims.db_backend — sqlite | postgres | mysql | other | unknown
 ✅ dims.runtime — Python major.minor (e.g. 3.12) or unknown
 ✅ dims.features — subset of invoicing | kanban | api | webhooks | reports | integrations
-✅ events: first_seen / daily heartbeat / upgraded (+ previous_version) / goodbye on opt-out
+✅ events: first_seen / daily heartbeat / upgraded (+ previous_version) / goodbye when sharing is turned off
 ✅ Undeclared keys are dropped on the client before send
 
 ❌ NO usernames, emails, or real names
@@ -40,9 +40,9 @@ TimeTracker can share an anonymous install heartbeat with the project’s first-
 ## How It Works
 
 1. Release builds may embed `CENSUS_URL` (injected at build time).
-2. When you opt in, the server `POST`s a fixed JSON schema to `{CENSUS_URL}/v1/ping`.
+2. When sharing is enabled, the server `POST`s a fixed JSON schema to `{CENSUS_URL}/v1/ping`.
 3. The exact payload is written to the application log on send.
-4. Opting out sends a best-effort `goodbye`, then stops all further census pings.
+4. Turning sharing off sends a best-effort `goodbye`, then stops all further census pings.
 5. Dim helpers fail open: if counting users or reading config fails, that field is sent as `"unknown"` (features omit the failed check) and the ping still proceeds.
 
 Operator-owned OpenTelemetry (`OTEL_EXPORTER_OTLP_*`) is separate and only talks to **your** collector.
@@ -55,7 +55,7 @@ Operator-owned OpenTelemetry (`OTEL_EXPORTER_OTLP_*`) is separate and only talks
 
 ## GDPR
 
-- Consent-based (opt-in)
+- Consent-based (opt-out for new installs; re-consent for prior declines)
 - Data minimization (fixed schema; enums/buckets only for scale; allowlisted features)
 - Right to withdraw (disable anytime; `goodbye` then silence)
 - Transparency (documented + logged payloads)

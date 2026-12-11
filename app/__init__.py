@@ -1011,7 +1011,7 @@ def create_app(config=None):
     analytics_config = get_analytics_config()
 
     if has_census_configured():
-        app.logger.info("Install census URL configured (opt-in anonymous usage statistics via admin)")
+        app.logger.info("Install census URL configured (anonymous usage statistics via Admin preference)")
     else:
         app.logger.info("Install census URL not configured in this build")
 
