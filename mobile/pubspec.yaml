@@ -31,7 +31,7 @@ dependencies:
 
   # Notifications
   flutter_local_notifications: ^23.0.4
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
   # Optional FCM for idle "Still working?" wake-up (Issue #722). Requires
   # google-services.json / GoogleService-Info.plist when building with Firebase.
   firebase_core: ^5.2.0
