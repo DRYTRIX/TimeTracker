@@ -108,3 +108,7 @@ icalendar==7.3.2
 # Redis for caching
 redis==8.2.0
 hiredis==3.5.0
+
+# LiteLLM SDK for the AI helper's "litellm" provider (Bedrock, Vertex, Azure, ... by model string)
+# litellm>=1.98 needs boto3, whose botocore caps python-dateutil<3, so 1.97.x is the line that resolves here.
+litellm>=1.97.0,<1.98.0
