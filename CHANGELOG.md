@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stripe Checkout on API 2026-09-30.endive** — Invoice Checkout Sessions send `allowed_payment_method_types: ["card"]` instead of `payment_method_types`, which Stripe removed in that API version (the pinned `stripe==17.1.0` uses `2026-11-18.endive`). Checkout stays card-only.
 - **Top bar menus open again** — The user, language and More tools menus did nothing when clicked since the sidebar rework in 5.24.0, because the click handler only matched buttons inside the sidebar. They now open with the sidebar expanded or collapsed, and no longer close an open sidebar section.
 
 ## [5.24.1] - 2026-12-11

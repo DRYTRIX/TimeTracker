@@ -77,6 +77,23 @@ def test_stripe_checkout_amount_for_three_decimal_currency():
     assert _create_stripe_checkout("KWD", "12.50") == 12500
 
 
+def test_stripe_checkout_limits_payment_methods_to_card():
+    # API 2026-09-30.endive removed `payment_method_types`; `allowed_payment_method_types` replaces it.
+    provider = StripeProvider({"api_key": "sk_test"}, is_test_mode=True)
+    session = SimpleNamespace(id="cs_test_1", url="https://checkout.stripe.test/cs_test_1")
+    with patch("stripe.checkout.Session.create", return_value=session) as create:
+        provider.create_checkout_session(
+            invoice_id=1,
+            amount=Decimal("19.99"),
+            currency="EUR",
+            success_url="https://example.com/success",
+            cancel_url="https://example.com/cancel",
+        )
+    kwargs = create.call_args.kwargs
+    assert kwargs["allowed_payment_method_types"] == ["card"]
+    assert "payment_method_types" not in kwargs
+
+
 def _stripe_webhook_amount(currency, amount_total):
     event = {
         "type": "checkout.session.completed",
