@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Census opt-out default** — New installs share anonymous usage statistics by default (setup checkbox checked; uncheck to opt out). Consent version bumped to **3** so admins on installs that previously declined (or never answered) see the re-consent card once; already-sharing installs are not prompted and prior declines are not auto-enabled. Disable anytime under Admin → Usage statistics; `ENABLE_TELEMETRY` remains an ops override / kill-switch.
 
+### Fixed
+
+- **Top bar menus open again** — The user, language and More tools menus did nothing when clicked since the sidebar rework in 5.24.0, because the click handler only matched buttons inside the sidebar. They now open with the sidebar expanded or collapsed, and no longer close an open sidebar section.
+
 ## [5.24.1] - 2026-12-11
 ### Fixed
 
