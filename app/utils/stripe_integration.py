@@ -137,7 +137,7 @@ class StripeIntegration:
             amount_cents = to_stripe_amount(amount, currency)
 
             session_data = {
-                "payment_method_types": ["card"],
+                "allowed_payment_method_types": ["card"],
                 "line_items": [
                     {
                         "price_data": {
