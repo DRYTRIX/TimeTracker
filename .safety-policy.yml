@@ -17,4 +17,11 @@ security:
     SFTY-20261008-90293:
       reason: APScheduler MemoryJobStore only; no fixed 3.x release available
       expires: '2027-05-01'
+    # CVE-2026-114612 / SFTY-20261027-58139: LiteLLM proxy privilege escalation.
+    # TimeTracker only uses the SDK (litellm.completion), never the proxy.
+    # Fix versions (>=1.100.4) need boto3/botocore which caps python-dateutil<3
+    # while we pin python-dateutil==4.0.0. Same ignore as pip-audit-ignore.txt.
+    SFTY-20261027-58139:
+      reason: LiteLLM SDK only (no proxy); fix needs botocore allowing dateutil 4
+      expires: '2027-06-01'
   continue-on-vulnerability-error: false

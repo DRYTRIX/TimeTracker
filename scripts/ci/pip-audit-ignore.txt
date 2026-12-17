@@ -5,3 +5,10 @@
 # protobuf<5.0, while the fix versions are >=5.29.6. Clear by upgrading
 # the OpenTelemetry stack to a release that allows protobuf 5+.
 PYSEC-2026-1805
+#
+# CVE-2026-114612 / GHSA-7hp6-4w63-5g45 (litellm): privilege escalation in the
+# LiteLLM proxy server (API-key flow + MCP stdio endpoint). TimeTracker only
+# calls the SDK (litellm.completion) and never runs the proxy. The fix versions
+# (>=1.100.4) need boto3, whose botocore caps python-dateutil<3 while we pin
+# python-dateutil==4.0.0. Clear by bumping litellm once botocore allows dateutil 4.
+CVE-2026-114612
