@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **LiteLLM AI helper provider** — Admin → Settings can select LiteLLM so the AI helper reaches Bedrock, Vertex AI, Azure, Anthropic and other backends via a provider-prefixed model string (`bedrock/...`, `vertex_ai/...`, …). Leave the base URL blank to call the provider directly (using server env vars) or point it at a LiteLLM proxy.
+
 ### Changed
 
 - **Census opt-out default** — New installs share anonymous usage statistics by default (setup checkbox checked; uncheck to opt out). Consent version bumped to **3** so admins on installs that previously declined (or never answered) see the re-consent card once; already-sharing installs are not prompted and prior declines are not auto-enabled. Disable anytime under Admin → Usage statistics; `ENABLE_TELEMETRY` remains an ops override / kill-switch.
