@@ -12,6 +12,18 @@ REPORT="${REPORT_DIR}/safety-report.json"
 # Keep in sync with requirements-test.txt
 SAFETY_VERSION="3.8.1"
 
+PYTHON="${PYTHON:-}"
+if [[ -z "${PYTHON}" ]]; then
+  if command -v python3 >/dev/null 2>&1; then
+    PYTHON=python3
+  elif command -v python >/dev/null 2>&1; then
+    PYTHON=python
+  else
+    echo "error: python3 or python is required" >&2
+    exit 127
+  fi
+fi
+
 TMP_BASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 VENV_DIR="$(mktemp -d "${TMP_BASE}/safety-venv.XXXXXX")"
 cleanup() {
@@ -20,7 +32,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "🔍 Safety ${SAFETY_VERSION}: requirements.txt (isolated venv)"
-python -m venv "${VENV_DIR}"
+"${PYTHON}" -m venv "${VENV_DIR}"
 # shellcheck disable=SC1091
 source "${VENV_DIR}/bin/activate"
 python -m pip install --quiet --upgrade pip
@@ -33,7 +45,7 @@ deactivate
 
 if [[ -f "${REPORT}" ]]; then
   # Sanitize with the project interpreter (script has no Safety dependency).
-  python "${ROOT}/scripts/ci/sanitize_safety_report.py" "${REPORT}" "${ROOT}"
+  "${PYTHON}" "${ROOT}/scripts/ci/sanitize_safety_report.py" "${REPORT}" "${ROOT}"
 fi
 
 exit "${EC}"
