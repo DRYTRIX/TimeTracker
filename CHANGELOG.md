@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Changed
+
+- **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
 
 ## [5.25.0] - 2026-12-18
 ### Added
