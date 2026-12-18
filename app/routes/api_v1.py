@@ -1681,6 +1681,7 @@ def update_quote(quote_id):
             db.session.add(item)
 
         quote.calculate_totals()
+        quote.invalidate_approval()
         db.session.commit()
 
     return jsonify({"message": "Quote updated successfully", "quote": quote.to_dict()}), 200

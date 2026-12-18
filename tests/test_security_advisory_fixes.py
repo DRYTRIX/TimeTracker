@@ -13,6 +13,16 @@ from app.utils.role_assignment import filter_assignable_roles, user_can_assign_r
 from app.utils.safe_template_render import SecurityError, render_sandboxed_string
 
 
+def test_team_chat_safe_serve_mimetype_blocks_html_inline():
+    """GHSA-6358: never serve text/html or unknown types inline on preview."""
+    from app.routes.team_chat import _safe_serve_mimetype
+
+    assert _safe_serve_mimetype("payload.txt") == "application/octet-stream"
+    assert _safe_serve_mimetype("payload.html") == "application/octet-stream"
+    assert _safe_serve_mimetype("photo.png").startswith("image/")
+    assert _safe_serve_mimetype("doc.pdf") == "application/pdf"
+
+
 def test_passwordless_only_for_none_auth_method():
     assert allows_passwordless_login("none") is True
     assert allows_passwordless_login("saml") is False

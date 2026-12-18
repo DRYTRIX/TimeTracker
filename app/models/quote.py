@@ -319,6 +319,24 @@ class Quote(db.Model):
         self.rejection_reason = reason
         self.updated_at = local_now()
 
+    def invalidate_approval(self):
+        """Clear approval after material edits so the quote must be re-approved.
+
+        When a draft quote that requires approval is changed (items, prices,
+        tax, discounts, etc.), any prior approval or pending request is no
+        longer valid. Reset to pending and clear approver metadata so send
+        cannot proceed under a stale approval.
+        """
+        if not self.requires_approval:
+            return False
+        if self.approval_status not in ("approved", "pending"):
+            return False
+        self.approval_status = "pending"
+        self.approved_by = None
+        self.approved_at = None
+        self.updated_at = local_now()
+        return True
+
     def accept(self, user_id, project_id=None):
         """Accept the quote and optionally link to a project"""
         if not self.can_be_accepted:

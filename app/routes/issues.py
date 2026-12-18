@@ -19,6 +19,39 @@ from app.utils.scope_filter import get_accessible_project_and_client_ids_for_use
 issues_bp = Blueprint("issues", __name__)
 
 
+def _require_issue_access(issue, *, edit=False):
+    """Return None if access is allowed, or a redirect Response if denied.
+
+    Non-admin users need either the view_all_issues (or edit_all_issues for
+    edit=True) permission, or must be assigned to / have project/client access
+    to the issue.
+    """
+    if current_user.is_admin:
+        return None
+
+    perm = "edit_all_issues" if edit else "view_all_issues"
+    has_perm = current_user.has_permission(perm) if hasattr(current_user, "has_permission") else False
+    if has_perm:
+        return None
+
+    has_access = False
+    if issue.assigned_to == current_user.id:
+        has_access = True
+    else:
+        accessible_project_ids, accessible_client_ids = get_accessible_project_and_client_ids_for_user(
+            current_user.id
+        )
+        has_access = (issue.project_id and issue.project_id in accessible_project_ids) or (
+            issue.client_id and issue.client_id in accessible_client_ids
+        )
+
+    if not has_access:
+        msg = _("You do not have permission to edit this issue.") if edit else _("You do not have permission to view this issue.")
+        flash(msg, "error")
+        return redirect(url_for("issues.list_issues"))
+    return None
+
+
 @issues_bp.route("/issues")
 @login_required
 @module_enabled("issues")
@@ -245,30 +278,9 @@ def view_issue(issue_id):
     """View a specific issue"""
     issue = Issue.query.get_or_404(issue_id)
 
-    # Check permissions - non-admin users can only view issues they have access to
-    if not current_user.is_admin:
-        has_view_all_issues = (
-            current_user.has_permission("view_all_issues") if hasattr(current_user, "has_permission") else False
-        )
-        if not has_view_all_issues:
-            # Check if user has access to this issue
-            has_access = False
-
-            # Check if assigned to user
-            if issue.assigned_to == current_user.id:
-                has_access = True
-            else:
-                # Check if user has access through projects or clients
-                accessible_project_ids, accessible_client_ids = get_accessible_project_and_client_ids_for_user(
-                    current_user.id
-                )
-                has_access = (issue.project_id and issue.project_id in accessible_project_ids) or (
-                    issue.client_id and issue.client_id in accessible_client_ids
-                )
-
-            if not has_access:
-                flash(_("You do not have permission to view this issue."), "error")
-                return redirect(url_for("issues.list_issues"))
+    denied = _require_issue_access(issue, edit=False)
+    if denied:
+        return denied
 
     # Get related tasks if project is set
     related_tasks = []
@@ -303,27 +315,9 @@ def edit_issue(issue_id):
     """Edit an issue"""
     issue = Issue.query.get_or_404(issue_id)
 
-    # Check permissions - non-admin users can only edit issues they have access to
-    if not current_user.is_admin:
-        has_edit_all_issues = (
-            current_user.has_permission("edit_all_issues") if hasattr(current_user, "has_permission") else False
-        )
-        if not has_edit_all_issues:
-            # Check if user has access to this issue (same logic as view_issue)
-            has_access = False
-            if issue.assigned_to == current_user.id:
-                has_access = True
-            else:
-                accessible_project_ids, accessible_client_ids = get_accessible_project_and_client_ids_for_user(
-                    current_user.id
-                )
-                has_access = (issue.project_id and issue.project_id in accessible_project_ids) or (
-                    issue.client_id and issue.client_id in accessible_client_ids
-                )
-
-            if not has_access:
-                flash(_("You do not have permission to edit this issue."), "error")
-                return redirect(url_for("issues.view_issue", issue_id=issue_id))
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
 
     if request.method == "POST":
         title = request.form.get("title", "").strip()
@@ -392,6 +386,9 @@ def edit_issue(issue_id):
 def link_task(issue_id):
     """Link an issue to an existing task"""
     issue = Issue.query.get_or_404(issue_id)
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
     task_id = request.form.get("task_id", type=int)
 
     if not task_id:
@@ -413,6 +410,9 @@ def link_task(issue_id):
 def create_task_from_issue(issue_id):
     """Create a new task from an issue"""
     issue = Issue.query.get_or_404(issue_id)
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
     project_id = request.form.get("project_id", type=int)
     assigned_to = request.form.get("assigned_to", type=int) or None
 
@@ -439,6 +439,9 @@ def create_task_from_issue(issue_id):
 def update_status(issue_id):
     """Update issue status"""
     issue = Issue.query.get_or_404(issue_id)
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
     status = request.form.get("status", "")
 
     if not status:
@@ -474,6 +477,9 @@ def update_status(issue_id):
 def assign_issue(issue_id):
     """Assign issue to a user"""
     issue = Issue.query.get_or_404(issue_id)
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
     user_id = request.form.get("user_id", type=int) or None
 
     try:
@@ -491,6 +497,9 @@ def assign_issue(issue_id):
 def update_priority(issue_id):
     """Update issue priority"""
     issue = Issue.query.get_or_404(issue_id)
+    denied = _require_issue_access(issue, edit=True)
+    if denied:
+        return denied
     priority = request.form.get("priority", "")
 
     if not priority:

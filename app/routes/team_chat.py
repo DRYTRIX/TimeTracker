@@ -600,7 +600,7 @@ def api_upload_attachments(channel_id):
             current_app.logger.error("Failed to save file %s: %s", filename, e)
             return jsonify({"error": _("Server error: Could not save file")}), 500
 
-        mime_type = file.mimetype or mimetypes.guess_type(original_filename)[0]
+        mime_type = mimetypes.guess_type(original_filename)[0] or "application/octet-stream"
         storage_path = os.path.join(UPLOAD_FOLDER, filename).replace("\\", "/")
         uploaded.append(
             {
@@ -673,6 +673,22 @@ def download_attachment(channel_id, message_id):
     return send_file(file_path, as_attachment=True, download_name=message.attachment_filename)
 
 
+_INLINE_SAFE_MIME_PREFIXES = ("image/", "application/pdf")
+
+
+def _safe_serve_mimetype(filename, stored_mime=None):
+    """Return a safe mimetype derived from the filename extension only.
+
+    The client-supplied mime_type is ignored to prevent XSS via crafted
+    Content-Type headers. Only image/* and application/pdf are served inline;
+    everything else becomes application/octet-stream so browsers download it.
+    """
+    guessed = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    if any(guessed.startswith(p) for p in _INLINE_SAFE_MIME_PREFIXES):
+        return guessed
+    return "application/octet-stream"
+
+
 def _serve_attachment(channel_id, attachment_id, *, as_attachment: bool):
     att = ChatAttachment.query.get_or_404(attachment_id)
     message = att.message
@@ -688,9 +704,12 @@ def _serve_attachment(channel_id, attachment_id, *, as_attachment: bool):
         return jsonify({"error": _("File not found")}), 404
     if not os.path.exists(file_path):
         return jsonify({"error": _("File not found")}), 404
+    safe_mime = _safe_serve_mimetype(att.filename, att.mime_type)
+    # For non-safe types, force download regardless of caller preference
+    force_download = as_attachment or safe_mime == "application/octet-stream"
     return send_file(
         file_path,
-        as_attachment=as_attachment,
+        as_attachment=force_download,
         download_name=att.filename,
-        mimetype=att.mime_type,
+        mimetype=safe_mime,
     )

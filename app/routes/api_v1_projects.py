@@ -18,6 +18,30 @@ from app.utils.api_responses import (
 api_v1_projects_bp = Blueprint("api_v1_projects", __name__, url_prefix="/api/v1")
 
 
+def require_project_access(project_id, *, edit=False):
+    """Return (project, None) when access is allowed, or (None, response) when denied.
+
+    When *edit* is True, the caller must also have edit rights on the project
+    (is admin, has edit_projects permission, or is the project creator with the
+    appropriate API token scope). Access-only checks only verify that the user
+    can see the project.
+    """
+    from app.models import Project
+    from app.utils.scope_filter import user_can_access_project
+
+    project = Project.query.get(project_id)
+    if not project:
+        return None, not_found_response("Project", project_id)
+    if not user_can_access_project(g.api_user, project_id):
+        return None, forbidden_response("You do not have access to this project")
+    if edit:
+        from app.utils.permissions import user_can_edit_project
+
+        if not user_can_edit_project(g.api_user, project):
+            return None, forbidden_response("You do not have permission to edit this project")
+    return project, None
+
+
 @api_v1_projects_bp.route("/projects", methods=["GET"])
 @require_api_token("read:projects")
 def list_projects():
@@ -293,16 +317,13 @@ def list_project_rate_overrides(project_id):
 def create_project_rate_override(project_id):
     """Create a rate override for a project."""
     from app import db
-    from app.models import Project, RateOverride, User
+    from app.models import RateOverride, User
     from app.utils.db import safe_commit
     from app.utils.rate_override_validation import validate_rate_override_fields
-    from app.utils.scope_filter import user_can_access_project
 
-    project = Project.query.get(project_id)
-    if not project:
-        return not_found_response("Project", project_id)
-    if not user_can_access_project(g.api_user, project_id):
-        return forbidden_response("You do not have access to this project")
+    project, err = require_project_access(project_id, edit=True)
+    if err:
+        return err
 
     data = request.get_json() or {}
     user_id, user_err = _parse_optional_user_id(data)
@@ -356,13 +377,13 @@ def update_rate_override(override_id):
     from app.models import RateOverride, User
     from app.utils.db import safe_commit
     from app.utils.rate_override_validation import validate_rate_override_fields
-    from app.utils.scope_filter import user_can_access_project
 
     override = RateOverride.query.get(override_id)
     if not override:
         return not_found_response("RateOverride", override_id)
-    if not user_can_access_project(g.api_user, override.project_id):
-        return forbidden_response("You do not have access to this project")
+    _, err = require_project_access(override.project_id, edit=True)
+    if err:
+        return err
 
     data = request.get_json() or {}
     if "user_id" in data:
@@ -405,13 +426,13 @@ def delete_rate_override(override_id):
     from app import db
     from app.models import RateOverride
     from app.utils.db import safe_commit
-    from app.utils.scope_filter import user_can_access_project
 
     override = RateOverride.query.get(override_id)
     if not override:
         return not_found_response("RateOverride", override_id)
-    if not user_can_access_project(g.api_user, override.project_id):
-        return forbidden_response("You do not have access to this project")
+    _, err = require_project_access(override.project_id, edit=True)
+    if err:
+        return err
 
     db.session.delete(override)
     if not safe_commit("api_delete_rate_override", {"override_id": override_id}):
