@@ -44,7 +44,8 @@ def is_telemetry_enabled() -> bool:
 
     When ``ENABLE_TELEMETRY`` is set in the environment (tests/ops override or
     kill-switch), that value wins. When unset, use the Admin/setup preference
-    from installation config (off by default).
+    from installation config (new installs default on; missing preference stays
+    off until consent is answered).
     """
     # Environment variable takes precedence for tests/CI and explicit overrides
     env_value = os.getenv("ENABLE_TELEMETRY")
@@ -63,7 +64,7 @@ def is_telemetry_enabled() -> bool:
     except Exception:
         pass
 
-    # Default disabled if not explicitly enabled
+    # No phone-home before setup completes or when preference is unset
     return False
 
 
@@ -78,7 +79,7 @@ except Exception:
 
 def send_telemetry_ping(event_type: str = "install", extra_data: Optional[dict] = None) -> bool:
     """
-    Send an opt-in install census ping.
+    Send an install census ping when sharing is enabled.
 
     ``install`` maps to first_seen (idempotent); other types map to heartbeat.
     ``extra_data`` is ignored for the fixed census schema (kept for API compat).
@@ -106,7 +107,7 @@ def send_install_ping() -> bool:
 
 def send_census_on_opt_in() -> bool:
     """
-    Send census events immediately after the admin opts in.
+    Send census events immediately after sharing is enabled.
 
     Tries first_seen (idempotent), then upgraded-if-needed, then always a
     heartbeat so the install appears in the census without waiting for the
@@ -130,7 +131,7 @@ def send_census_on_opt_in() -> bool:
 
 
 def send_update_ping(old_version: str, new_version: str) -> bool:
-    """Send an upgraded census event when the app version changes (opt-in)."""
+    """Send an upgraded census event when the app version changes (when sharing)."""
     if not is_telemetry_enabled():
         return False
     try:

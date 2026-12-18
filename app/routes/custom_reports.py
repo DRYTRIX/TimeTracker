@@ -335,18 +335,31 @@ def generate_report_data(config, user_id=None):
         custom_field_filter = filters.get("custom_field_filter")  # e.g., {"salesman": "MM"}
 
         if unpaid_only:
-            # Use unpaid hours service
-            # Only filter by user_id if explicitly specified in filters, not by default
-            # This allows admins to see all unpaid entries globally
+            # Scope unpaid entries like unpaid_hours_report: non-admins without
+            # view_all_time_entries only see their own entries / allowed projects.
+            requesting_user = User.query.get(user_id) if user_id else None
+            can_view_all = bool(
+                requesting_user
+                and (requesting_user.is_admin or requesting_user.has_permission("view_all_time_entries"))
+            )
+            filter_user_id = filters.get("user_id") if can_view_all else user_id
+
             unpaid_service = UnpaidHoursService()
             entries = unpaid_service.get_unpaid_time_entries(
                 start_date=start_dt,
                 end_date=end_dt,
                 project_id=filters.get("project_id"),
                 client_id=filters.get("client_id"),
-                user_id=filters.get("user_id"),  # Only use if explicitly specified
+                user_id=filter_user_id,
                 custom_field_filter=custom_field_filter,
             )
+            if requesting_user and not can_view_all:
+                from app.utils.scope_filter import get_allowed_project_ids
+
+                allowed_project_ids = get_allowed_project_ids(requesting_user)
+                if allowed_project_ids is not None:
+                    allowed = set(allowed_project_ids or [])
+                    entries = [e for e in entries if e.project_id in allowed]
         else:
             # Standard query
             query = TimeEntry.query.filter(

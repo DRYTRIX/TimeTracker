@@ -16,8 +16,8 @@ from typing import Dict, Optional
 
 # Bump when the meaning of census/telemetry consent changes and existing
 # installs should be asked again (e.g. always-on base telemetry -> opt-in census,
-# or a deliberate re-ask of installs that previously declined).
-CENSUS_CONSENT_VERSION = 2
+# opt-in -> opt-out default, or a deliberate re-ask of installs that previously declined).
+CENSUS_CONSENT_VERSION = 3
 
 
 class InstallationConfig:
@@ -88,8 +88,8 @@ class InstallationConfig:
         """
         Get or generate a random installation UUID for telemetry.
 
-        Used for base_telemetry and (when opt-in) as install-level identity in
-        detailed analytics. Not derived from hostname or other identifying data.
+        Used for base_telemetry and (when sharing is enabled) as install-level
+        identity in detailed analytics. Not derived from hostname or other identifying data.
         """
         if "install_id" not in self._config:
             self._config["install_id"] = str(uuid_module.uuid4())
@@ -108,8 +108,12 @@ class InstallationConfig:
         """Check if initial setup is complete"""
         return self._config.get("setup_complete", False)
 
-    def mark_setup_complete(self, telemetry_enabled: bool = False):
-        """Mark initial setup as complete and stamp current census consent version."""
+    def mark_setup_complete(self, telemetry_enabled: bool = True):
+        """Mark initial setup as complete and stamp current census consent version.
+
+        New installs default to sharing on (opt-out); pass False when the admin
+        unchecks the setup wizard box.
+        """
         self._config["setup_complete"] = True
         self._config["telemetry_enabled"] = telemetry_enabled
         self._config["setup_completed_at"] = str(datetime.now())
@@ -161,7 +165,7 @@ class InstallationConfig:
 
     def set_census_consent(self, enabled: bool) -> None:
         """
-        Record census opt-in/out and stamp the current consent version.
+        Record census share preference and stamp the current consent version.
 
         Writes telemetry_enabled, census_consent_version, and census_consent_at.
         """
@@ -173,7 +177,7 @@ class InstallationConfig:
     def needs_census_consent(self) -> bool:
         """
         True when this install completed setup under an older consent model
-        (or a prior decline) and has not yet answered the current census opt-in
+        (or a prior decline) and has not yet answered the current census consent
         prompt while sharing is still off.
 
         Suppressed when ENABLE_TELEMETRY is set in the environment (tests/ops override),

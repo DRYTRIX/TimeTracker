@@ -72,3 +72,21 @@ def test_kanban_columns(client, api_token):
     # delete
     r = client.delete(f"/api/v1/kanban/columns/{col_id}", headers=_auth(api_token))
     assert r.status_code == 200
+
+
+def test_kanban_columns_require_manage_kanban(client, app):
+    """Regular users with write:tasks must not manage global kanban columns."""
+    u = User(username="kbregular", email="kbreg@example.com", role="user")
+    u.is_active = True
+    db.session.add(u)
+    db.session.commit()
+    token, plain = ApiToken.create_token(user_id=u.id, name="User Tok", scopes="read:tasks,write:tasks")
+    db.session.add(token)
+    db.session.commit()
+
+    r = client.post(
+        "/api/v1/kanban/columns",
+        headers=_auth(plain),
+        json={"key": "revalidate_pwn", "label": "Unauthorized Global Column"},
+    )
+    assert r.status_code == 403

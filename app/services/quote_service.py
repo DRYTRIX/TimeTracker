@@ -241,6 +241,16 @@ class QuoteService:
             quote.tax_rate = kwargs["tax_rate"]
         if "valid_until" in kwargs:
             quote.valid_until = kwargs["valid_until"]
+        if "discount_type" in kwargs:
+            quote.discount_type = kwargs["discount_type"]
+        if "discount_amount" in kwargs:
+            quote.discount_amount = kwargs["discount_amount"]
+        if "discount_reason" in kwargs:
+            quote.discount_reason = kwargs["discount_reason"]
+        if "payment_terms" in kwargs:
+            quote.payment_terms = kwargs["payment_terms"]
+
+        quote.invalidate_approval()
 
         if not safe_commit("update_quote", {"quote_id": quote_id, "user_id": user_id}):
             return {

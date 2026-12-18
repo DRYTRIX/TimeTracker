@@ -393,8 +393,10 @@ class Config:
     # AI helper (server-side provider configuration; keys are never sent to clients)
     AI_ENABLED = os.getenv("AI_ENABLED", "false").lower() == "true"
     AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama").strip().lower()
-    AI_BASE_URL = os.getenv("AI_BASE_URL", "http://127.0.0.1:11434").strip()
-    AI_MODEL = os.getenv("AI_MODEL", "llama3.1").strip()
+    # LiteLLM routes by model string and calls the upstream directly unless a proxy URL is set,
+    # so it gets no Ollama defaults.
+    AI_BASE_URL = os.getenv("AI_BASE_URL", "" if AI_PROVIDER == "litellm" else "http://127.0.0.1:11434").strip()
+    AI_MODEL = os.getenv("AI_MODEL", "" if AI_PROVIDER == "litellm" else "llama3.1").strip()
     AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
     AI_TIMEOUT_SECONDS = max(1, int(os.getenv("AI_TIMEOUT_SECONDS", "30")))
     AI_CONTEXT_LIMIT = max(5, int(os.getenv("AI_CONTEXT_LIMIT", "40")))

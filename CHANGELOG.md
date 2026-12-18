@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.25.0] - 2026-12-18
+### Added
+
+- **Atlas Cloud AI helper provider** — Added `atlascloud` as a named AI provider option (OpenAI-compatible endpoint, Bearer-token auth). Select it in Admin → System Settings → AI Helper or set `AI_PROVIDER=atlascloud` with `AI_BASE_URL=https://api.atlascloud.ai`.
+- **LiteLLM AI helper provider** — Admin → Settings can select LiteLLM so the AI helper reaches Bedrock, Vertex AI, Azure, Anthropic and other backends via a provider-prefixed model string (`bedrock/...`, `vertex_ai/...`, …). Leave the base URL blank to call the provider directly (using server env vars) or point it at a LiteLLM proxy.
+
+### Changed
+
+- **Census opt-out default** — New installs share anonymous usage statistics by default (setup checkbox checked; uncheck to opt out). Consent version bumped to **3** so admins on installs that previously declined (or never answered) see the re-consent card once; already-sharing installs are not prompted and prior declines are not auto-enabled. Disable anytime under Admin → Usage statistics; `ENABLE_TELEMETRY` remains an ops override / kill-switch.
+
+### Fixed
+
+- **Stripe Checkout on API 2026-09-30.endive** — Invoice Checkout Sessions send `allowed_payment_method_types: ["card"]` instead of `payment_method_types`, which Stripe removed in that API version (the pinned `stripe==17.1.0` uses `2026-11-18.endive`). Checkout stays card-only.
+- **Top bar menus open again** — The user, language and More tools menus did nothing when clicked since the sidebar rework in 5.24.0, because the click handler only matched buttons inside the sidebar. They now open with the sidebar expanded or collapsed, and no longer close an open sidebar section.
+
+## [5.24.1] - 2026-12-11
+### Fixed
+
+- **Security advisories (authz / fail-closed)** — Task report and Excel export honor `view_all_time_entries` and project scope; report builder unpaid filter is scoped; project sub-pages and recurring-cost / time-entry APIs enforce project access; Kanban column mutations require `manage_kanban`; CRM deal/lead/activity lists default to the caller's ownership; reserved `ADMIN_USERNAMES` cannot be claimed via user edit; PayPal webhooks fail closed when verification is unconfigured; open redirect via control characters / `%09` in `next` is rejected.
+
 ## [5.24.0] - 2026-12-06
 ### Added
 

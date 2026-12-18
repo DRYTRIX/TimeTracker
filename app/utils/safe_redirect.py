@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Optional, Sequence
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from flask import redirect, request, url_for
 from werkzeug.wrappers import Response
@@ -79,9 +79,15 @@ def is_safe_relative_url(next_url: Optional[str]) -> bool:
     Return True if next_url is a same-origin relative path (not protocol-relative).
 
     Rejects empty values, absolute URLs, protocol-relative URLs (//evil.com),
-    and backslash tricks (/\\evil.com).
+    backslash tricks (/\\evil.com), and control characters (e.g. tab) that
+    Werkzeug/Flask strip when building Location headers (open redirect).
     """
     if not next_url or not isinstance(next_url, str):
+        return False
+    # Reject control characters before strip/other checks (GHSA-q4q5-82pr-53rv).
+    # Also decode percent-escapes so /%09/evil.com cannot bypass the check.
+    decoded = unquote(next_url)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in decoded):
         return False
     candidate = next_url.strip()
     if not candidate.startswith("/") or candidate.startswith("//") or candidate.startswith("/\\"):

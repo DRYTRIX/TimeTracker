@@ -10,6 +10,19 @@ from app import db, log_event, track_event
 from app.models import Comment, CommentAttachment, Project, Quote, Task
 from app.utils.db import safe_commit
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.scope_filter import get_allowed_project_ids, user_can_access_project
+
+
+def _comment_project_id(comment):
+    """Return the project_id that governs access to *comment*, or None."""
+    if comment.project_id:
+        return comment.project_id
+    if comment.task_id and comment.task:
+        return comment.task.project_id
+    if comment.quote_id and comment.quote:
+        return comment.quote.project_id
+    return None
+
 
 comments_bp = Blueprint("comments", __name__)
 
@@ -262,6 +275,9 @@ def get_comment(comment_id):
     """API endpoint to get a single comment"""
     try:
         comment = Comment.query.get_or_404(comment_id)
+        pid = _comment_project_id(comment)
+        if pid and not user_can_access_project(current_user, pid):
+            return jsonify({"error": "Access denied"}), 403
         return jsonify({"success": True, "comment": comment.to_dict()})
 
     except Exception:
@@ -276,7 +292,8 @@ def get_recent_comments():
     limit = request.args.get("limit", 10, type=int)
 
     try:
-        comments = Comment.get_recent_comments(limit)
+        allowed_ids = get_allowed_project_ids(current_user)
+        comments = Comment.get_recent_comments(limit, allowed_project_ids=allowed_ids)
         return jsonify({"success": True, "comments": [comment.to_dict() for comment in comments]})
 
     except Exception:

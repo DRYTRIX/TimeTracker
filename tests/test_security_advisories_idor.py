@@ -6,6 +6,7 @@ import os
 import tempfile
 import uuid
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -13,8 +14,34 @@ import pytest
 pytestmark = [pytest.mark.api, pytest.mark.integration]
 
 from app import create_app, db
-from app.models import ApiToken, Client, Contact, Invoice, Project, RecurringInvoice, Task, User
+from app.models import (
+    ApiToken,
+    Client,
+    Comment,
+    Contact,
+    Deal,
+    Invoice,
+    Issue,
+    Lead,
+    Project,
+    Quote,
+    RateOverride,
+    RecurringInvoice,
+    Role,
+    Settings,
+    Task,
+    User,
+    UserClient,
+)
 from app.models.expense_gps import MileageTrack
+
+
+def _enable_modules(*module_ids):
+    settings = Settings.get_settings()
+    disabled = list(settings.disabled_module_ids or [])
+    settings.disabled_module_ids = [m for m in disabled if m not in module_ids]
+    db.session.add(settings)
+    db.session.commit()
 
 
 @pytest.fixture
@@ -517,3 +544,306 @@ def test_legacy_client_notes_api_requires_client_access(client, app):
     assert r.status_code == 200
     ids = [n["id"] for n in r.get_json().get("notes", [])]
     assert note.id not in ids
+
+
+# ----- GHSA-33g5 / GHSA-pcfj / GHSA-968v: project sub-pages + recurring costs + time entries -----
+
+
+def test_project_subpages_require_access(client, app):
+    owner = _make_user("subpage_owner", admin=True)
+    outsider = _make_user("subpage_outsider")
+    c = Client(name="Subpage Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Secret Subpage Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    _login(client, outsider)
+    for path in (
+        f"/projects/{p.id}/dashboard",
+        f"/projects/{p.id}/costs",
+        f"/projects/{p.id}/time-entries-overview",
+    ):
+        r = client.get(path)
+        assert r.status_code == 403, path
+
+
+def test_recurring_costs_api_requires_project_access(client, app):
+    owner = _make_user("rc_owner", admin=True)
+    outsider = _make_user("rc_outsider")
+    c = Client(name="RC Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="RC Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    tok = _token(outsider, "read:projects,write:projects")
+    r = client.get(f"/api/v1/projects/{p.id}/recurring-costs", headers=_auth(tok))
+    assert r.status_code in (403, 404)
+
+    r = client.post(
+        f"/api/v1/projects/{p.id}/recurring-costs",
+        headers=_auth(tok),
+        json={
+            "description": "pwn",
+            "amount": 100,
+            "frequency": "monthly",
+            "next_run_date": "2027-01-01",
+            "category": "other",
+        },
+    )
+    assert r.status_code in (403, 404)
+
+
+def test_time_entry_create_requires_project_access(client, app):
+    owner = _make_user("te_owner", admin=True)
+    outsider = _make_user("te_outsider")
+    c = Client(name="TE Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="TE Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    tok = _token(outsider, "read:time_entries,write:time_entries")
+    r = client.post(
+        "/api/v1/time-entries",
+        headers=_auth(tok),
+        json={
+            "project_id": p.id,
+            "start_time": "2026-12-02T09:00:00",
+            "end_time": "2026-12-02T10:00:00",
+            "notes": "x",
+            "billable": True,
+        },
+    )
+    assert r.status_code in (403, 404)
+
+
+# ----- Open advisories (2026-12 triage) -----
+
+
+def _make_subcontractor(username, client_id):
+    role = Role.query.filter_by(name="subcontractor").first()
+    if not role:
+        role = Role(name="subcontractor", description="Restricted to assigned clients")
+        db.session.add(role)
+        db.session.flush()
+    u = User(username=username, email=f"{username}@example.com", role="user")
+    u.is_active = True
+    u.set_password("password123")
+    db.session.add(u)
+    db.session.flush()
+    u.roles.append(role)
+    db.session.add(UserClient(user_id=u.id, client_id=client_id))
+    db.session.commit()
+    db.session.refresh(u)
+    _ = list(u.roles)
+    _ = list(u.assigned_clients.all())
+    return u
+
+
+def test_quote_invalidate_approval_on_edit(app):
+    """GHSA-v994: material edits clear prior approval."""
+    admin = _make_user("quote_admin", admin=True)
+    c = Client(name="Quote Client", created_by=admin.id)
+    db.session.add(c)
+    db.session.commit()
+    quote = Quote(
+        quote_number=Quote.generate_quote_number(),
+        client_id=c.id,
+        title="Approved Quote",
+        created_by=admin.id,
+        requires_approval=True,
+    )
+    db.session.add(quote)
+    db.session.commit()
+    quote.request_approval()
+    quote.approve(admin.id)
+    db.session.commit()
+    assert quote.approval_status == "approved"
+    assert quote.approved_by == admin.id
+
+    changed = quote.invalidate_approval()
+    db.session.commit()
+    assert changed is True
+    assert quote.approval_status == "pending"
+    assert quote.approved_by is None
+    assert quote.approved_at is None
+    assert quote.can_be_sent is False
+
+
+def test_task_create_requires_project_scope(client, app):
+    """GHSA-9fwx: web/session task create must respect project scope."""
+    owner = _make_user("task_scope_owner", admin=True)
+    outsider = _make_user("task_scope_outsider")
+    c = Client(name="Task Scope Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Secret Task Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+
+    _login(client, outsider)
+    r = client.post(
+        "/tasks/create",
+        data={"project_id": p.id, "name": "Unauthorized task", "priority": "medium"},
+        follow_redirects=False,
+    )
+    assert r.status_code in (200, 302, 403)
+    assert Task.query.filter_by(name="Unauthorized task", project_id=p.id).first() is None
+
+    r = client.post(
+        "/api/tasks/create",
+        json={"project_id": p.id, "name": "Unauthorized inline"},
+        headers={"X-Requested-With": "XMLHttpRequest"},
+    )
+    assert r.status_code == 403
+    assert Task.query.filter_by(name="Unauthorized inline", project_id=p.id).first() is None
+
+
+def test_issue_mutate_routes_require_access(client, app):
+    """GHSA-w9rx: status/assign/priority require issue access."""
+    _enable_modules("issues")
+    owner = _make_user("issue_owner", admin=True)
+    outsider = _make_user("issue_outsider")
+    c = Client(name="Issue Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Issue Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+    issue = Issue(client_id=c.id, project_id=p.id, title="Secret Issue", created_by=owner.id)
+    db.session.add(issue)
+    db.session.commit()
+
+    _login(client, outsider)
+    for path, data in (
+        (f"/issues/{issue.id}/status", {"status": "closed"}),
+        (f"/issues/{issue.id}/assign", {"user_id": outsider.id}),
+        (f"/issues/{issue.id}/priority", {"priority": "urgent"}),
+    ):
+        r = client.post(path, data=data, follow_redirects=False)
+        assert r.status_code in (302, 403), path
+
+    db.session.refresh(issue)
+    assert issue.status == "open"
+    assert issue.priority == "medium"
+    assert issue.assigned_to is None
+
+
+def test_comment_get_and_recent_respect_project_scope(client, app):
+    """GHSA-m4ff / GHSA-cqv8: comment get/recent must not leak other projects."""
+    owner = _make_user("cmt_owner", admin=True)
+    outsider = _make_user("cmt_outsider")
+    c = Client(name="Cmt Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Cmt Proj", client_id=c.id, status="active", created_by=owner.id)
+    db.session.add(p)
+    db.session.commit()
+    comment = Comment(content="secret note", user_id=owner.id, project_id=p.id, is_internal=True)
+    db.session.add(comment)
+    db.session.commit()
+
+    _login(client, outsider)
+    r = client.get(f"/api/comments/{comment.id}")
+    assert r.status_code == 403
+
+    r = client.get("/api/comments/recent?limit=20")
+    assert r.status_code == 200
+    ids = [c["id"] for c in r.get_json().get("comments", [])]
+    assert comment.id not in ids
+
+
+def test_legacy_api_projects_respect_scope(client, app):
+    """GHSA-9g88: GET /api/projects and project tasks respect scope."""
+    owner = _make_user("leg_owner", admin=True)
+    c_allowed = Client(name="Leg Allowed", created_by=owner.id)
+    c_secret = Client(name="Leg Secret", created_by=owner.id)
+    db.session.add_all([c_allowed, c_secret])
+    db.session.commit()
+    p_allowed = Project(name="Allowed Proj", client_id=c_allowed.id, status="active", created_by=owner.id)
+    p_secret = Project(name="Secret Proj", client_id=c_secret.id, status="active", created_by=owner.id)
+    db.session.add_all([p_allowed, p_secret])
+    db.session.commit()
+    task = Task(project_id=p_secret.id, name="Secret Task", created_by=owner.id, status="todo")
+    db.session.add(task)
+    db.session.commit()
+
+    sub = _make_subcontractor("leg_sub", c_allowed.id)
+    _login(client, sub)
+
+    r = client.get("/api/projects")
+    assert r.status_code == 200
+    names = {p["name"] for p in r.get_json().get("projects", [])}
+    assert "Allowed Proj" in names
+    assert "Secret Proj" not in names
+
+    r = client.get(f"/api/projects/{p_secret.id}/tasks")
+    assert r.status_code == 403
+
+    r = client.get(f"/api/tasks?project_id={p_secret.id}")
+    assert r.status_code == 403
+
+
+def test_crm_web_routes_enforce_ownership(client, app):
+    """GHSA-mfr4: CRM web deals/leads are owner-scoped for non-admins."""
+    _enable_modules("deals", "leads")
+    alice = _make_user("crm_alice")
+    bob = _make_user("crm_bob")
+    deal = Deal(name="AliceOnlyDealXYZ", created_by=alice.id, owner_id=alice.id, stage="prospecting")
+    lead = Lead(first_name="UniqueAlice", last_name="OnlyLeadXYZ", created_by=alice.id, owner_id=alice.id)
+    db.session.add_all([deal, lead])
+    db.session.commit()
+
+    _login(client, bob)
+    r = client.get(f"/deals/{deal.id}", follow_redirects=False)
+    assert r.status_code in (302, 403)
+    r = client.get("/deals")
+    assert r.status_code == 200
+    assert b"AliceOnlyDealXYZ" not in r.data
+
+    r = client.get(f"/leads/{lead.id}", follow_redirects=False)
+    assert r.status_code in (302, 403)
+    r = client.get("/leads")
+    assert r.status_code == 200
+    assert b"UniqueAlice" not in r.data
+    assert b"OnlyLeadXYZ" not in r.data
+
+
+def test_rate_override_requires_edit_permission(client, app):
+    """GHSA-x3wr: rate-override mutations need project edit permission."""
+    owner = _make_user("rate_owner", admin=True)
+    c = Client(name="Rate Scope Client", created_by=owner.id)
+    db.session.add(c)
+    db.session.commit()
+    p = Project(name="Rate Scope Proj", client_id=c.id, status="active", created_by=owner.id, hourly_rate=Decimal("50"))
+    db.session.add(p)
+    db.session.commit()
+    sub = _make_subcontractor("rate_sub", c.id)
+
+    tok = _token(sub, "read:projects,write:projects")
+    r = client.post(
+        f"/api/v1/projects/{p.id}/rate-overrides",
+        headers=_auth(tok),
+        json={"hourly_rate": 999},
+    )
+    assert r.status_code in (403, 404)
+
+    override = RateOverride(project_id=p.id, hourly_rate=Decimal("80"))
+    db.session.add(override)
+    db.session.commit()
+
+    r = client.patch(
+        f"/api/v1/rate-overrides/{override.id}",
+        headers=_auth(tok),
+        json={"hourly_rate": 1},
+    )
+    assert r.status_code in (403, 404)
+
+    r = client.delete(f"/api/v1/rate-overrides/{override.id}", headers=_auth(tok))
+    assert r.status_code in (403, 404)
+    assert RateOverride.query.get(override.id) is not None

@@ -4,16 +4,16 @@
      class="fixed bottom-20 right-4 z-[60] max-w-sm w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-xl"
      role="region"
      aria-labelledby="censusConsentTitle"
-     data-storage-key="censusConsentSnoozed:v2">
+     data-storage-key="censusConsentSnoozed:v3">
     <div class="p-4 sm:p-5">
         <div class="flex items-start gap-3">
             <span class="text-xl shrink-0 text-primary" aria-hidden="true"><i class="fas fa-chart-line"></i></span>
             <div class="min-w-0 flex-1">
                 <h2 id="censusConsentTitle" class="text-sm font-semibold text-text-light dark:text-text-dark">
-                    {{ _('Share anonymous usage statistics?') }}
+                    {{ _('Help improve TimeTracker with anonymous usage statistics') }}
                 </h2>
                 <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
-                    {{ _('A tiny daily ping (version, platform, and coarse stack/scale buckets only) helps us know which releases are in the field. No personal or business data. You can change this anytime under Usage statistics.') }}
+                    {{ _('New installs share a tiny daily ping by default (version, platform, and coarse stack/scale buckets only). No personal or business data. Choose Share to enable, or No thanks to keep sharing off. You can change this anytime under Usage statistics.') }}
                 </p>
                 <p class="mt-2 text-xs text-text-muted-light dark:text-text-muted-dark">
                     <a href="{{ url_for('admin.telemetry_dashboard') }}" class="text-primary hover:underline">{{ _('Learn more in Usage statistics') }}</a>
@@ -51,7 +51,7 @@
 (function () {
     var root = document.getElementById('censusConsentRoot');
     if (!root) return;
-    var key = root.getAttribute('data-storage-key') || 'censusConsentSnoozed:v2';
+    var key = root.getAttribute('data-storage-key') || 'censusConsentSnoozed:v3';
     try {
         if (window.sessionStorage && sessionStorage.getItem(key) === '1') {
             root.classList.add('hidden');

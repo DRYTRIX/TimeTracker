@@ -235,15 +235,7 @@ jobs:
         run: bash scripts/ci/pip-audit.sh
       - name: Safety (blocking when deps change)
         if: needs.changes.outputs.deps == 'true'
-        run: |
-          mkdir -p "${{ github.workspace }}/.test_installation_config"
-          REPORT="${{ github.workspace }}/.test_installation_config/safety-report.json"
-          EC=0
-          python -m safety check --file requirements.txt --save-json "${REPORT}" >/dev/null || EC=$?
-          if [ -f "${REPORT}" ]; then
-            python "${{ github.workspace }}/scripts/ci/sanitize_safety_report.py" "${REPORT}" "${{ github.workspace }}"
-          fi
-          exit "${EC}"
+        run: bash scripts/ci/safety-check.sh
       - name: Upload security reports
         if: always()
         uses: actions/upload-artifact@v7

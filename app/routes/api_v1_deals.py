@@ -37,7 +37,8 @@ def list_deals():
         query = query.filter_by(status="lost")
     if stage:
         query = query.filter_by(stage=stage)
-    if owner_id and not g.api_user.is_admin:
+    if not g.api_user.is_admin:
+        # Non-admins only see their own deals (ignore/override owner filter)
         query = query.filter_by(owner_id=g.api_user.id)
     elif owner_id:
         query = query.filter_by(owner_id=owner_id)

@@ -136,6 +136,11 @@ def test_list_tasks_visibility_for_co_assignee(app, project_and_users):
 def test_create_task_form_multiple_assignees(authenticated_client, app, project_and_users, user):
     with app.app_context():
         data = project_and_users
+        # Caller must be able to access the project (view_own_projects scope).
+        project = Project.query.get(data["project_id"])
+        project.created_by = user.id
+        db.session.commit()
+
         response = authenticated_client.post(
             "/tasks/create",
             data={

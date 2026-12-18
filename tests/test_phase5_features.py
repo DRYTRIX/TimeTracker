@@ -92,8 +92,8 @@ def test_mollie_webhook_whitelist_accepted_in_checkout_service():
 # ---------------------------------------------------------------------------
 
 
-def test_paypal_webhook_no_credentials_logs_warning_and_accepts():
-    """When webhook_id/credentials are absent, webhook is accepted with a warning."""
+def test_paypal_webhook_no_credentials_rejects():
+    """When webhook_id/credentials are absent, webhook is rejected (fail closed)."""
     from app.payments.paypal_provider import PayPalProvider
 
     event = {
@@ -106,8 +106,8 @@ def test_paypal_webhook_no_credentials_logs_warning_and_accepts():
     }
     provider = PayPalProvider({}, is_test_mode=True)
     result = provider.verify_webhook(json.dumps(event).encode(), {})
-    assert result.valid is True
-    assert result.event_type == "PAYMENT.CAPTURE.COMPLETED"
+    assert result.valid is False
+    assert "not configured" in (result.message or "").lower()
 
 
 def test_paypal_webhook_with_credentials_calls_verify_api():
