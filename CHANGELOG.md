@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.25.0] - 2026-12-18
 ### Added
 
 - **Atlas Cloud AI helper provider** — Added `atlascloud` as a named AI provider option (OpenAI-compatible endpoint, Bearer-token auth). Select it in Admin → System Settings → AI Helper or set `AI_PROVIDER=atlascloud` with `AI_BASE_URL=https://api.atlascloud.ai`.
