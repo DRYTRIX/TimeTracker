@@ -892,6 +892,7 @@ def edit_quote(quote_id):
                 pass
 
         quote.calculate_totals()
+        quote.invalidate_approval()
 
         if not safe_commit("edit_quote", {"quote_id": quote_id}):
             flash(_("Could not update quote due to a database error. Please check server logs."), "error")

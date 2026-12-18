@@ -13,6 +13,33 @@ from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
 
+
+def _require_lead_access(lead):
+    """Return None if the current user may access the lead, or a redirect."""
+    if current_user.is_admin:
+        return None
+    if lead.owner_id == current_user.id:
+        return None
+    flash(_("You do not have permission to access this lead."), "error")
+    return redirect(url_for("leads.list_leads"))
+
+
+def _resolve_lead_owner_id(form_value):
+    """Return the owner_id to use for a lead create/edit.
+
+    Non-admins may not assign leads to other users.
+    """
+    if not form_value:
+        return current_user.id
+    try:
+        requested = int(form_value)
+    except (TypeError, ValueError):
+        return current_user.id
+    if not current_user.is_admin and requested != current_user.id:
+        return current_user.id
+    return requested
+
+
 leads_bp = Blueprint("leads", __name__)
 
 # Lead statuses
@@ -33,6 +60,8 @@ def list_leads():
     search = request.args.get("search", "").strip()
 
     query = Lead.query
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
 
     if status == "all":
         # Show every status including converted and lost
@@ -107,7 +136,7 @@ def create_lead():
                 currency_code=request.form.get("currency_code", "EUR").strip(),
                 notes=request.form.get("notes", "").strip() or None,
                 tags=request.form.get("tags", "").strip() or None,
-                owner_id=int(request.form.get("owner_id")) if request.form.get("owner_id") else current_user.id,
+                owner_id=_resolve_lead_owner_id(request.form.get("owner_id")),
             )
 
             db.session.add(lead)
@@ -128,6 +157,9 @@ def create_lead():
 def view_lead(lead_id):
     """View a lead"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
     activities = (
         LeadActivity.query.filter_by(lead_id=lead_id).order_by(LeadActivity.activity_date.desc()).limit(50).all()
     )
@@ -147,6 +179,9 @@ def view_lead(lead_id):
 def edit_lead(lead_id):
     """Edit a lead"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
 
     if request.method == "POST":
         try:
@@ -189,7 +224,7 @@ def edit_lead(lead_id):
             lead.currency_code = request.form.get("currency_code", "EUR").strip()
             lead.notes = request.form.get("notes", "").strip() or None
             lead.tags = request.form.get("tags", "").strip() or None
-            lead.owner_id = int(request.form.get("owner_id")) if request.form.get("owner_id") else current_user.id
+            lead.owner_id = _resolve_lead_owner_id(request.form.get("owner_id"))
             lead.updated_at = datetime.utcnow()
 
             if safe_commit():
@@ -208,6 +243,9 @@ def edit_lead(lead_id):
 def convert_to_client(lead_id):
     """Convert a lead to a client"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
 
     if lead.is_converted:
         flash(_("Lead has already been converted"), "error")
@@ -264,6 +302,9 @@ def convert_to_client(lead_id):
 def convert_to_deal(lead_id):
     """Convert a lead to a deal"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
 
     if lead.is_converted:
         flash(_("Lead has already been converted"), "error")
@@ -324,6 +365,9 @@ def convert_to_deal(lead_id):
 def mark_lost(lead_id):
     """Mark a lead as lost"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
 
     try:
         lead.mark_lost()
@@ -343,6 +387,9 @@ def mark_lost(lead_id):
 def create_activity(lead_id):
     """Create an activity for a lead"""
     lead = Lead.query.get_or_404(lead_id)
+    denied = _require_lead_access(lead)
+    if denied:
+        return denied
 
     if request.method == "POST":
         try:

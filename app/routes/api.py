@@ -22,7 +22,12 @@ from app.services.time_tracking_service import TimeTrackingService
 from app.utils.api_deprecation import deprecated_session_api
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
-from app.utils.scope_filter import apply_client_scope, apply_project_scope, user_can_access_project
+from app.utils.scope_filter import (
+    apply_client_scope,
+    apply_project_scope,
+    get_active_projects_for_user,
+    user_can_access_project,
+)
 from app.utils.timezone import convert_app_datetime_to_user, parse_local_datetime, utc_to_local
 
 api_bp = Blueprint("api", __name__)
@@ -636,6 +641,9 @@ def list_tasks_for_project():
     project = Project.query.filter_by(id=project_id, status="active").first()
     if not project:
         return jsonify({"error": "Invalid project"}), 400
+
+    if not user_can_access_project(current_user, project_id):
+        return jsonify({"error": "You do not have access to this project"}), 403
 
     query = Task.query.filter_by(project_id=project_id)
     if status:
@@ -1815,8 +1823,8 @@ def calendar_export():
 @login_required
 @deprecated_session_api("/api/v1/projects")
 def get_projects():
-    """Get active projects"""
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    """Get active projects (scoped to current user's access)"""
+    projects = get_active_projects_for_user(current_user)
     return jsonify({"projects": [project.to_dict() for project in projects]})
 
 
@@ -1829,6 +1837,9 @@ def get_project_tasks(project_id):
     project = Project.query.filter_by(id=project_id, status="active").first()
     if not project:
         return jsonify({"error": "Project not found or inactive"}), 404
+
+    if not user_can_access_project(current_user, project_id):
+        return jsonify({"error": "You do not have access to this project"}), 403
 
     # Return ALL tasks for the project (including done/cancelled).
     # This is used by the manual time entry UI where users may need to log time
@@ -1903,6 +1914,15 @@ def create_task_inline():
             from flask import flash, redirect, url_for
 
             flash(_("Selected project does not exist or is inactive"), "error")
+            return redirect(url_for("tasks.list_tasks"))
+
+        # Scope check: deny if user cannot access the selected project
+        if not user_can_access_project(current_user, project_id):
+            if wants_json:
+                return jsonify({"error": "You do not have access to this project"}), 403
+            from flask import flash, redirect, url_for
+
+            flash(_("You do not have access to the selected project"), "error")
             return redirect(url_for("tasks.list_tasks"))
 
         # Create task with defaults using TaskService

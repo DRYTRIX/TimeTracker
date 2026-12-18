@@ -254,6 +254,35 @@ class Comment(db.Model):
         return query.order_by(cls.created_at.asc()).all()
 
     @classmethod
-    def get_recent_comments(cls, limit=10):
-        """Get recent comments across all projects, tasks, and quotes"""
+    def get_recent_comments(cls, limit=10, allowed_project_ids=None):
+        """Get recent comments across all projects, tasks, and quotes.
+
+        When *allowed_project_ids* is provided, only comments whose project
+        scope (direct project_id, task's project_id, or quote's project_id)
+        is in the allowed set are returned.
+        """
+        if allowed_project_ids is not None:
+            from sqlalchemy import or_
+
+            from app.models.quote import Quote as _Quote
+            from app.models.task import Task as _Task
+
+            # Build a filter: comment is accessible if any of these hold:
+            #   1. comment.project_id is in allowed_project_ids
+            #   2. comment.task_id references a task whose project_id is in allowed_project_ids
+            #   3. comment.quote_id references a quote whose project_id is in allowed_project_ids
+            task_ids = db.session.query(_Task.id).filter(_Task.project_id.in_(allowed_project_ids))
+            quote_ids = db.session.query(_Quote.id).filter(_Quote.project_id.in_(allowed_project_ids))
+            return (
+                cls.query.filter(
+                    or_(
+                        cls.project_id.in_(allowed_project_ids),
+                        cls.task_id.in_(task_ids),
+                        cls.quote_id.in_(quote_ids),
+                    )
+                )
+                .order_by(cls.created_at.desc())
+                .limit(limit)
+                .all()
+            )
         return cls.query.order_by(cls.created_at.desc()).limit(limit).all()

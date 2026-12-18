@@ -38,6 +38,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import sanitize_log_value
 from app.utils.pagination import get_pagination_params
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.scope_filter import get_active_projects_for_user, user_can_access_project
 from app.utils.timezone import convert_app_datetime_to_user, now_in_app_timezone
 
 tasks_bp = Blueprint("tasks", __name__)
@@ -253,7 +254,7 @@ def create_task():
         # Validate required fields
         if not project_id or not name:
             flash(_("Project and task name are required"), "error")
-            projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+            projects = get_active_projects_for_user(current_user)
             users = User.query.order_by(User.username).all()
             return render_template(
                 "tasks/create.html",
@@ -267,7 +268,7 @@ def create_task():
             name = validate_string(sanitize_input(name), min_length=1, max_length=200)
         except Exception as e:
             flash(_("Invalid task name."), "error")
-            projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+            projects = get_active_projects_for_user(current_user)
             users = User.query.order_by(User.username).all()
             return render_template(
                 "tasks/create.html",
@@ -280,7 +281,19 @@ def create_task():
         project = Project.query.get(project_id)
         if not project:
             flash(_("Selected project does not exist"), "error")
-            projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+            projects = get_active_projects_for_user(current_user)
+            users = User.query.order_by(User.username).all()
+            return render_template(
+                "tasks/create.html",
+                projects=projects,
+                users=users,
+                kanban_columns=KanbanColumn.get_active_columns(project_id=None),
+            )
+
+        # Scope check: deny if user cannot access the selected project
+        if not user_can_access_project(current_user, project_id):
+            flash(_("You do not have access to the selected project"), "error")
+            projects = get_active_projects_for_user(current_user)
             users = User.query.order_by(User.username).all()
             return render_template(
                 "tasks/create.html",
@@ -316,7 +329,7 @@ def create_task():
                 due_date = datetime.strptime(due_date_str, "%Y-%m-%d").date()
             except ValueError:
                 flash(_("Invalid due date format"), "error")
-                projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+                projects = get_active_projects_for_user(current_user)
                 users = User.query.order_by(User.username).all()
                 return render_template(
                     "tasks/create.html",
@@ -356,7 +369,7 @@ def create_task():
 
         if not result["success"]:
             flash(_(result["message"]), "error")
-            projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+            projects = get_active_projects_for_user(current_user)
             users = User.query.order_by(User.username).all()
             return render_template(
                 "tasks/create.html",
@@ -373,7 +386,7 @@ def create_task():
         missing_label = cf_service.apply_from_form(task, "task", request.form)
         if missing_label:
             flash(_("Custom field '%(field)s' is required", field=missing_label), "error")
-            projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+            projects = get_active_projects_for_user(current_user)
             users = User.query.order_by(User.username).all()
             return render_template(
                 "tasks/create.html",
@@ -414,8 +427,8 @@ def create_task():
             fallback=url_for("tasks.view_task", task_id=task.id),
         )
 
-    # Get available projects and users for form
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    # Get available projects and users for form (scoped to current user's access)
+    projects = get_active_projects_for_user(current_user)
     users = User.query.order_by(User.username).all()
 
     return render_template(
