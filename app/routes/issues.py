@@ -38,15 +38,17 @@ def _require_issue_access(issue, *, edit=False):
     if issue.assigned_to == current_user.id:
         has_access = True
     else:
-        accessible_project_ids, accessible_client_ids = get_accessible_project_and_client_ids_for_user(
-            current_user.id
-        )
+        accessible_project_ids, accessible_client_ids = get_accessible_project_and_client_ids_for_user(current_user.id)
         has_access = (issue.project_id and issue.project_id in accessible_project_ids) or (
             issue.client_id and issue.client_id in accessible_client_ids
         )
 
     if not has_access:
-        msg = _("You do not have permission to edit this issue.") if edit else _("You do not have permission to view this issue.")
+        msg = (
+            _("You do not have permission to edit this issue.")
+            if edit
+            else _("You do not have permission to view this issue.")
+        )
         flash(msg, "error")
         return redirect(url_for("issues.list_issues"))
     return None

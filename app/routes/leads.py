@@ -39,6 +39,7 @@ def _resolve_lead_owner_id(form_value):
         return current_user.id
     return requested
 
+
 leads_bp = Blueprint("leads", __name__)
 
 # Lead statuses

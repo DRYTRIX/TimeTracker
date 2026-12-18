@@ -35,10 +35,10 @@ from app.models import (
 )
 from app.services.task_service import normalize_assignee_ids, task_assigned_to_any_clause, task_assigned_to_user_clause
 from app.utils.db import safe_commit
-from app.utils.scope_filter import get_active_projects_for_user, user_can_access_project
 from app.utils.error_handling import sanitize_log_value
 from app.utils.pagination import get_pagination_params
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.scope_filter import get_active_projects_for_user, user_can_access_project
 from app.utils.timezone import convert_app_datetime_to_user, now_in_app_timezone
 
 tasks_bp = Blueprint("tasks", __name__)

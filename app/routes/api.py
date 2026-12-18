@@ -22,7 +22,12 @@ from app.services.time_tracking_service import TimeTrackingService
 from app.utils.api_deprecation import deprecated_session_api
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
-from app.utils.scope_filter import apply_client_scope, apply_project_scope, get_active_projects_for_user, user_can_access_project
+from app.utils.scope_filter import (
+    apply_client_scope,
+    apply_project_scope,
+    get_active_projects_for_user,
+    user_can_access_project,
+)
 from app.utils.timezone import convert_app_datetime_to_user, parse_local_datetime, utc_to_local
 
 api_bp = Blueprint("api", __name__)

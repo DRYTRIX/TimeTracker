@@ -23,6 +23,7 @@ def _comment_project_id(comment):
         return comment.quote.project_id
     return None
 
+
 comments_bp = Blueprint("comments", __name__)
 
 

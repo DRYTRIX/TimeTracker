@@ -47,6 +47,7 @@ def _resolve_owner_id(form_value):
         return current_user.id
     return requested
 
+
 deals_bp = Blueprint("deals", __name__)
 
 # Pipeline stages

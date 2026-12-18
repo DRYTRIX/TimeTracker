@@ -263,8 +263,9 @@ class Comment(db.Model):
         """
         if allowed_project_ids is not None:
             from sqlalchemy import or_
-            from app.models.task import Task as _Task
+
             from app.models.quote import Quote as _Quote
+            from app.models.task import Task as _Task
 
             # Build a filter: comment is accessible if any of these hold:
             #   1. comment.project_id is in allowed_project_ids
