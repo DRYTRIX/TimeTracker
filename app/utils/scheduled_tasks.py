@@ -805,6 +805,32 @@ def register_scheduled_tasks(scheduler, app=None):
         )
         logger.info("Registered expiring quotes check task")
 
+        # Mark sent quotes past their valid-until date as expired, daily at 9:15 AM
+        def expire_lapsed_quotes_with_app():
+            """Wrapper that uses the captured app instance"""
+            app_instance = app
+            if app_instance is None:
+                try:
+                    app_instance = current_app._get_current_object()
+                except RuntimeError:
+                    logger.error("No app instance available for lapsed quotes check")
+                    return
+
+            with external_url_context(app_instance):
+                expire_lapsed_quotes()
+
+        _add_job(
+            scheduler,
+            func=expire_lapsed_quotes_with_app,
+            trigger="cron",
+            hour=9,
+            minute=15,
+            id="expire_lapsed_quotes",
+            name="Expire quotes past their valid-until date",
+            replace_existing=True,
+        )
+        logger.info("Registered lapsed quotes expiry task")
+
         # Sync integrations every hour
         def sync_integrations_with_app():
             """Wrapper that uses the captured app instance"""
@@ -1871,6 +1897,61 @@ def check_expiring_quotes():
 
     except Exception as e:
         logger.error(f"Error checking expiring quotes: {e}")
+        return 0
+
+
+def expire_lapsed_quotes():
+    """Mark sent quotes whose valid-until date has passed as expired and notify
+
+    A quote stays valid through its valid-until date (see Quote.is_expired), so
+    only quotes with valid_until before today in the app timezone are expired.
+    Each quote is committed as expired before its notification is sent, so a
+    later run does not pick it up or notify about it again.
+
+    Note: This function should be called within an app context.
+    Use expire_lapsed_quotes_with_app() wrapper for scheduled tasks.
+    """
+    try:
+        from app.utils.timezone import local_now
+
+        logger.info("Checking for lapsed quotes...")
+
+        today = local_now().date()
+        lapsed_quotes = Quote.query.filter(
+            Quote.status == "sent",
+            Quote.valid_until.isnot(None),
+            Quote.valid_until < today,
+        ).all()
+
+        logger.info(f"Found {len(lapsed_quotes)} lapsed quotes")
+
+        expired_count = 0
+        for quote in lapsed_quotes:
+            quote.expire()
+            db.session.commit()
+            expired_count += 1
+
+            # Get users to notify (creator and admins)
+            users_to_notify = set()
+            if quote.creator:
+                users_to_notify.add(quote.creator)
+            admins = User.query.filter_by(role="admin", is_active=True).all()
+            users_to_notify.update(admins)
+
+            for user in users_to_notify:
+                if user.email and user.email_notifications:
+                    try:
+                        send_quote_expired_notification(quote, user)
+                        logger.info(f"Sent expired notification for quote {quote.quote_number} to {user.username}")
+                    except Exception as e:
+                        logger.error(f"Failed to send expired notification to {user.username}: {e}")
+
+        logger.info(f"Expired {expired_count} lapsed quotes")
+        return expired_count
+
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Error expiring lapsed quotes: {e}")
         return 0
 
 
