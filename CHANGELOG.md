@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Help shortcut wording** — The help page now lists Ctrl+K / Cmd+K for the command palette and Shift+? for the shortcut list, instead of saying a bare `?` opens the palette.
+
 ## [5.25.0] - 2026-12-18
 ### Added
 
