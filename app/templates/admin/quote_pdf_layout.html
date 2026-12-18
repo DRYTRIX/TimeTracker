@@ -3097,8 +3097,8 @@ async function initializePDFEditor() {
             const lock = isPdfLocked(n) ? 'fa-lock' : 'fa-unlock';
             rows.push(
                 '<div class="pdf-editor-layer-row' + (active ? ' active' : '') + '" data-node-index="' + i + '">' +
-                '<button type="button" class="pdf-layer-eye" data-idx="' + i + '" title="Toggle visibility"><i class="fas ' + eye + '"></i></button>' +
-                '<button type="button" class="pdf-layer-lock" data-idx="' + i + '" title="Toggle lock"><i class="fas ' + lock + '"></i></button>' +
+                '<button type="button" class="pdf-layer-eye" data-idx="' + i + '" title="{{ _("Toggle visibility")|forceescape }}" aria-label="{{ _("Toggle visibility")|forceescape }}"><i class="fas ' + eye + '"></i></button>' +
+                '<button type="button" class="pdf-layer-lock" data-idx="' + i + '" title="{{ _("Toggle lock")|forceescape }}" aria-label="{{ _("Toggle lock")|forceescape }}"><i class="fas ' + lock + '"></i></button>' +
                 '<span class="layer-name">' + String(nm).replace(/</g, '&lt;') + '</span></div>'
             );
         }
@@ -3660,10 +3660,10 @@ async function initializePDFEditor() {
         html += '<div class="property-group" style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 2px solid #e5e7eb;">';
         html += '<div class="property-label">Layer Order</div>';
         html += '<div style="display: flex; gap: 0.5rem;">';
-        html += '<button onclick="moveLayer(\'up\')" class="btn btn-sm btn-secondary flex-1"><i class="fas fa-arrow-up"></i></button>';
-        html += '<button onclick="moveLayer(\'down\')" class="btn btn-sm btn-secondary flex-1"><i class="fas fa-arrow-down"></i></button>';
-        html += '<button onclick="moveLayer(\'top\')" class="btn btn-sm btn-secondary flex-1"><i class="fas fa-angle-double-up"></i></button>';
-        html += '<button onclick="moveLayer(\'bottom\')" class="btn btn-sm btn-secondary flex-1"><i class="fas fa-angle-double-down"></i></button>';
+        html += '<button onclick="moveLayer(\'up\')" class="btn btn-sm btn-secondary flex-1" title="{{ _("Move layer up")|forceescape }}" aria-label="{{ _("Move layer up")|forceescape }}"><i class="fas fa-arrow-up"></i></button>';
+        html += '<button onclick="moveLayer(\'down\')" class="btn btn-sm btn-secondary flex-1" title="{{ _("Move layer down")|forceescape }}" aria-label="{{ _("Move layer down")|forceescape }}"><i class="fas fa-arrow-down"></i></button>';
+        html += '<button onclick="moveLayer(\'top\')" class="btn btn-sm btn-secondary flex-1" title="{{ _("Bring to front")|forceescape }}" aria-label="{{ _("Bring to front")|forceescape }}"><i class="fas fa-angle-double-up"></i></button>';
+        html += '<button onclick="moveLayer(\'bottom\')" class="btn btn-sm btn-secondary flex-1" title="{{ _("Send to back")|forceescape }}" aria-label="{{ _("Send to back")|forceescape }}"><i class="fas fa-angle-double-down"></i></button>';
         html += '</div>';
         html += '</div>';
 
