@@ -12,6 +12,7 @@ from app import db
 from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
 from app.models.deal import local_now
+from app.services.deal_forecast_service import summarize_open_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -205,24 +206,13 @@ def deals_forecast():
     if not current_user.is_admin:
         query = query.filter_by(owner_id=current_user.id)
     deals = query.all()
-    by_stage = {}
-    total_value = 0.0
-    total_weighted = 0.0
-    for stage_name in PIPELINE_STAGES:
-        if stage_name.startswith("closed_"):
-            continue
-        stage_deals = [d for d in deals if d.stage == stage_name]
-        value = sum(float(d.value or 0) for d in stage_deals)
-        weighted = sum(float(d.weighted_value) for d in stage_deals)
-        by_stage[stage_name] = {"deals": stage_deals, "count": len(stage_deals), "value": value, "weighted": weighted}
-        total_value += value
-        total_weighted += weighted
+    open_stages = [s for s in PIPELINE_STAGES if not s.startswith("closed_")]
+    forecast = summarize_open_deals(deals, open_stages)
     return render_template(
         "deals/forecast.html",
-        by_stage=by_stage,
-        pipeline_stages=[s for s in PIPELINE_STAGES if not s.startswith("closed_")],
-        total_value=total_value,
-        total_weighted=total_weighted,
+        by_stage=forecast["by_stage"],
+        by_currency=forecast["by_currency"],
+        pipeline_stages=open_stages,
         open_count=len(deals),
     )
 

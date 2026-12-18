@@ -132,6 +132,11 @@ def test_deal_stage_forecast_and_activity_calendar(client, api_token, user):
     forecast = r.get_json()["forecast"]
     assert forecast["open_deal_count"] >= 1
     assert "by_stage" in forecast
+    # The deal was created without a currency, so it uses the EUR default.
+    assert forecast["currency"] == "EUR"
+    assert forecast["by_stage"]["proposal"]["by_currency"] == {
+        "EUR": {"count": 1, "value": 1000.0, "weighted_value": 500.0}
+    }
 
 
 def test_deal_patch_closed_stage_syncs_status(client, api_token, user):

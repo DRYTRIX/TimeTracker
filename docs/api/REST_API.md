@@ -918,6 +918,8 @@ GET /api/v1/deals/{id}/email-threads
 ```
 Scopes: `read:deals` / `write:deals`. Stage body: `{ "stage": "proposal" }`.
 
+The forecast keeps each currency separate: `forecast.by_currency` and each `by_stage[stage].by_currency` map a currency code to `count`, `value` and `weighted_value`. `forecast.currency` names the currency when all open deals with an amount use one; then `total_open_value`, `total_weighted_value` and the stage `value`/`weighted_value` are in that currency. When amounts are in more than one currency, `currency` and those single-number fields are `null`; amounts are never converted.
+
 #### Leads
 ```
 GET/POST /api/v1/leads
