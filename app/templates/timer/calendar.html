@@ -1157,8 +1157,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="agenda-event-details">
                   <div class="agenda-event-title">${escapeHtml(event.title)}</div>
                   <div class="agenda-event-meta">
-                    ${durationHours ? `${durationHours} hours` : ''}
-                    ${event.extendedProps && event.extendedProps.billable ? '<span class="badge bg-success ms-2">Billable</span>' : '<span class="badge bg-secondary ms-2">Non-billable</span>'}
+                    ${durationHours ? `${durationHours} ${escapeHtml({{ _("hours")|tojson }})}` : ''}
+                    ${event.extendedProps && event.extendedProps.billable
+                      ? '<span class="badge bg-success ms-2">' + escapeHtml({{ _("Billable")|tojson }}) + '</span>'
+                      : '<span class="badge bg-secondary ms-2">' + escapeHtml({{ _("Non-billable")|tojson }}) + '</span>'}
                   </div>
                 </div>
               </div>
