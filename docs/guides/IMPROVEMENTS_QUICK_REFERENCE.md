@@ -1,5 +1,12 @@
 # TimeTracker - Quick Reference: Improvements & Priorities
 
+> **Historical reference — not a current roadmap.** This document preserves the
+> priorities and feature gaps recorded on 2025-01-27. Mobile and desktop apps and
+> dark mode are now available, so the corresponding missing-feature claims below
+> are outdated. See [Mobile, Desktop, and Browser Extension](../mobile-desktop-apps/README.md)
+> and [UI Guidelines](../UI_GUIDELINES.md) for current guidance. Check the
+> [issue tracker](https://github.com/DRYTRIX/TimeTracker/issues) for current work.
+
 **Last Updated:** 2025-01-27
 
 ---
