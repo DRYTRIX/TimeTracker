@@ -442,6 +442,7 @@ TimeTracker includes an optional **server-side AI helper** for the web app and A
 - **Enable (any setup)**: set `AI_ENABLED=true` (environment or **Admin → System Settings → AI Helper**).
 - **Ollama**: set `AI_PROVIDER=ollama`, `AI_MODEL=...`, and `AI_BASE_URL` to `http://ollama:11434` when Ollama runs in Docker on the same Compose network, or `http://127.0.0.1:11434` when Ollama runs on the host.
 - **OrcaRouter** (hosted multi-model gateway): set `AI_PROVIDER=orcarouter`, `AI_BASE_URL=https://api.orcarouter.ai`, and `AI_API_KEY=...`. [Sign up for an API key](https://www.orcarouter.ai/ref/ref_984e584cb4cd86485a8c).
+- **Atlas Cloud** (hosted multi-model gateway): set `AI_PROVIDER=atlascloud`, `AI_BASE_URL=https://api.atlascloud.ai`, `AI_MODEL=deepseek-ai/deepseek-v4.1-flash`, and `AI_API_KEY=...`. [Get an API key](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=TimeTracker).
 - **Hosted OpenAI-compatible**: set `AI_PROVIDER=openai_compatible` and `AI_API_KEY=...`
 
 The AI helper is exposed as:

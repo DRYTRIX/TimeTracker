@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Atlas Cloud AI helper provider** — Added `atlascloud` as a named AI provider option (OpenAI-compatible endpoint, Bearer-token auth). Select it in Admin → System Settings → AI Helper or set `AI_PROVIDER=atlascloud` with `AI_BASE_URL=https://api.atlascloud.ai`.
 - **LiteLLM AI helper provider** — Admin → Settings can select LiteLLM so the AI helper reaches Bedrock, Vertex AI, Azure, Anthropic and other backends via a provider-prefixed model string (`bedrock/...`, `vertex_ai/...`, …). Leave the base URL blank to call the provider directly (using server env vars) or point it at a LiteLLM proxy.
 
 ### Changed

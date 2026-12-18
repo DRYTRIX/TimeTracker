@@ -62,6 +62,18 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "suggested_models": ["auto"],
         "chat_path": "/v1/chat/completions",
     },
+    "atlascloud": {
+        "base_url": "https://api.atlascloud.ai",
+        "requires_key": True,
+        "default_model": "deepseek-ai/deepseek-v4.1-flash",
+        "suggested_models": [
+            "deepseek-ai/deepseek-v4.1-flash",
+            "moonshotai/kimi-k3",
+            "zai-org/glm-5.2",
+            "qwen/qwen3.5-397b-a17b",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.
