@@ -1839,6 +1839,34 @@ def settings():
     }
 
     if request.method == "POST":
+        from app.services.llm_service import NAMED_PROVIDERS, PROVIDER_PRESETS, ROUTING_STRATEGIES
+
+        ai_provider = (request.form.get("ai_provider") or "ollama").strip().lower()
+        if ai_provider == "custom":
+            ai_provider = "openai_compatible"
+        if ai_provider not in NAMED_PROVIDERS:
+            ai_provider = "ollama"
+
+        # Reject an implicit key transfer before changing any settings. Clearing
+        # the database secret alone would still fall back to AI_API_KEY.
+        previous_provider = ai_config["provider"]
+        ai_clear_key = request.form.get("ai_clear_api_key") == "on"
+        ai_api_key = (request.form.get("ai_api_key") or "").strip()
+        if (
+            ai_provider != previous_provider
+            and "cheaperinference" in (previous_provider, ai_provider)
+            and ai_config["api_key_set"]
+        ):
+            if ai_clear_key and (current_app.config.get("AI_API_KEY") or "").strip():
+                flash(
+                    _("Unset AI_API_KEY on the server or enter a new key without selecting Clear stored API key."),
+                    "error",
+                )
+                return redirect(url_for("admin.settings"))
+            if not ai_clear_key and not ai_api_key:
+                flash(_("Enter a new API key or clear the stored key before switching providers."), "error")
+                return redirect(url_for("admin.settings"))
+
         # Validate timezone
         timezone = request.form.get("timezone") or settings_obj.timezone
         try:
@@ -2173,13 +2201,6 @@ def settings():
             else:
                 settings_obj.ai_enabled = None
 
-            ai_provider = (request.form.get("ai_provider") or "ollama").strip().lower()
-            if ai_provider == "custom":
-                ai_provider = "openai_compatible"
-            from app.services.llm_service import NAMED_PROVIDERS, PROVIDER_PRESETS, ROUTING_STRATEGIES
-
-            if ai_provider not in NAMED_PROVIDERS:
-                ai_provider = "ollama"
             settings_obj.ai_provider = ai_provider
             settings_obj.ai_base_url = (request.form.get("ai_base_url") or "").strip()
             # If base URL left blank for a named preset, store the preset default so runtime is explicit.
@@ -2188,12 +2209,10 @@ def settings():
             settings_obj.ai_model = (request.form.get("ai_model") or "").strip()
             routing = (request.form.get("ai_routing_strategy") or "").strip().lower()
             settings_obj.ai_routing_strategy = routing if routing in ROUTING_STRATEGIES else ""
-            if request.form.get("ai_clear_api_key") == "on":
+            if ai_clear_key:
                 settings_obj.set_secret("ai_api_key", "")
-            else:
-                ai_api_key = (request.form.get("ai_api_key") or "").strip()
-                if ai_api_key:
-                    settings_obj.set_secret("ai_api_key", ai_api_key)
+            elif ai_api_key:
+                settings_obj.set_secret("ai_api_key", ai_api_key)
             try:
                 settings_obj.ai_timeout_seconds = max(1, min(300, int(request.form.get("ai_timeout_seconds") or 30)))
             except (TypeError, ValueError):
