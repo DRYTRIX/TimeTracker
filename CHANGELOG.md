@@ -9,7 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Calendar agenda translations** — Duration units and billable/non-billable badges now follow the selected UI language (#1073).
-
+- **AI forecast and AI helper replies** — A forecast reply whose `risks` or `recommendations` is a single string now shows as one item instead of one item per character, and other non-list values no longer crash the forecast or show object keys as risks. An unfenced actions block whose payload contains a list (for example `tags`) is no longer dropped. Offline tests pin how both parsers read well-formed and malformed replies.
+- **Lapsed quotes now expire** — A sent quote stayed "sent" after its valid-until date because nothing marked it expired, so the expired-quote email was never sent. A daily job (09:15) now marks sent quotes past their valid-until date as expired, releases their stock reservations and notifies the creator and admins once. A quote stays valid through its valid-until date.
+- **Quote acceptance rate** — The quotes list divided accepted quotes by quotes still awaiting an answer, so 3 accepted, 1 rejected and 2 still sent (one of them past its date) showed 150%; once the lapsed quote is expired it now shows 60%. It now shows accepted quotes as a share of decided ones (accepted, rejected or expired); drafts and open quotes are not counted, and it shows 0% until a quote is decided.
+- **Help shortcut wording** — The help page now lists Ctrl+K / Cmd+K for the command palette and Shift+? for the shortcut list, instead of saying a bare `?` opens the palette.
 ### Changed
 
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).

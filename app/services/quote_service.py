@@ -91,10 +91,11 @@ class QuoteService:
             analytics_query.filter_by(status="accepted").with_entities(func.sum(Quote.total_amount)).scalar() or 0
         )
 
-        # Acceptance rate
-        sent_count = quotes_by_status.get("sent", 0)
+        # Acceptance rate: accepted share of decided quotes (accepted, rejected or expired).
+        # Drafts and quotes still awaiting an answer are not counted.
         accepted_count = quotes_by_status.get("accepted", 0)
-        acceptance_rate = (accepted_count / sent_count * 100) if sent_count > 0 else 0
+        decided_count = accepted_count + quotes_by_status.get("rejected", 0) + quotes_by_status.get("expired", 0)
+        acceptance_rate = (accepted_count / decided_count * 100) if decided_count > 0 else 0
 
         # Average quote value
         avg_value = (total_value / total_quotes) if total_quotes > 0 else 0
