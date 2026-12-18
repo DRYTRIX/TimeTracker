@@ -483,7 +483,15 @@ class LLMService:
     def _extract_actions(self, content: str) -> List[Dict[str, Any]]:
         candidates = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", content, flags=re.DOTALL)
         if not candidates:
-            candidates = re.findall(r"(\{\s*\"actions\"\s*:\s*\[.*?\]\s*\})", content, flags=re.DOTALL)
+            # Unfenced block: decode from each '{"actions":' so lists nested in a payload
+            # do not end the match early (a lazy regex stops at the first "]").
+            decoder = json.JSONDecoder()
+            for match in re.finditer(r"\{\s*\"actions\"\s*:", content):
+                try:
+                    _, end = decoder.raw_decode(content, match.start())
+                except ValueError:
+                    continue
+                candidates.append(content[match.start() : end])
         for candidate in candidates:
             try:
                 parsed = json.loads(candidate)

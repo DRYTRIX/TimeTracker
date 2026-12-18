@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+
+- **AI forecast and AI helper replies** — A forecast reply whose `risks` or `recommendations` is a single string now shows as one item instead of one item per character, and other non-list values no longer crash the forecast or show object keys as risks. An unfenced actions block whose payload contains a list (for example `tags`) is no longer dropped. Offline tests pin how both parsers read well-formed and malformed replies.
 
 ## [5.25.0] - 2026-12-18
 ### Added
