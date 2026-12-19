@@ -521,7 +521,12 @@ def _quote_invoice_comparison(quote, user):
         Invoice.quote_id == quote.id,
         Invoice.client_id == quote.client_id,
         Invoice.status.in_(
-            (InvoiceStatus.ISSUED.value, InvoiceStatus.SENT.value, InvoiceStatus.OVERDUE.value, InvoiceStatus.PAID.value)
+            (
+                InvoiceStatus.ISSUED.value,
+                InvoiceStatus.SENT.value,
+                InvoiceStatus.OVERDUE.value,
+                InvoiceStatus.PAID.value,
+            )
         ),
     )
     if not user.is_admin:
