@@ -10,6 +10,11 @@ import {
 } from './lib/api.js';
 import { enhanceSelect } from './lib/picker.js';
 import { suggestProjectFromUrl } from './lib/url_suggest.js';
+import { messages } from './lib/messages.js';
+
+for (const el of document.querySelectorAll('[data-message]')) {
+  el.textContent = messages[el.dataset.message];
+}
 
 const els = {
   message: document.getElementById('message'),
@@ -32,6 +37,8 @@ const els = {
   notes: document.getElementById('notes'),
   startBtn: document.getElementById('start-btn'),
 };
+
+els.notes.placeholder = messages.notesPlaceholder;
 
 /** Closed statuses — matches Task.is_active (anything else is selectable). */
 const CLOSED_TASK_STATUSES = new Set(['done', 'cancelled']);
@@ -103,8 +110,8 @@ function showRunning(timer) {
   els.runningProject.textContent =
     timer.project ||
     timer.client ||
-    (timer.project_id ? `Project #${timer.project_id}` : null) ||
-    (timer.client_id ? `Client #${timer.client_id}` : 'Timer');
+    (timer.project_id ? messages.projectById(timer.project_id) : null) ||
+    (timer.client_id ? messages.clientById(timer.client_id) : messages.timer);
   if (timer.task) {
     els.runningTask.textContent = timer.task;
     els.runningTaskWrap.classList.remove('hidden');
@@ -143,7 +150,7 @@ function fillClientSelect(selectedId = null) {
   els.clientSelect.innerHTML = '';
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = '— All clients —';
+  none.textContent = messages.allClients;
   els.clientSelect.appendChild(none);
   for (const c of clients) {
     const opt = document.createElement('option');
@@ -170,12 +177,12 @@ function fillProjectSelect(selectedId = null) {
   if (!list.length) {
     const opt = document.createElement('option');
     opt.value = '';
-    opt.textContent = clientId ? 'No projects for this client' : 'No projects found';
+    opt.textContent = clientId ? messages.noClientProjects : messages.noProjects;
     els.projectSelect.appendChild(opt);
   } else {
     const empty = document.createElement('option');
     empty.value = '';
-    empty.textContent = '— Select a project —';
+    empty.textContent = messages.selectProject;
     els.projectSelect.appendChild(empty);
     for (const p of list) {
       const opt = document.createElement('option');
@@ -195,7 +202,7 @@ function fillProjectSelect(selectedId = null) {
 async function loadTasksForProject(projectId, selectedTaskId = null) {
   const gen = ++loadTasksGeneration;
   if (!client || !projectId) {
-    els.taskSelect.innerHTML = '<option value="">— No task —</option>';
+    els.taskSelect.replaceChildren(new Option(messages.noTask, ''));
     if (taskPicker) taskPicker.refresh();
     return;
   }
@@ -214,7 +221,7 @@ async function loadTasksForProject(projectId, selectedTaskId = null) {
     }
     const tasks = Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
     const selectedId = selectedTaskId != null ? String(selectedTaskId) : '';
-    els.taskSelect.innerHTML = '<option value="">— No task —</option>';
+    els.taskSelect.replaceChildren(new Option(messages.noTask, ''));
     for (const t of tasks) {
       const opt = document.createElement('option');
       opt.value = String(t.id);
@@ -227,13 +234,13 @@ async function loadTasksForProject(projectId, selectedTaskId = null) {
   } catch (error) {
     if (gen !== loadTasksGeneration) return;
     console.warn('Failed to load tasks', error);
-    els.taskSelect.innerHTML = '<option value="">— No task —</option>';
+    els.taskSelect.replaceChildren(new Option(messages.noTask, ''));
     const opt = document.createElement('option');
     opt.value = '';
-    opt.textContent = 'Could not load tasks';
+    opt.textContent = messages.taskLoadOption;
     els.taskSelect.appendChild(opt);
     if (taskPicker) taskPicker.refresh();
-    showMessage(error.message || 'Could not load tasks.');
+    showMessage(error.message || messages.taskLoadError);
   }
 }
 
@@ -288,7 +295,7 @@ async function loadProjects(preferredProjectId = null) {
       const suggested = suggestProjectFromUrl(tabUrl, projects);
       if (suggested) {
         selectedId = suggested.id;
-        showMessage(`Suggested project from tab: ${suggested.name}`, 'success');
+        showMessage(messages.suggestedProject(suggested.name), 'success');
       }
     }
   }
@@ -335,7 +342,7 @@ async function syncToActiveTimerOnConflict() {
     if (status?.active && status?.timer) {
       showRunning(status.timer);
       await notifyBackground();
-      showMessage('A timer is already running.', 'success');
+      showMessage(messages.alreadyRunning, 'success');
       return true;
     }
   } catch {
@@ -349,11 +356,11 @@ async function createClientInline(name) {
   try {
     const result = await client.createClient({ name });
     const created = result?.client || result;
-    showMessage('Client created.', 'success');
+    showMessage(messages.clientCreated, 'success');
     await loadClients(created?.id);
     fillProjectSelect(els.projectSelect.value || null);
   } catch (error) {
-    showMessage(error.message || 'Could not create client.');
+    showMessage(error.message || messages.clientCreateError);
   }
 }
 
@@ -361,20 +368,20 @@ async function createProjectInline(name) {
   clearMessage();
   const clientId = els.clientSelect.value ? Number(els.clientSelect.value) : null;
   if (!clientId) {
-    showMessage('Select a client before creating a project.');
+    showMessage(messages.clientRequired);
     return;
   }
   try {
     const result = await client.createProject({ name, clientId });
     const created = result?.project || result;
-    showMessage('Project created.', 'success');
+    showMessage(messages.projectCreated, 'success');
     if (created?.client_id && !els.clientSelect.value) {
       await loadClients(created.client_id);
     }
     await loadProjects(created?.id);
     if (created?.id) await loadTasksForProject(created.id);
   } catch (error) {
-    showMessage(error.message || 'Could not create project.');
+    showMessage(error.message || messages.projectCreateError);
   }
 }
 
@@ -382,16 +389,16 @@ async function createTaskInline(name) {
   clearMessage();
   const projectId = Number(els.projectSelect.value);
   if (!projectId) {
-    showMessage('Select a project before creating a task.');
+    showMessage(messages.projectRequired);
     return;
   }
   try {
     const result = await client.createTask({ name, projectId });
     const taskId = result?.task?.id || result?.id;
-    showMessage('Task created.', 'success');
+    showMessage(messages.taskCreated, 'success');
     await loadTasksForProject(projectId, taskId);
   } catch (error) {
-    showMessage(error.message || 'Could not create task.');
+    showMessage(error.message || messages.taskCreateError);
   }
 }
 
@@ -399,21 +406,21 @@ function initPickers() {
   clientPicker = enhanceSelect(els.clientSelect, {
     kind: 'client',
     canCreate: true,
-    placeholder: 'Type to search clients…',
+    placeholder: messages.searchClients,
     onCreate: createClientInline,
   });
   projectPicker = enhanceSelect(els.projectSelect, {
     kind: 'project',
     canCreate: true,
-    placeholder: 'Type to search projects…',
+    placeholder: messages.searchProjects,
     onCreate: createProjectInline,
     canCreateGuard: () => !!els.clientSelect.value,
-    canCreateGuardHint: 'Select a client first',
+    canCreateGuardHint: messages.selectClientFirst,
   });
   taskPicker = enhanceSelect(els.taskSelect, {
     kind: 'task',
     canCreate: true,
-    placeholder: 'Type to search tasks…',
+    placeholder: messages.searchTasks,
     onCreate: createTaskInline,
   });
 }
@@ -444,7 +451,7 @@ els.startBtn.addEventListener('click', async () => {
   const projectId = els.projectSelect.value ? Number(els.projectSelect.value) : null;
   const clientId = els.clientSelect.value ? Number(els.clientSelect.value) : null;
   if (!projectId && !clientId) {
-    showMessage('Select a client or project first.');
+    showMessage(messages.selectionRequired);
     return;
   }
   const taskId = projectId && els.taskSelect.value ? Number(els.taskSelect.value) : null;
@@ -465,12 +472,12 @@ els.startBtn.addEventListener('click', async () => {
       if (error.data?.timer) {
         showRunning(error.data.timer);
         await notifyBackground();
-        showMessage('A timer is already running.', 'success');
+        showMessage(messages.alreadyRunning, 'success');
       } else if (!(await syncToActiveTimerOnConflict())) {
-        showMessage(error.message || 'A timer is already running.');
+        showMessage(error.message || messages.alreadyRunning);
       }
     } else {
-      showMessage(error.message || 'Could not start timer.');
+      showMessage(error.message || messages.startError);
     }
   } finally {
     els.startBtn.disabled = false;
@@ -487,7 +494,7 @@ els.pauseBtn.addEventListener('click', async () => {
     else await bootstrap();
     await notifyBackground();
   } catch (error) {
-    showMessage(error.message || 'Could not pause timer.');
+    showMessage(error.message || messages.pauseError);
   } finally {
     els.pauseBtn.disabled = false;
   }
@@ -503,7 +510,7 @@ els.resumeBtn.addEventListener('click', async () => {
     else await bootstrap();
     await notifyBackground();
   } catch (error) {
-    showMessage(error.message || 'Could not resume timer.');
+    showMessage(error.message || messages.resumeError);
   } finally {
     els.resumeBtn.disabled = false;
   }
@@ -518,7 +525,7 @@ els.stopBtn.addEventListener('click', async () => {
     await Promise.all([loadClients(), loadProjects()]);
     await notifyBackground();
   } catch (error) {
-    showMessage(error.message || 'Could not stop timer.');
+    showMessage(error.message || messages.stopError);
   } finally {
     els.stopBtn.disabled = false;
   }
@@ -565,15 +572,15 @@ async function bootstrap() {
     if (error.status === 401 || error.code === 'UNAUTHORIZED') {
       await chrome.storage.local.set({ logged_out: true });
       showSetup();
-      showMessage('Session expired. Sign in again in Settings.');
+      showMessage(messages.sessionExpired);
       return;
     }
     if (last_timer_status?.active && last_timer_status?.timer) {
       showRunning(last_timer_status.timer);
-      showMessage(error.message || 'Could not refresh timer; showing last known state.');
+      showMessage(error.message || messages.refreshError);
     } else {
       showIdle();
-      showMessage(error.message || 'Could not reach TimeTracker.');
+      showMessage(error.message || messages.unreachable);
       try {
         await loadClients();
         await loadProjects();
