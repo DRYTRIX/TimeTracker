@@ -17,9 +17,6 @@ from app.utils.budget_forecasting import (
     get_budget_status,
 )
 
-# Skip all tests in this module due to pre-existing model initialization issues
-pytestmark = pytest.mark.skip(reason="Pre-existing issues with model initialization - needs refactoring")
-
 
 @pytest.fixture
 def client_obj(app):
@@ -373,6 +370,39 @@ def test_check_budget_alerts_over_budget(app, project_with_budget, test_user):
     assert isinstance(alerts, list)
     # Should have over_budget alert
     assert any(alert["type"] == "over_budget" for alert in alerts)
+
+
+def test_check_budget_alerts_rounding_seam_not_yet_over_budget(app, project_with_budget, test_user):
+    """A project at 99.96% raw consumption must not be treated as 100%+ reached.
+
+    ``get_budget_status`` rounds ``consumed_percentage`` to 1 decimal for display
+    (99.96 -> 100.0), but ``check_budget_alerts`` must compare the raw,
+    unrounded percentage against its thresholds, or a budget that is still
+    genuinely under 100% gets misclassified as "limit reached"/over budget.
+    """
+    # Budget $10,000 at $100/hour; 99.96 billable hours = $9,996.00 consumed = 99.96% raw.
+    now = datetime.now()
+    entry = TimeEntry(
+        user_id=test_user.id,
+        project_id=project_with_budget.id,
+        start_time=now - timedelta(seconds=359856),  # 99.96 hours
+        end_time=now,
+        billable=True,
+    )
+    entry.calculate_duration()
+    db.session.add(entry)
+    db.session.commit()
+
+    status = get_budget_status(project_with_budget.id)
+    assert status["status"] == "critical"
+    assert status["consumed_percentage"] == 100.0  # rounded for display, as before
+
+    alerts = check_budget_alerts(project_with_budget.id)
+    alert_types = {alert["type"] for alert in alerts}
+
+    assert "warning_100" not in alert_types
+    assert "over_budget" not in alert_types
+    assert "warning_80" in alert_types
 
 
 def test_check_budget_alerts_invalid_project(app):
