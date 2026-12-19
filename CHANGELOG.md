@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Quote to invoice comparison** — Accepted quotes show the gross total of linked issued invoices, with invoice links and the difference from the quote when all amounts use its currency.
+
 - **AI Helper** now offers Cheaper Inference in the provider list. Selecting it fills in the API endpoint and suggests chat models.
 
 ### Fixed
