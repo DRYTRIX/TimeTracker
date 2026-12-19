@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Lapsed quotes now expire** — A sent quote stayed "sent" after its valid-until date because nothing marked it expired, so the expired-quote email was never sent. A daily job (09:15) now marks sent quotes past their valid-until date as expired, releases their stock reservations and notifies the creator and admins once. A quote stays valid through its valid-until date.
 - **Quote acceptance rate** — The quotes list divided accepted quotes by quotes still awaiting an answer, so 3 accepted, 1 rejected and 2 still sent (one of them past its date) showed 150%; once the lapsed quote is expired it now shows 60%. It now shows accepted quotes as a share of decided ones (accepted, rejected or expired); drafts and open quotes are not counted, and it shows 0% until a quote is decided.
 - **Help shortcut wording** — The help page now lists Ctrl+K / Cmd+K for the command palette and Shift+? for the shortcut list, instead of saying a bare `?` opens the palette.
+- **PDF layout layer buttons** — The visibility, lock and layer order buttons in the invoice and quote PDF layout editors now have translatable labels, so screen readers can announce them.
 ### Changed
 
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
