@@ -1818,6 +1818,10 @@ def settings():
     import os  # Ensure os is available in function scope
 
     settings_obj = Settings.get_settings()
+    # Reload persisted settings so the provider-switch key guard uses the stored
+    # provider and API key.
+    if getattr(settings_obj, "id", None) is not None:
+        db.session.refresh(settings_obj)
     installation_config = get_installation_config()
     timezones = get_available_timezones()
     peppol_env_enabled = (os.getenv("PEPPOL_ENABLED", "false") or "").strip().lower() in {"1", "true", "yes", "y", "on"}

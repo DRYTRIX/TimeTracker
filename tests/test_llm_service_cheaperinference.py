@@ -5,13 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.services import llm_service
-from app.services.llm_service import (
-    HOSTED_PROVIDERS,
-    PROVIDER_PRESETS,
-    AIProviderConfig,
-    AIServiceError,
-    LLMService,
-)
+from app.services.llm_service import HOSTED_PROVIDERS, PROVIDER_PRESETS, AIProviderConfig, AIServiceError, LLMService
 
 pytestmark = [pytest.mark.unit]
 
