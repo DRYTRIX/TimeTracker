@@ -435,7 +435,7 @@
                 <div class="bg-background-light dark:bg-background-dark/40 p-4 rounded border border-border-light dark:border-border-dark">
                     <h4 class="font-semibold mb-1">{{ _('Time Integration') }}</h4>
                     <ul class="space-y-1 text-text-muted-light dark:text-text-muted-dark">
-                        <li><i class="fas fa-clock text-amber-600 dark:text-amber-400 mr-2"></i>{{ _('Generate from time entries') }}</li>
+                        <li><i class="fas fa-clock text-amber-600 dark:text-amber-400 mr-2"></i>{{ _('Include unbilled time entries') }}</li>
                         <li><i class="fas fa-layer-group text-sky-600 dark:text-sky-400 mr-2"></i>{{ _('Smart grouping by task/project') }}</li>
                         <li><i class="fas fa-shield-alt text-green-600 dark:text-green-400 mr-2"></i>{{ _('Prevent double-billing') }}</li>
                         <li><i class="fas fa-money-bill text-primary mr-2"></i>{{ _('Use project hourly rates') }}</li>
@@ -445,23 +445,23 @@
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div class="text-center p-4 rounded border border-border-light dark:border-border-dark">
                     <div class="mx-auto mb-2 w-10 h-10 rounded-full flex items-center justify-center bg-primary/10"><span class="font-bold text-primary">1</span></div>
-                    <h5 class="font-semibold">{{ _('Create Invoice') }}</h5>
-                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Set up client and project details') }}</p>
+                    <h5 class="font-semibold">{{ _('New invoice') }}</h5>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Pick client, period, and projects on step 1') }}</p>
                     </div>
                 <div class="text-center p-4 rounded border border-border-light dark:border-border-dark">
                     <div class="mx-auto mb-2 w-10 h-10 rounded-full flex items-center justify-center bg-green-600/10"><span class="font-bold text-green-600">2</span></div>
-                    <h5 class="font-semibold">{{ _('Add Items') }}</h5>
-                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Generate from time or add manually') }}</p>
+                    <h5 class="font-semibold">{{ _('Create draft') }}</h5>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Choose Show hours as, expenses, and costs') }}</p>
                 </div>
                 <div class="text-center p-4 rounded border border-border-light dark:border-border-dark">
                     <div class="mx-auto mb-2 w-10 h-10 rounded-full flex items-center justify-center bg-sky-600/10"><span class="font-bold text-sky-600">3</span></div>
-                    <h5 class="font-semibold">{{ _('Review & Send') }}</h5>
-                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Export PDF and update status') }}</p>
+                    <h5 class="font-semibold">{{ _('Review & Issue') }}</h5>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Adjust draft lines, preview PDF, and mark as issued') }}</p>
                     </div>
                 <div class="text-center p-4 rounded border border-border-light dark:border-border-dark">
                     <div class="mx-auto mb-2 w-10 h-10 rounded-full flex items-center justify-center bg-amber-600/10"><span class="font-bold text-amber-600">4</span></div>
-                    <h5 class="font-semibold">{{ _('Track Payment') }}</h5>
-                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Monitor status and payments') }}</p>
+                    <h5 class="font-semibold">{{ _('Send & Track') }}</h5>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Send invoice and monitor payments') }}</p>
                 </div>
                 </div>
             </section>
@@ -734,7 +734,7 @@
                 </details>
                 <details class="group border border-border-light dark:border-border-dark rounded p-4">
                     <summary class="font-semibold cursor-pointer flex items-center"><i class="fas fa-file-invoice-dollar mr-2"></i>{{ _('How do I create an invoice from my time entries?') }}</summary>
-                    <p class="mt-2 text-text-muted-light dark:text-text-muted-dark">{{ _('Navigate to Invoices → Create Invoice, set up the client and project details, then use "Generate from Time Entries" to automatically create invoice items from your tracked time. You can filter by date range and project, and the system will group time entries intelligently. Review the generated items and export as a professional PDF.') }}</p>
+                    <p class="mt-2 text-text-muted-light dark:text-text-muted-dark">{{ _('Navigate to Invoices → New invoice, pick the client, period, and projects on step 1, choose how to group hours under Show hours as, and click Create draft. On the draft page you can review or adjust lines and entries, then mark as issued and export or send your PDF.') }}</p>
                 </details>
                 <details class="group border border-border-light dark:border-border-dark rounded p-4">
                     <summary class="font-semibold cursor-pointer flex items-center"><i class="fas fa-mobile-alt mr-2"></i>{{ _('Can I use TimeTracker on my mobile device?') }}</summary>
