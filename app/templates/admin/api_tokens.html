@@ -14,7 +14,7 @@
     title_text=_('API Tokens'),
     subtitle_text=_('Manage REST API authentication tokens'),
     breadcrumbs=breadcrumbs,
-    actions_html='<button onclick="showCreateTokenModal()" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>Create Token</button>'
+    actions_html='<button onclick="showCreateTokenModal()" class="btn btn-primary"><i class="fas fa-plus mr-2"></i>' + _('Create Token') + '</button>'
 ) }}
 
     <!-- API Documentation Link -->
@@ -130,20 +130,20 @@
         <form id="createTokenForm" class="px-6 py-4">
             <div class="space-y-4">
                 <div>
-                    <label class="form-label">Name *</label>
+                    <label class="form-label">{{ _('Name') }} *</label>
                     <input type="text" name="name" required
                            class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">A descriptive name for this token</p>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _('A descriptive name for this token') }}</p>
                 </div>
 
                 <div>
-                    <label class="form-label">Description</label>
+                    <label class="form-label">{{ _('Description') }}</label>
                     <textarea name="description" rows="2"
                               class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"></textarea>
                 </div>
 
                 <div>
-                    <label class="form-label">User *</label>
+                    <label class="form-label">{{ _('User') }} *</label>
                     <select name="user_id" required
                             class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500">
                         {% for user in users %}
@@ -153,7 +153,7 @@
                 </div>
 
                 <div>
-                    <label class="form-label">Scopes *</label>
+                    <label class="form-label">{{ _('Scopes') }} *</label>
                     <div class="space-y-2">
                         <!-- Convenience wildcards -->
                         <label class="flex items-center">
@@ -312,21 +312,21 @@
                 </div>
 
                 <div>
-                    <label class="form-label">Expires In (days)</label>
+                    <label class="form-label">{{ _('Expires In (days)') }}</label>
                     <input type="number" name="expires_days" min="1" max="3650"
                            class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Leave empty for tokens that never expire</p>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _('Leave empty for tokens that never expire') }}</p>
                 </div>
             </div>
 
             <div class="mt-6 flex justify-end space-x-3">
                 <button type="button" onclick="hideCreateTokenModal()"
                         class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600">
-                    Cancel
+                    {{ _('Cancel') }}
                 </button>
                 <button type="submit"
                         class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700">
-                    Create Token
+                    {{ _('Create Token') }}
                 </button>
             </div>
         </form>
