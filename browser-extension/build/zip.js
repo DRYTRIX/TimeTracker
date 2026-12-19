@@ -27,6 +27,7 @@ const INCLUDE = [
   'options.html',
   'options.js',
   'lib/api.js',
+  'lib/messages.js',
   'lib/picker.js',
   'lib/url_suggest.js',
   'lib/browser.js',
