@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- **AI Helper** now offers Cheaper Inference in the provider list. Selecting it fills in the API endpoint and suggests chat models.
+
 ### Fixed
 
 - **Calendar agenda translations** — Duration units and billable/non-billable badges now follow the selected UI language (#1073).
 - **Weekend overtime day count** — A day with weekend overtime hours (when weekends are excluded from standard hours) wasn't counted in `days_with_overtime` on the overtime report, analytics dashboard and Excel export, even though its hours were correctly added to total overtime. Such days are now counted correctly.
+- **Budget alerts near 100%** — A project at, for example, 99.96% of its budget was rounded to 100.0% for display and then compared against that rounded value, so it incorrectly fired a "budget limit reached" alert while still genuinely under budget. Alert thresholds now compare the raw, unrounded percentage; the rounded value is still shown in the alert.
 - **Deal forecast with several currencies** — The Deal Forecast page and `GET /api/v1/deals/forecast` no longer add EUR, USD and GBP deal values into one total. The page shows the open and weighted value per currency, in the cards and in each stage row; the API adds `currency` and `by_currency` (overall and per stage) and returns `null` for the single-number totals when open deals use more than one currency. Single-currency pipelines show the same numbers as before.
 - **AI forecast and AI helper replies** — A forecast reply whose `risks` or `recommendations` is a single string now shows as one item instead of one item per character, and other non-list values no longer crash the forecast or show object keys as risks. An unfenced actions block whose payload contains a list (for example `tags`) is no longer dropped. Offline tests pin how both parsers read well-formed and malformed replies.
 - **Lapsed quotes now expire** — A sent quote stayed "sent" after its valid-until date because nothing marked it expired, so the expired-quote email was never sent. A daily job (09:15) now marks sent quotes past their valid-until date as expired, releases their stock reservations and notifies the creator and admins once. A quote stays valid through its valid-until date.
