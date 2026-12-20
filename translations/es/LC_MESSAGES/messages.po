@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: drytrix-timetracker\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 09:47+0100\n"
-"PO-Revision-Date: 2026-12-04 12:02\n"
+"PO-Revision-Date: 2026-12-20 12:54\n"
 "Last-Translator: \n"
 "Language: es\n"
 "Language-Team: Spanish\n"
@@ -37011,5 +37011,33 @@ msgstr ""
 
 #: app/utils/route_helpers.py:124
 msgid "You do not have permission to access this resource"
+msgstr ""
+
+#: app/templates/quotes/view.html:179
+msgid "Quote to invoice comparison"
+msgstr ""
+
+#: app/templates/quotes/view.html:181
+msgid "Gross totals for linked invoices you can view, before credits or payments. Invoices can include work outside this quote."
+msgstr ""
+
+#: app/templates/quotes/view.html:184
+msgid "Accepted quote"
+msgstr ""
+
+#: app/templates/quotes/view.html:189
+msgid "Linked invoices"
+msgstr ""
+
+#: app/templates/quotes/view.html:195
+msgid "Linked invoices minus quote"
+msgstr ""
+
+#: app/templates/quotes/view.html:201
+msgid "The difference is unavailable when invoice and quote currencies differ."
+msgstr ""
+
+#: app/templates/quotes/view.html:209
+msgid "No linked issued invoices are visible."
 msgstr ""
 
