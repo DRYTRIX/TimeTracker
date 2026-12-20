@@ -111,6 +111,36 @@ def test_calculate_burn_rate_invalid_project(app):
     assert burn_rate is None
 
 
+def test_calculate_burn_rate_window_matches_period_days(app, project_with_budget, test_user):
+    """calculate_burn_rate's query window must span exactly `days` calendar days
+    (today and the 29 days before it, for days=30), not `days + 1`.
+
+    The old code built the window as [today - days, today] inclusive on both
+    ends, which is days + 1 calendar days, while dividing the total cost by
+    `days` -- so an entry landing exactly on the oldest boundary day was
+    counted in the sum but not in the divisor, inflating every burn rate.
+    """
+    now = datetime.now()
+    # Exactly `days` days before today: the day *before* the "last 30 days"
+    # window (today, today-1, ..., today-29), so it must not be counted.
+    entry_start = now - timedelta(days=30)
+    entry = TimeEntry(
+        user_id=test_user.id,
+        project_id=project_with_budget.id,
+        start_time=entry_start,
+        end_time=entry_start + timedelta(hours=4),
+        billable=True,
+    )
+    entry.calculate_duration()
+    db.session.add(entry)
+    db.session.commit()
+
+    burn_rate = calculate_burn_rate(project_with_budget.id, days=30)
+
+    assert burn_rate["period_total"] == 0.0
+    assert burn_rate["daily_burn_rate"] == 0.0
+
+
 def test_estimate_completion_date_no_budget(app, client_obj):
     """Test completion estimate for project without budget"""
     project = ProjectFactory(

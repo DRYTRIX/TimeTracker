@@ -38,7 +38,10 @@ def calculate_burn_rate(project_id: int, days: int = 30) -> Optional[Dict]:
         return None
 
     end_date = datetime.now().date()
-    start_date = end_date - timedelta(days=days)
+    # Inclusive on both ends, so this spans exactly `days` calendar days
+    # (today and the `days - 1` days before it) -- matching the `days`
+    # divisor used for the burn rate below.
+    start_date = end_date - timedelta(days=max(days - 1, 0))
 
     # Calculate time-based costs
     time_entries = TimeEntry.query.filter(
