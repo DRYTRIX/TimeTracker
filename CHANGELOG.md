@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI Helper** now offers Cheaper Inference in the provider list. Selecting it fills in the API endpoint and suggests chat models.
 
+- **AI Helper** now offers Infer in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference.
+
 ### Fixed
 
 - **Desktop Kanban translations** — The Kanban view's title, filters, buttons, toasts and empty state now follow the selected desktop language (#1075).

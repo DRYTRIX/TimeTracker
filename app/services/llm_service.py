@@ -81,6 +81,17 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "suggested_models": ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"],
         "chat_path": "/v1/chat/completions",
     },
+    "infer": {
+        "base_url": "https://infer.flow7.org",
+        "requires_key": True,
+        "default_model": "infer/claude-opus-5-5:low-cost",
+        "suggested_models": [
+            "infer/claude-opus-5-5:low-cost",
+            "infer/gpt-6.3-astra:low-cost",
+            "infer/grok-4.7:low-cost",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.
