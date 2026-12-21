@@ -445,9 +445,9 @@ def test_check_budget_alerts_invalid_project(app):
 def test_resource_allocation_multiple_users(app, project_with_budget, client_obj):
     """Test resource allocation with multiple users"""
     # Create additional users
-    user1 = UserFactory(username="user1")
+    user1 = UserFactory(username="forecast_user_a")
     user1.is_active = True
-    user2 = UserFactory(username="user2")
+    user2 = UserFactory(username="forecast_user_b")
     user2.is_active = True
     db.session.add(user1)
     db.session.add(user2)
