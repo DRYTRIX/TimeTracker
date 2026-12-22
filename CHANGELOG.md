@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Desktop Kanban translations** — The Kanban view's title, filters, buttons, toasts and empty state now follow the selected desktop language (#1075).
+- **Milestone popup, contextual help and mobile getting-started sheet open above the top bar** — These three overlays used Tailwind classes (`z-[110]`, `z-[2000]`, `z-[9998]`/`z-[9999]`) that were never generated, because their scripts were not in the Tailwind content scan. They sat below the top bar and bottom navigation, so their backdrops and buttons could be covered; the script files are now scanned and the overlays open above both.
 - **Calendar agenda translations** — Duration units and billable/non-billable badges now follow the selected UI language (#1073).
 - **Burn rate window off by one** — `calculate_burn_rate` queried a 31-day window for "last 30 days" (both ends inclusive) but divided the total by 30, so activity on the oldest boundary day inflated the daily/weekly/monthly burn rate and the estimated completion date built from it. The query window now spans exactly the requested number of days.
 - **Weekend overtime day count** — A day with weekend overtime hours (when weekends are excluded from standard hours) wasn't counted in `days_with_overtime` on the overtime report, analytics dashboard and Excel export, even though its hours were correctly added to total overtime. Such days are now counted correctly.
