@@ -6,15 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- **Quote to invoice comparison** — Accepted quotes show the gross total of linked issued invoices, with invoice links and the difference from the quote when all amounts use its currency.
+
+- **AI Helper** now offers Cheaper Inference in the provider list. Selecting it fills in the API endpoint and suggests chat models.
+
+- **AI Helper** now offers Infer in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference.
+
 ### Fixed
 
+- **Desktop Kanban translations** — The Kanban view's title, filters, buttons, toasts and empty state now follow the selected desktop language (#1075).
 - **Milestone popup, contextual help and mobile getting-started sheet open above the top bar** — These three overlays used Tailwind classes (`z-[110]`, `z-[2000]`, `z-[9998]`/`z-[9999]`) that were never generated, because their scripts were not in the Tailwind content scan. They sat below the top bar and bottom navigation, so their backdrops and buttons could be covered; the script files are now scanned and the overlays open above both.
 - **Calendar agenda translations** — Duration units and billable/non-billable badges now follow the selected UI language (#1073).
+- **Burn rate window off by one** — `calculate_burn_rate` queried a 31-day window for "last 30 days" (both ends inclusive) but divided the total by 30, so activity on the oldest boundary day inflated the daily/weekly/monthly burn rate and the estimated completion date built from it. The query window now spans exactly the requested number of days.
+- **Weekend overtime day count** — A day with weekend overtime hours (when weekends are excluded from standard hours) wasn't counted in `days_with_overtime` on the overtime report, analytics dashboard and Excel export, even though its hours were correctly added to total overtime. Such days are now counted correctly.
+- **Budget alerts near 100%** — A project at, for example, 99.96% of its budget was rounded to 100.0% for display and then compared against that rounded value, so it incorrectly fired a "budget limit reached" alert while still genuinely under budget. Alert thresholds now compare the raw, unrounded percentage; the rounded value is still shown in the alert.
 - **Deal forecast with several currencies** — The Deal Forecast page and `GET /api/v1/deals/forecast` no longer add EUR, USD and GBP deal values into one total. The page shows the open and weighted value per currency, in the cards and in each stage row; the API adds `currency` and `by_currency` (overall and per stage) and returns `null` for the single-number totals when open deals use more than one currency. Single-currency pipelines show the same numbers as before.
 - **AI forecast and AI helper replies** — A forecast reply whose `risks` or `recommendations` is a single string now shows as one item instead of one item per character, and other non-list values no longer crash the forecast or show object keys as risks. An unfenced actions block whose payload contains a list (for example `tags`) is no longer dropped. Offline tests pin how both parsers read well-formed and malformed replies.
 - **Lapsed quotes now expire** — A sent quote stayed "sent" after its valid-until date because nothing marked it expired, so the expired-quote email was never sent. A daily job (09:15) now marks sent quotes past their valid-until date as expired, releases their stock reservations and notifies the creator and admins once. A quote stays valid through its valid-until date.
 - **Quote acceptance rate** — The quotes list divided accepted quotes by quotes still awaiting an answer, so 3 accepted, 1 rejected and 2 still sent (one of them past its date) showed 150%; once the lapsed quote is expired it now shows 60%. It now shows accepted quotes as a share of decided ones (accepted, rejected or expired); drafts and open quotes are not counted, and it shows 0% until a quote is decided.
 - **Help shortcut wording** — The help page now lists Ctrl+K / Cmd+K for the command palette and Shift+? for the shortcut list, instead of saying a bare `?` opens the palette.
+- **API token dialog translations** — The Create Token button and the labels, hints and buttons of the create-token dialog on Admin → API Tokens now follow the selected UI language (#1072).
 - **PDF layout layer buttons** — The visibility, lock and layer order buttons in the invoice and quote PDF layout editors now have translatable labels, so screen readers can announce them.
 ### Changed
 

@@ -91,10 +91,13 @@ def calculate_period_overtime(
     total_overtime = 0.0
     total_undertime = 0.0
     days_under = 0
+    days_with_overtime = 0
 
     for day_date, hours in daily_hours.items():
         if not include_weekends and day_date.weekday() >= 5:
             total_overtime += hours
+            if hours > 0:
+                days_with_overtime += 1
         else:
             if hours <= standard_hours:
                 total_regular += hours
@@ -105,6 +108,7 @@ def calculate_period_overtime(
             else:
                 total_regular += standard_hours
                 total_overtime += hours - standard_hours
+                days_with_overtime += 1
 
     return {
         "regular_hours": round(total_regular, 2),
@@ -112,7 +116,7 @@ def calculate_period_overtime(
         "undertime_hours": round(total_undertime, 2),
         "days_under": days_under,
         "total_hours": round(total_regular + total_overtime, 2),
-        "days_with_overtime": sum(1 for h in daily_hours.values() if h > standard_hours),
+        "days_with_overtime": days_with_overtime,
     }
 
 

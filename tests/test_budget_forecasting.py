@@ -17,9 +17,6 @@ from app.utils.budget_forecasting import (
     get_budget_status,
 )
 
-# Skip all tests in this module due to pre-existing model initialization issues
-pytestmark = pytest.mark.skip(reason="Pre-existing issues with model initialization - needs refactoring")
-
 
 @pytest.fixture
 def client_obj(app):
@@ -112,6 +109,36 @@ def test_calculate_burn_rate_invalid_project(app):
     """Test burn rate calculation with invalid project ID"""
     burn_rate = calculate_burn_rate(99999, days=30)
     assert burn_rate is None
+
+
+def test_calculate_burn_rate_window_matches_period_days(app, project_with_budget, test_user):
+    """calculate_burn_rate's query window must span exactly `days` calendar days
+    (today and the 29 days before it, for days=30), not `days + 1`.
+
+    The old code built the window as [today - days, today] inclusive on both
+    ends, which is days + 1 calendar days, while dividing the total cost by
+    `days` -- so an entry landing exactly on the oldest boundary day was
+    counted in the sum but not in the divisor, inflating every burn rate.
+    """
+    now = datetime.now()
+    # Exactly `days` days before today: the day *before* the "last 30 days"
+    # window (today, today-1, ..., today-29), so it must not be counted.
+    entry_start = now - timedelta(days=30)
+    entry = TimeEntry(
+        user_id=test_user.id,
+        project_id=project_with_budget.id,
+        start_time=entry_start,
+        end_time=entry_start + timedelta(hours=4),
+        billable=True,
+    )
+    entry.calculate_duration()
+    db.session.add(entry)
+    db.session.commit()
+
+    burn_rate = calculate_burn_rate(project_with_budget.id, days=30)
+
+    assert burn_rate["period_total"] == 0.0
+    assert burn_rate["daily_burn_rate"] == 0.0
 
 
 def test_estimate_completion_date_no_budget(app, client_obj):
@@ -375,6 +402,39 @@ def test_check_budget_alerts_over_budget(app, project_with_budget, test_user):
     assert any(alert["type"] == "over_budget" for alert in alerts)
 
 
+def test_check_budget_alerts_rounding_seam_not_yet_over_budget(app, project_with_budget, test_user):
+    """A project at 99.96% raw consumption must not be treated as 100%+ reached.
+
+    ``get_budget_status`` rounds ``consumed_percentage`` to 1 decimal for display
+    (99.96 -> 100.0), but ``check_budget_alerts`` must compare the raw,
+    unrounded percentage against its thresholds, or a budget that is still
+    genuinely under 100% gets misclassified as "limit reached"/over budget.
+    """
+    # Budget $10,000 at $100/hour; 99.96 billable hours = $9,996.00 consumed = 99.96% raw.
+    now = datetime.now()
+    entry = TimeEntry(
+        user_id=test_user.id,
+        project_id=project_with_budget.id,
+        start_time=now - timedelta(seconds=359856),  # 99.96 hours
+        end_time=now,
+        billable=True,
+    )
+    entry.calculate_duration()
+    db.session.add(entry)
+    db.session.commit()
+
+    status = get_budget_status(project_with_budget.id)
+    assert status["status"] == "critical"
+    assert status["consumed_percentage"] == 100.0  # rounded for display, as before
+
+    alerts = check_budget_alerts(project_with_budget.id)
+    alert_types = {alert["type"] for alert in alerts}
+
+    assert "warning_100" not in alert_types
+    assert "over_budget" not in alert_types
+    assert "warning_80" in alert_types
+
+
 def test_check_budget_alerts_invalid_project(app):
     """Test budget alert checking with invalid project"""
     alerts = check_budget_alerts(99999)
@@ -385,9 +445,9 @@ def test_check_budget_alerts_invalid_project(app):
 def test_resource_allocation_multiple_users(app, project_with_budget, client_obj):
     """Test resource allocation with multiple users"""
     # Create additional users
-    user1 = UserFactory(username="user1")
+    user1 = UserFactory(username="forecast_user_a")
     user1.is_active = True
-    user2 = UserFactory(username="user2")
+    user2 = UserFactory(username="forecast_user_b")
     user2.is_active = True
     db.session.add(user1)
     db.session.add(user2)
