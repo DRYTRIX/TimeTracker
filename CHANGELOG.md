@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Overdue banner with several currencies** — The dashboard banner added the outstanding amount of every overdue invoice into one number and labelled it with the default currency, so EUR 2,500 and USD 4,000 overdue read as 6,500 euros. It now shows one amount per currency (`EUR 2,500.00 + USD 4,000.00`), each with its currency code.
 - **Desktop Kanban translations** — The Kanban view's title, filters, buttons, toasts and empty state now follow the selected desktop language (#1075).
 - **Milestone popup, contextual help and mobile getting-started sheet open above the top bar** — These three overlays used Tailwind classes (`z-[110]`, `z-[2000]`, `z-[9998]`/`z-[9999]`) that were never generated, because their scripts were not in the Tailwind content scan. They sat below the top bar and bottom navigation, so their backdrops and buttons could be covered; the script files are now scanned and the overlays open above both.
 - **Calendar agenda translations** — Duration units and billable/non-billable badges now follow the selected UI language (#1073).

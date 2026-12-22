@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 from flask import (
     Blueprint,
@@ -430,17 +431,19 @@ def dashboard():
             .order_by(Invoice.due_date.asc())
             .all()
         )
-        overdue_total = 0.0
+        # Amounts in different currencies are never added together.
+        overdue_totals = {}
         overdue_count = 0
         for inv in overdue_rows:
-            outstanding = float(inv.outstanding_amount or 0)
+            outstanding = Decimal(str(inv.outstanding_amount or 0))
             if outstanding > 0:
                 overdue_count += 1
-                overdue_total += outstanding
+                code = (inv.currency_code or "EUR").strip().upper() or "EUR"
+                overdue_totals[code] = overdue_totals.get(code, Decimal("0")) + outstanding
         if overdue_count:
             overdue_invoices_summary = {
                 "count": overdue_count,
-                "total": round(overdue_total, 2),
+                "totals": [{"currency": code, "amount": overdue_totals[code]} for code in sorted(overdue_totals)],
                 "url": url_for("invoices.list_invoices", status="overdue"),
             }
 
