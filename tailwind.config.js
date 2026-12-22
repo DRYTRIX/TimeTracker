@@ -16,6 +16,9 @@ module.exports = {
     './app/templates/**/*.html',
     './app/static/src/**/*.js',
     './app/static/idle.js',
+    // confirm-dialog.js builds its overlay with z-[2000]; without this path the
+    // class is never generated and the dialog opens behind page modals.
+    './app/static/js/confirm-dialog.js',
   ],
   theme: {
     extend: {
