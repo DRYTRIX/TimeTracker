@@ -15,6 +15,11 @@ module.exports = {
   content: [
     './app/templates/**/*.html',
     './app/static/src/**/*.js',
+    // These scripts build overlays and highlights with classes like z-[110] and z-[9999].
+    // Without their paths the classes are never generated and the overlays sit below the top bar and bottom nav.
+    './app/static/support-ui.js',
+    './app/static/onboarding.js',
+    './app/static/onboarding-enhanced.js',
     './app/static/idle.js',
   ],
   theme: {
