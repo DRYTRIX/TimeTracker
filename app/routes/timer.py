@@ -2813,7 +2813,7 @@ def time_entries_overview():
 
     # Filter by client
     if client_id:
-        query = query.filter(TimeEntry.client_id == client_id)
+        query = query.filter(TimeEntry.for_client(client_id))
 
     # Filter by client custom fields
     if client_custom_field:
@@ -3183,7 +3183,7 @@ def export_time_entries_csv():
     if project_id:
         query = query.filter(TimeEntry.project_id == project_id)
     if client_id:
-        query = query.filter(TimeEntry.client_id == client_id)
+        query = query.filter(TimeEntry.for_client(client_id))
 
     # Client custom field filtering (mirrors overview behavior)
     is_postgres = False
@@ -3399,7 +3399,7 @@ def export_time_entries_pdf():
     if project_id:
         query = query.filter(TimeEntry.project_id == project_id)
     if client_id:
-        query = query.filter(TimeEntry.client_id == client_id)
+        query = query.filter(TimeEntry.for_client(client_id))
 
     # Client custom field filtering (same as CSV export)
     is_postgres = False
