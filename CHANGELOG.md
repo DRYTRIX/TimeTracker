@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PDF layout layer buttons** — The visibility, lock and layer order buttons in the invoice and quote PDF layout editors now have translatable labels, so screen readers can announce them.
 - **Delete confirmation opens on top of the edit dialog** — The shared confirm dialog's overlay class (`z-[2000]`) was never generated, because Tailwind did not scan its file. Deleting from the time entry edit dialog therefore opened the confirmation behind it; the file is now in the Tailwind content scan, so the confirmation appears on top.
 - **Client filter includes project time** — Choosing a client on the Time Entries page, its CSV and PDF exports, or the Unpaid Hours report only found time logged directly on the client, so a client whose time is on projects showed 0 hours. Time on the client's projects is now included.
+- **Overpaid invoice left the paid status** — Editing a payment in the web form so that the invoice was overpaid set a paid invoice back to "sent" and left an open one open, so an invoice of EUR 1,210 with EUR 1,500 received could show as overdue. Deleting one of several payments, or changing its status in bulk, did the same when the remaining payments still exceeded the total. The invoice is now "paid", as it already was when the payment was recorded or changed through the API.
 
 ### Changed
 
