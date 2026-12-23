@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Receivables aging report** — Reports → Receivables Aging (`/reports/receivables-aging`) shows what each client still owes, per currency, split into not due, 1-30, 31-60, 61-90 and over 90 days past due, with CSV export. Amounts are net of payments and credits and include late fees; different currencies are never added together. Admins see all invoices, other users the ones they created.
+
 - **Quote to invoice comparison** — Accepted quotes show the gross total of linked issued invoices, with invoice links and the difference from the quote when all amounts use its currency.
 
 - **AI Helper** now offers Cheaper Inference in the provider list. Selecting it fills in the API endpoint and suggests chat models.

@@ -38195,3 +38195,47 @@ msgstr "The difference is unavailable when invoice and quote currencies differ."
 #: app/templates/quotes/view.html:209
 msgid "No linked issued invoices are visible."
 msgstr "No linked issued invoices are visible."
+
+#: app/templates/reports/index.html:205
+#: app/templates/reports/receivables_aging.html:4
+#: app/templates/reports/receivables_aging.html:9
+#: app/templates/reports/receivables_aging.html:13
+msgid "Receivables Aging"
+msgstr "Receivables Aging"
+
+#: app/templates/reports/receivables_aging.html:14
+msgid "Open invoice balances by days past due"
+msgstr "Open invoice balances by days past due"
+
+#: app/templates/reports/receivables_aging.html:20
+#, python-format
+msgid ""
+"As of %(date)s (%(timezone)s). Balances are net of payments and credits "
+"and include late fees. Currencies are never added together."
+msgstr ""
+"As of %(date)s (%(timezone)s). Balances are net of payments and credits "
+"and include late fees. Currencies are never added together."
+
+#: app/templates/reports/receivables_aging.html:30
+msgid "Not due"
+msgstr "Not due"
+
+#: app/templates/reports/receivables_aging.html:31
+msgid "1-30 days"
+msgstr "1-30 days"
+
+#: app/templates/reports/receivables_aging.html:32
+msgid "31-60 days"
+msgstr "31-60 days"
+
+#: app/templates/reports/receivables_aging.html:33
+msgid "61-90 days"
+msgstr "61-90 days"
+
+#: app/templates/reports/receivables_aging.html:34
+msgid "Over 90 days"
+msgstr "Over 90 days"
+
+#: app/templates/reports/receivables_aging.html:52
+msgid "No open invoice balances."
+msgstr "No open invoice balances."

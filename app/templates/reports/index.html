@@ -200,6 +200,11 @@
         <a href="{{ url_for('reports.utilization_report') }}" class="btn btn-primary p-4 w-full justify-center">
             <i class="fas fa-percentage mr-2"></i>{{ _('Utilization Report') }}
         </a>
+        {% if is_module_enabled('invoices') %}
+        <a href="{{ url_for('reports.receivables_aging_report') }}" class="btn btn-primary p-4 w-full justify-center">
+            <i class="fas fa-hourglass-half mr-2"></i>{{ _('Receivables Aging') }}
+        </a>
+        {% endif %}
         <a href="{{ url_for('custom_reports.report_builder') }}" class="btn btn-secondary p-4 w-full justify-center">
             <i class="fas fa-magic mr-2"></i>{{ _('Report Builder') }}
         </a>
