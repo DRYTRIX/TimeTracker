@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **API token dialog translations** — The Create Token button and the labels, hints and buttons of the create-token dialog on Admin → API Tokens now follow the selected UI language (#1072).
 - **PDF layout layer buttons** — The visibility, lock and layer order buttons in the invoice and quote PDF layout editors now have translatable labels, so screen readers can announce them.
 - **Delete confirmation opens on top of the edit dialog** — The shared confirm dialog's overlay class (`z-[2000]`) was never generated, because Tailwind did not scan its file. Deleting from the time entry edit dialog therefore opened the confirmation behind it; the file is now in the Tailwind content scan, so the confirmation appears on top.
+- **Client filter includes project time** — Choosing a client on the Time Entries page, its CSV and PDF exports, or the Unpaid Hours report only found time logged directly on the client, so a client whose time is on projects showed 0 hours. Time on the client's projects is now included.
+
 ### Changed
 
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
