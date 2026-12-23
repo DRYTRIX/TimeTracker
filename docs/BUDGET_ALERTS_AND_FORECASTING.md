@@ -19,7 +19,7 @@ The Budget Alerts & Forecasting feature provides comprehensive budget monitoring
 The system continuously monitors budget consumption for all active projects with defined budgets. Budget consumption is calculated based on:
 
 - **Billable Time Entries**: Hours worked multiplied by the project's hourly rate
-- **Project Costs**: Direct expenses (materials, travel, equipment, etc.)
+- **Project Costs**: Direct expenses marked as billable (materials, travel, equipment, etc.), in the default currency from Settings. Costs in another currency are not converted or added; the project budget page lists them separately and `/api/budget/status/<project_id>` returns them as `costs_not_counted`
 
 ### 2. Budget Alerts
 
@@ -311,6 +311,7 @@ Get comprehensive budget status
   "consumed_percentage": 82.5,
   "status": "critical",
   "threshold_percent": 80,
+  "costs_not_counted": {},
   "project_name": "Project Alpha",
   "project_id": 123
 }
