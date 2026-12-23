@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from app.models import Project, Task
 from app.models.client import Client
+from app.utils.invoice_currency import single_currency_totals, sum_by_currency
 
 
 def build_report_data(
@@ -65,12 +66,20 @@ def build_report_data(
         if getattr(inv, "currency_code", None):
             currency = inv.currency_code
             break
+    amounts = {
+        "total": lambda inv: inv.total_amount,
+        "paid": lambda inv: inv.total_amount if inv.payment_status == "fully_paid" else 0,
+        "unpaid": lambda inv: inv.outstanding_amount if inv.payment_status != "fully_paid" else 0,
+        "overdue": lambda inv: inv.outstanding_amount if getattr(inv, "is_overdue", False) else 0,
+    }
+    by_currency = sum_by_currency(invoices, amounts)
+    if by_currency:
+        currency = next(iter(by_currency)) if len(by_currency) == 1 else None
     invoice_summary = {
-        "total": sum(inv.total_amount for inv in invoices),
-        "paid": sum(inv.total_amount for inv in invoices if inv.payment_status == "fully_paid"),
-        "unpaid": sum(inv.outstanding_amount for inv in invoices if inv.payment_status != "fully_paid"),
-        "overdue": sum(inv.outstanding_amount for inv in invoices if getattr(inv, "is_overdue", False)),
+        # One number each only while all amounts are in one currency, else None (see by_currency)
+        **single_currency_totals(by_currency, amounts),
         "currency": currency,
+        "by_currency": by_currency,
     }
 
     # Task/status summary (tasks under client's projects)

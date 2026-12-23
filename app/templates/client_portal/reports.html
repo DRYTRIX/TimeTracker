@@ -1,4 +1,5 @@
 {% extends "client_portal/base.html" %}
+{% from "components/cards.html" import currency_amounts %}
 {% from "components/ui.html" import page_header %}
 
 {% block title %}{{ _('Reports') }} - {{ _('Client Portal') }}{% endblock %}
@@ -58,8 +59,8 @@
         <div class="flex items-center justify-between">
             <div>
                 <p class="text-sm font-medium text-blue-600 dark:text-blue-400 mb-1">{{ _('Total Invoiced') }}</p>
-                <p class="text-3xl font-bold text-blue-900 dark:text-blue-100">{{ "%.2f"|format(invoice_summary.total) }}</p>
-                <p class="text-xs text-blue-600/70 dark:text-blue-400/70 mt-1">{{ report_currency or 'EUR' }}</p>
+                <p class="text-3xl font-bold text-blue-900 dark:text-blue-100">{{ currency_amounts(invoice_summary.by_currency, 'total') }}</p>
+                {% if invoice_summary.by_currency|length <= 1 %}<p class="text-xs text-blue-600/70 dark:text-blue-400/70 mt-1">{{ report_currency or 'EUR' }}</p>{% endif %}
             </div>
             <div class="bg-blue-500/10 dark:bg-blue-400/10 p-4 rounded-full">
                 <i class="fas fa-file-invoice text-blue-600 dark:text-blue-400 text-3xl"></i>
@@ -71,8 +72,8 @@
         <div class="flex items-center justify-between">
             <div>
                 <p class="text-sm font-medium text-emerald-600 dark:text-emerald-400 mb-1">{{ _('Paid') }}</p>
-                <p class="text-3xl font-bold text-emerald-900 dark:text-emerald-100">{{ "%.2f"|format(invoice_summary.paid) }}</p>
-                <p class="text-xs text-emerald-600/70 dark:text-emerald-400/70 mt-1">{{ report_currency or 'EUR' }}</p>
+                <p class="text-3xl font-bold text-emerald-900 dark:text-emerald-100">{{ currency_amounts(invoice_summary.by_currency, 'paid') }}</p>
+                {% if invoice_summary.by_currency|length <= 1 %}<p class="text-xs text-emerald-600/70 dark:text-emerald-400/70 mt-1">{{ report_currency or 'EUR' }}</p>{% endif %}
             </div>
             <div class="bg-emerald-500/10 dark:bg-emerald-400/10 p-4 rounded-full">
                 <i class="fas fa-check-circle text-emerald-600 dark:text-emerald-400 text-3xl"></i>
@@ -84,8 +85,8 @@
         <div class="flex items-center justify-between">
             <div>
                 <p class="text-sm font-medium text-amber-600 dark:text-amber-400 mb-1">{{ _('Outstanding') }}</p>
-                <p class="text-3xl font-bold text-amber-900 dark:text-amber-100">{{ "%.2f"|format(invoice_summary.unpaid) }}</p>
-                <p class="text-xs text-amber-600/70 dark:text-amber-400/70 mt-1">{{ report_currency or 'EUR' }}</p>
+                <p class="text-3xl font-bold text-amber-900 dark:text-amber-100">{{ currency_amounts(invoice_summary.by_currency, 'unpaid') }}</p>
+                {% if invoice_summary.by_currency|length <= 1 %}<p class="text-xs text-amber-600/70 dark:text-amber-400/70 mt-1">{{ report_currency or 'EUR' }}</p>{% endif %}
             </div>
             <div class="bg-amber-500/10 dark:bg-amber-400/10 p-4 rounded-full">
                 <i class="fas fa-exclamation-triangle text-amber-600 dark:text-amber-400 text-3xl"></i>

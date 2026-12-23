@@ -1702,9 +1702,13 @@ def _reports_csv_response(client, report_data, date_range_days):
     writer.writerow([_("Summary")])
     writer.writerow([_("Total Hours"), report_data["total_hours"]])
     inv = report_data["invoice_summary"]
-    writer.writerow([_("Total Invoiced"), inv["total"]])
-    writer.writerow([_("Paid"), inv["paid"]])
-    writer.writerow([_("Outstanding"), inv["unpaid"]])
+    for label, key in ((_("Total Invoiced"), "total"), (_("Paid"), "paid"), (_("Outstanding"), "unpaid")):
+        if len(inv["by_currency"]) > 1:
+            # One row per currency, with its code: the amounts are never added together
+            for code, row in inv["by_currency"].items():
+                writer.writerow([label, row[key], code])
+        else:
+            writer.writerow([label, inv[key]])
     writer.writerow([])
     writer.writerow([_("Hours by Project")])
     writer.writerow([_("Project"), _("Hours"), _("Billable Hours")])
