@@ -681,6 +681,7 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Invoice summary reports
 - Payment reports
 - Outstanding invoice reports
+- Receivables aging by client and currency (**Reports → Receivables Aging**), with CSV export: not due, 1-30, 31-60, 61-90 and over 90 days past due
 - Revenue reports
 - Invoice status reports
 

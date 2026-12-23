@@ -2172,6 +2172,46 @@ def utilization_report():
     )
 
 
+@reports_bp.route("/reports/receivables-aging")
+@login_required
+@module_enabled("reports")
+@module_enabled("invoices")
+def receivables_aging_report():
+    """Open invoice balances by client, currency and days past due."""
+    from app.services.receivables_aging_service import BUCKETS, get_receivables_aging
+    from app.utils.timezone import get_app_timezone, local_now
+
+    # Calendar day in the app timezone, as for the dashboard banner and the daily overdue check.
+    as_of = local_now().date()
+    data = get_receivables_aging(user_id=current_user.id, is_admin=current_user.is_admin, as_of=as_of)
+
+    if request.args.get("export") == "csv":
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(
+            ["Client", "Currency", "Invoices", "Not Due", "1-30", "31-60", "61-90", "Over 90", "Total", "As Of"]
+        )
+        for row in data["rows"]:
+            amounts = [f"{row[key]:.2f}" for key in (*BUCKETS, "total")]
+            writer.writerow([row["client_name"], row["currency"], row["invoice_count"], *amounts, as_of.isoformat()])
+        return current_app.response_class(
+            output.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=receivables-aging-{as_of.isoformat()}.csv"},
+        )
+
+    record_report_generation_for_current_user()
+    log_event("report.viewed", user_id=current_user.id, report_type="receivables_aging")
+    return render_template(
+        "reports/receivables_aging.html",
+        rows=data["rows"],
+        totals=data["totals"],
+        buckets=BUCKETS,
+        as_of=as_of,
+        timezone_name=get_app_timezone(),
+    )
+
+
 @reports_bp.route("/reports/estimates-vs-actuals")
 @login_required
 @module_enabled("reports")
