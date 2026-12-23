@@ -546,3 +546,64 @@ class TestInvoiceStatusFollowsWhatIsPaid:
         self._edit(client, payment_id, amount)
 
         assert self._state(invoice_id) == expected
+
+    def _set_in_bulk(self, client, payment_ids, status="completed"):
+        response = client.post("/payments/bulk-status", data={"payment_ids[]": payment_ids, "status": status})
+        assert response.status_code == 302
+
+    @pytest.mark.parametrize("status", ["draft", "issued", "sent", "overdue"])
+    @pytest.mark.parametrize(
+        "amount, paid, payment_status, outstanding",
+        [
+            ("1210.00", True, "fully_paid", Decimal("0.00")),
+            ("1500.00", True, "overpaid", Decimal("-290.00")),
+            ("1209.99", False, "partially_paid", Decimal("0.01")),
+        ],
+    )
+    def test_pending_payment_completed_in_bulk(
+        self, client, invoice_id, status, amount, paid, payment_status, outstanding
+    ):
+        payment_id = self._pay(client, invoice_id, amount, status="pending")
+        invoice = db.session.get(Invoice, invoice_id)
+        invoice.status = status
+        invoice.due_date = date.today() - timedelta(days=10)
+        db.session.commit()
+
+        self._set_in_bulk(client, [payment_id])
+
+        assert self._state(invoice_id) == ("paid" if paid else status, payment_status, outstanding)
+        assert db.session.get(Payment, payment_id).status == "completed"
+        # Ten days past due: overdue only while something is owed (a draft never is)
+        assert db.session.get(Invoice, invoice_id).is_overdue is (not paid and status != "draft")
+
+    @pytest.mark.parametrize(
+        "amounts, expected",
+        [
+            (["600.00", "610.00"], ("paid", "fully_paid", Decimal("0.00"))),
+            (["600.00", "600.00"], ("sent", "partially_paid", Decimal("10.00"))),
+            (["1210.00", "290.00"], ("paid", "overpaid", Decimal("-290.00"))),
+        ],
+    )
+    def test_two_pending_payments_completed_in_one_go(self, client, invoice_id, amounts, expected):
+        payment_ids = [self._pay(client, invoice_id, amount, status="pending") for amount in amounts]
+        self._set_in_bulk(client, payment_ids)
+        assert self._state(invoice_id) == expected
+
+    def test_bulk_completed_does_not_count_a_completed_payment_again(self, client, invoice_id):
+        done = self._pay(client, invoice_id, "1000.00")
+        pending = self._pay(client, invoice_id, "200.00", status="pending")
+        self._set_in_bulk(client, [done, pending])
+        assert self._state(invoice_id) == ("sent", "partially_paid", Decimal("10.00"))
+
+    def test_bulk_completed_keeps_a_cancelled_invoice_cancelled(self, client, invoice_id):
+        payment_id = self._pay(client, invoice_id, "1210.00", status="pending")
+        db.session.get(Invoice, invoice_id).status = "cancelled"
+        db.session.commit()
+        self._set_in_bulk(client, [payment_id])
+        assert self._state(invoice_id) == ("cancelled", "fully_paid", Decimal("0.00"))
+
+    @pytest.mark.parametrize("status", ["failed", "refunded"])
+    def test_pending_payment_set_to_another_status_in_bulk_pays_nothing(self, client, invoice_id, status):
+        payment_id = self._pay(client, invoice_id, "1210.00", status="pending")
+        self._set_in_bulk(client, [payment_id], status)
+        assert self._state(invoice_id) == ("sent", "unpaid", Decimal("1210.00"))
