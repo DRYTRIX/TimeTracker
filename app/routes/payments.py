@@ -552,10 +552,14 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("payments.list_payments"))
 
+    from app.services import InvoiceService
+    from app.utils.billing_entities import issue_error_text
+
     updated_count = 0
     skipped_count = 0
 
     for payment_id_str in payment_ids:
+        savepoint = None
         try:
             payment_id = int(payment_id_str)
             payment = Payment.query.get(payment_id)
@@ -568,6 +572,9 @@ def bulk_update_status():
                 skipped_count += 1
                 continue
 
+            # A savepoint per payment: one whose draft invoice cannot get its number is left as it was,
+            # the others go on
+            savepoint = db.session.begin_nested()
             old_status = payment.status
             payment.status = new_status
 
@@ -586,10 +593,29 @@ def bulk_update_status():
             if old_status == "completed" and new_status != "completed":
                 if invoice.status == "paid" and invoice.payment_status not in ("fully_paid", "overpaid"):
                     invoice.status = "sent"
+            # The other way round: paid in full now, as when the payment is recorded or edited
+            elif old_status != "completed" and new_status == "completed":
+                if invoice.payment_status in ("fully_paid", "overpaid") and invoice.status not in ("paid", "cancelled"):
+                    transition = InvoiceService().transition_status(
+                        invoice, "paid", actor_id=current_user.id, force=True, rollback_on_number_error=False
+                    )
+                    if transition.get("number_error") is not None:
+                        savepoint.rollback()
+                        flash(issue_error_text(transition["number_error"]), "error")
+                        continue
+                    for warning in transition.get("warnings") or []:
+                        current_app.logger.warning("Payment saved for invoice %s: %s", invoice.id, warning)
+                        flash(
+                            _("Payment saved, but inventory could not be updated. Please verify stock levels."),
+                            "warning",
+                        )
 
+            savepoint.commit()
             updated_count += 1
 
         except Exception:
+            if savepoint is not None and savepoint.is_active:
+                savepoint.rollback()
             skipped_count += 1
 
     if updated_count > 0:
