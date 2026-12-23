@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: drytrix-timetracker\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 09:47+0100\n"
-"PO-Revision-Date: 2026-12-23 05:14\n"
+"PO-Revision-Date: 2026-12-23 07:16\n"
 "Last-Translator: \n"
 "Language: de\n"
 "Language-Team: German\n"
@@ -16916,7 +16916,7 @@ msgid "Critical"
 msgstr ""
 
 #: app/templates/budget/dashboard.html:161
-#: app/templates/budget/project_detail.html:67
+#: app/templates/budget/project_detail.html:77
 #: app/templates/main/dashboard.html:2128 app/templates/partials/_head.html:82
 #: app/templates/projects/view.html:332
 #: app/templates/timer/edit_timer.html:1104
@@ -37079,5 +37079,9 @@ msgstr ""
 
 #: app/templates/reports/receivables_aging.html:52
 msgid "No open invoice balances."
+msgstr ""
+
+#: app/templates/budget/project_detail.html:77
+msgid "Project costs in other currencies are not included:"
 msgstr ""
 
