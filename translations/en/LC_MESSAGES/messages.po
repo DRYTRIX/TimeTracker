@@ -17477,7 +17477,7 @@ msgid "Critical"
 msgstr ""
 
 #: app/templates/budget/dashboard.html:161
-#: app/templates/budget/project_detail.html:67
+#: app/templates/budget/project_detail.html:77
 #: app/templates/main/dashboard.html:2128 app/templates/partials/_head.html:82
 #: app/templates/projects/view.html:332
 #: app/templates/timer/edit_timer.html:1104
@@ -38239,3 +38239,7 @@ msgstr "Over 90 days"
 #: app/templates/reports/receivables_aging.html:52
 msgid "No open invoice balances."
 msgstr "No open invoice balances."
+
+#: app/templates/budget/project_detail.html:77
+msgid "Project costs in other currencies are not included:"
+msgstr "Project costs in other currencies are not included:"

@@ -61,8 +61,11 @@ def calculate_burn_rate(project_id: int, days: int = 30) -> Optional[Dict]:
         hours = Decimal(str(entry.duration_seconds / 3600))
         time_cost += hours * hourly_rate
 
-    # Calculate direct costs
-    direct_costs = ProjectCost.get_total_costs(project_id, start_date=start_date, end_date=end_date, billable_only=True)
+    # Calculate direct costs, in the budget's currency only (as in project.budget_consumed_amount)
+    costs_by_currency = ProjectCost.get_billable_totals_by_currency(
+        project_id, start_date=start_date, end_date=end_date
+    )
+    direct_costs = float(costs_by_currency.get(project.budget_currency(), 0))
 
     total_cost = float(time_cost) + direct_costs
 
@@ -278,6 +281,9 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
         ProjectCost.cost_date <= end_date,
     ).all()
 
+    budget_currency = project.budget_currency()
+    project_costs = [c for c in project_costs if (c.currency_code or "").strip().upper() == budget_currency]
+
     hourly_rate = float(project.hourly_rate or 0)
 
     # Group by period
@@ -354,6 +360,7 @@ def get_budget_status(project_id: int) -> Optional[Dict]:
         - consumed_percentage: Percentage consumed
         - status: 'healthy', 'warning', 'critical', 'over_budget'
         - threshold_percent: Budget threshold setting
+        - costs_not_counted: Billable costs in other currencies, by currency code
     """
     project = Project.query.get(project_id)
     if not project or not project.budget_amount:
@@ -383,6 +390,7 @@ def get_budget_status(project_id: int) -> Optional[Dict]:
         "consumed_percentage": round(consumed_percentage, 1),
         "status": status,
         "threshold_percent": threshold_percent,
+        "costs_not_counted": project.budget_costs_not_counted,
         "project_name": project.name,
         "project_id": project_id,
     }

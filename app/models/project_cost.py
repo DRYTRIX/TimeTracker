@@ -158,6 +158,25 @@ class ProjectCost(ExpenseCategoryLinkMixin, db.Model):
         return float(total)
 
     @classmethod
+    def get_billable_totals_by_currency(cls, project_id, start_date=None, end_date=None):
+        """Billable costs of a project as ``{currency code: Decimal}``; currencies are never added together."""
+        query = db.session.query(cls.currency_code, db.func.sum(cls.amount)).filter(
+            cls.project_id == project_id, cls.billable == True
+        )
+
+        if start_date:
+            query = query.filter(cls.cost_date >= start_date)
+
+        if end_date:
+            query = query.filter(cls.cost_date <= end_date)
+
+        totals = {}
+        for currency_code, amount in query.group_by(cls.currency_code).all():
+            code = (currency_code or "").strip().upper()
+            totals[code] = totals.get(code, Decimal("0")) + Decimal(str(amount or 0))
+        return totals
+
+    @classmethod
     def get_uninvoiced_costs(cls, project_id):
         """Get all billable costs that haven't been invoiced yet"""
         return (

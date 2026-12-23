@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Budget used now includes project costs** — The budget used on the project list, project page, budget pages and budget alerts counted hours only, although the burn rate next to it and the docs include project costs. A EUR 10,000 project with EUR 6,000 of time and a EUR 5,000 subcontractor showed 60% used and raised no alert; it now shows 110%. Billable costs in the default currency count; costs in other currencies are listed on the project's budget page instead of being added, also in the burn rate and cost trend.
 - **Overdue banner with several currencies** — The dashboard banner added the outstanding amount of every overdue invoice into one number and labelled it with the default currency, so EUR 2,500 and USD 4,000 overdue read as 6,500 euros. It now shows one amount per currency (`EUR 2,500.00 + USD 4,000.00`), each with its currency code.
 - **Desktop Kanban translations** — The Kanban view's title, filters, buttons, toasts and empty state now follow the selected desktop language (#1075).
 - **Milestone popup, contextual help and mobile getting-started sheet open above the top bar** — These three overlays used Tailwind classes (`z-[110]`, `z-[2000]`, `z-[9998]`/`z-[9999]`) that were never generated, because their scripts were not in the Tailwind content scan. They sat below the top bar and bottom navigation, so their backdrops and buttons could be covered; the script files are now scanned and the overlays open above both.
