@@ -299,6 +299,32 @@ class TestPaymentRoutes:
                 payment = Payment.query.get(payment_id)
                 assert payment is None
 
+    def test_refund_button_reopens_the_paid_invoice(self, client, test_user, test_invoice, app):
+        """Refunding the payment that settled an invoice makes the invoice open again"""
+        with client:
+            client.post("/login", data={"username": "testuser", "password": "password123"}, follow_redirects=True)
+            client.post(
+                "/payments/create",
+                data={
+                    "invoice_id": test_invoice.id,
+                    "amount": "1210.00",
+                    "currency": "EUR",
+                    "payment_date": date.today().strftime("%Y-%m-%d"),
+                    "method": "bank_transfer",
+                    "status": "completed",
+                },
+            )
+            payment = Payment.query.filter_by(invoice_id=test_invoice.id).one()
+            assert db.session.get(Invoice, test_invoice.id).status == "paid"
+
+            client.post(f"/payments/{payment.id}/refund")
+
+        db.session.expire_all()
+        invoice = db.session.get(Invoice, test_invoice.id)
+        assert db.session.get(Payment, payment.id).status == "refunded"
+        assert (invoice.status, invoice.payment_status) == ("sent", "unpaid")
+        assert invoice.outstanding_amount == Decimal("1210.00")
+
     def test_payment_stats_api(self, client, test_user, test_payment):
         """Test payment statistics API"""
         with client:
