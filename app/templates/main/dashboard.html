@@ -67,7 +67,8 @@
         <i class="fas fa-file-invoice-dollar mr-2"></i>{{ _('Overdue invoices') }}
     </p>
     <p class="text-sm text-red-800 dark:text-red-200 mb-2">
-        {{ _('%(count)s invoice(s) overdue — %(total)s outstanding', count=overdue_invoices_summary.count, total=overdue_invoices_summary.total|format_currency) }}
+        {% set overdue_amounts %}{% for row in overdue_invoices_summary.totals %}{{ row.currency }} {{ row.amount|format_money }}{% if not loop.last %} + {% endif %}{% endfor %}{% endset %}
+        {{ _('%(count)s invoice(s) overdue — %(total)s outstanding', count=overdue_invoices_summary.count, total=overdue_amounts) }}
     </p>
     <a href="{{ overdue_invoices_summary.url }}" class="btn btn-primary btn-sm">{{ _('Review invoices') }}</a>
 </div>
