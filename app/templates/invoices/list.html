@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "components/cards.html" import info_card %}
+{% from "components/cards.html" import currency_amounts, info_card %}
 {% from "components/ui.html" import page_header, breadcrumb_nav, button, filter_badge %}
 
 {% block content %}
@@ -22,10 +22,10 @@
 
 {% set _inv_period_label = summary.period_label if summary is defined and summary.period_label is defined else _('All time') %}
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-    {{ info_card("Total Invoiced", "%.2f"|format(summary.total_amount), _inv_period_label) }}
-    {{ info_card("Total Paid", "%.2f"|format(summary.paid_amount), _inv_period_label) }}
-    {{ info_card("Outstanding", "%.2f"|format(summary.outstanding_amount), _inv_period_label) }}
-    {{ info_card("Overdue", "%.2f"|format(summary.overdue_amount), _inv_period_label) }}
+    {{ info_card("Total Invoiced", currency_amounts(summary.by_currency, 'total_amount'), _inv_period_label) }}
+    {{ info_card("Total Paid", currency_amounts(summary.by_currency, 'paid_amount'), _inv_period_label) }}
+    {{ info_card("Outstanding", currency_amounts(summary.by_currency, 'outstanding_amount'), _inv_period_label) }}
+    {{ info_card("Overdue", currency_amounts(summary.by_currency, 'overdue_amount'), _inv_period_label) }}
 </div>
 <p class="text-xs text-text-muted-light dark:text-text-muted-dark -mt-4 mb-6">{{ _('Summary covers all invoices (all-time), not the current filter.') }}</p>
 
