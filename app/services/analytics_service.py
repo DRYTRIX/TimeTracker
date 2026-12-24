@@ -12,6 +12,7 @@ from sqlalchemy.orm import joinedload
 from app import db
 from app.models import Project, TimeEntry, WorkdaySession
 from app.repositories import ExpenseRepository, InvoiceRepository, ProjectRepository, TimeEntryRepository
+from app.utils.invoice_currency import single_currency_totals, sum_by_currency
 
 
 class AnalyticsService:
@@ -75,6 +76,10 @@ class AnalyticsService:
 
         # Overdue invoices
         overdue_invoices = self.invoice_repo.get_overdue(include_relations=False)
+        overdue = sum_by_currency(
+            overdue_invoices, {"overdue_amount": lambda inv: inv.total_amount - (inv.amount_paid or 0)}
+        )
+        overdue_amount = single_currency_totals(overdue, ["overdue_amount"])["overdue_amount"]
 
         return {
             "time_tracking": {
@@ -91,7 +96,9 @@ class AnalyticsService:
             "invoices": {
                 "recent_count": len(recent_invoices),
                 "overdue_count": len(overdue_invoices),
-                "overdue_amount": sum(float(inv.total_amount - (inv.amount_paid or 0)) for inv in overdue_invoices),
+                # One number only while all amounts are in one currency, else None (see overdue_by_currency)
+                "overdue_amount": None if overdue_amount is None else float(overdue_amount),
+                "overdue_by_currency": {code: float(row["overdue_amount"]) for code, row in overdue.items()},
             },
             "utilization": AnalyticsService._month_utilization(user_id, month_start),
         }
