@@ -8,6 +8,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from app.utils.invoice_currency import single_currency_totals, sum_by_currency
 from app.utils.timezone import convert_app_datetime_to_user
 
 logger = logging.getLogger(__name__)
@@ -514,18 +515,27 @@ def create_invoices_list_excel(invoices):
     ws.cell(row=last_row + 1, column=1, value="Summary")
     ws.cell(row=last_row + 1, column=1).font = Font(bold=True)
 
-    total_invoiced = sum(float(inv.total_amount or 0) for inv in invoices)
-    total_paid = sum(float(inv.amount_paid or 0) for inv in invoices)
-    total_outstanding = sum(float(inv.outstanding_amount or 0) for inv in invoices)
-
-    ws.cell(row=last_row + 2, column=1, value="Total Invoiced:")
-    ws.cell(row=last_row + 2, column=2, value=total_invoiced).number_format = "#,##0.00"
-    ws.cell(row=last_row + 3, column=1, value="Total Paid:")
-    ws.cell(row=last_row + 3, column=2, value=total_paid).number_format = "#,##0.00"
-    ws.cell(row=last_row + 4, column=1, value="Total Outstanding:")
-    ws.cell(row=last_row + 4, column=2, value=total_outstanding).number_format = "#,##0.00"
-    ws.cell(row=last_row + 5, column=1, value="Total Invoices:")
-    ws.cell(row=last_row + 5, column=2, value=len(invoices))
+    amounts = {
+        "Total Invoiced:": lambda inv: inv.total_amount,
+        "Total Paid:": lambda inv: inv.amount_paid,
+        "Total Outstanding:": lambda inv: inv.outstanding_amount,
+    }
+    by_currency = sum_by_currency(invoices, amounts)
+    single_totals = single_currency_totals(by_currency, amounts)
+    row_num = last_row + 2
+    for label in amounts:
+        if len(by_currency) > 1:
+            # One row per currency, with its code: the amounts are never added together
+            rows = [(row[label], code) for code, row in by_currency.items()]
+        else:
+            rows = [(single_totals[label], None)]
+        for amount, code in rows:
+            ws.cell(row=row_num, column=1, value=label)
+            ws.cell(row=row_num, column=2, value=float(amount)).number_format = "#,##0.00"
+            ws.cell(row=row_num, column=3, value=code)
+            row_num += 1
+    ws.cell(row=row_num, column=1, value="Total Invoices:")
+    ws.cell(row=row_num, column=2, value=len(invoices))
 
     # Save to BytesIO
     output = io.BytesIO()
