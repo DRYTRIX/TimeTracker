@@ -74,15 +74,16 @@ def default_currencies_by_client(settings):
     return out
 
 
-def sum_by_currency(invoices, amounts):
+def sum_by_currency(invoices, amounts, currency_of=lambda invoice: invoice.currency_code):
     """Add up invoice amounts per currency; amounts in different currencies are never added together.
 
     ``amounts``: ``{name: function(invoice) -> amount}``. Returns ``{code: {name: Decimal}}`` sorted by
     code. Next to other currencies, one whose amounts are all zero (a draft with no lines yet) is left out.
+    ``currency_of``: how to read the code of a record that is not an invoice, e.g. a payment.
     """
     totals = {}
     for invoice in invoices:
-        code = (invoice.currency_code or "EUR").strip().upper() or "EUR"
+        code = (currency_of(invoice) or "EUR").strip().upper() or "EUR"
         row = totals.setdefault(code, {name: Decimal("0") for name in amounts})
         for name, amount_of in amounts.items():
             amount = amount_of(invoice)

@@ -10,6 +10,7 @@ from app import db, log_event, track_event
 from app.models import Client, Invoice, Payment, User
 from app.utils.db import safe_commit
 from app.utils.excel_export import create_payments_list_excel
+from app.utils.invoice_currency import single_currency_totals, sum_by_currency
 from app.utils.module_helpers import module_enabled
 
 payments_bp = Blueprint("payments", __name__)
@@ -67,9 +68,15 @@ def list_payments():
 
     # Calculate summary statistics
     total_payments = len(payments)
-    total_amount = sum(payment.amount for payment in payments)
-    total_fees = sum(payment.gateway_fee or Decimal("0") for payment in payments)
-    total_net = sum(payment.net_amount or payment.amount for payment in payments)
+    amounts = {
+        "total_amount": lambda p: p.amount,
+        "total_fees": lambda p: p.gateway_fee,
+        "total_net": lambda p: p.net_amount or p.amount,
+        "completed_amount": lambda p: p.amount if p.status == "completed" else 0,
+        "pending_amount": lambda p: p.amount if p.status == "pending" else 0,
+        "refunded_amount": lambda p: p.amount if p.status == "refunded" else 0,
+    }
+    by_currency = sum_by_currency(payments, amounts, currency_of=lambda p: p.currency)
 
     # Status breakdown
     completed_payments = [p for p in payments if p.status == "completed"]
@@ -79,16 +86,16 @@ def list_payments():
 
     summary = {
         "total_payments": total_payments,
-        "total_amount": float(total_amount),
-        "total_fees": float(total_fees),
-        "total_net": float(total_net),
         "completed_count": len(completed_payments),
-        "completed_amount": float(sum(p.amount for p in completed_payments)),
         "pending_count": len(pending_payments),
-        "pending_amount": float(sum(p.amount for p in pending_payments)),
         "failed_count": len(failed_payments),
         "refunded_count": len(refunded_payments),
-        "refunded_amount": float(sum(p.amount for p in refunded_payments)),
+        "by_currency": by_currency,
+        # One number each only while all amounts are in one currency, else None
+        **{
+            name: None if amount is None else float(amount)
+            for name, amount in single_currency_totals(by_currency, amounts).items()
+        },
     }
 
     # Get unique payment methods for filter dropdown

@@ -68,6 +68,7 @@ Navigate to **Payments** to see all payments. The list view includes:
   - Total payment amount
   - Completed payments count and amount
   - Total gateway fees
+  - With payments in several currencies, one amount per currency (never added together)
 - Filterable table with:
   - Payment ID
   - Invoice number (clickable)
