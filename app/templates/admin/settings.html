@@ -864,6 +864,7 @@
                             <option value="cheaperinference" {% if ai_config.provider == 'cheaperinference' %}selected{% endif %}>Cheaper Inference</option>
                             <option value="infer" {% if ai_config.provider == 'infer' %}selected{% endif %}>Infer</option>
                             <option value="martllm" {% if ai_config.provider == 'martllm' %}selected{% endif %}>MartLLM</option>
+                            <option value="trustedrouter" {% if ai_config.provider == 'trustedrouter' %}selected{% endif %}>TrustedRouter</option>
                             <option value="litellm" {% if ai_config.provider == 'litellm' %}selected{% endif %}>LiteLLM</option>
                             <option value="openai_compatible" {% if ai_config.provider == 'openai_compatible' %}selected{% endif %}>{{ _('Custom OpenAI-compatible') }}</option>
                         </select>
@@ -1293,6 +1294,7 @@ document.addEventListener('DOMContentLoaded', function() {
         cheaperinference: { base_url: 'https://api.cheaperinference.com', models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'], default_model: 'gpt-4.1-mini' },
         infer: { base_url: 'https://infer.flow7.org', models: ['infer/claude-opus-5-5:low-cost', 'infer/gpt-6.3-astra:low-cost', 'infer/grok-4.7:low-cost'], default_model: 'infer/claude-opus-5-5:low-cost' },
         martllm: { base_url: 'https://api.martllm.com', models: ['deepseek/deepseek-v4.1-flash', 'anthropic/claude-sonnet-5.5', 'z-ai/glm-5.3', 'google/gemini-3-6-flash'], default_model: 'deepseek/deepseek-v4.1-flash' },
+        trustedrouter: { base_url: 'https://api.trustedrouter.com', models: ['deepseek/deepseek-v4-flash', 'anthropic/claude-sonnet-4.6', 'openai/gpt-4.1-mini', 'google/gemini-4-hydrogen', 'x-ai/grok-4.7', 'qwen/qwen4-35b-a3b', 'moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.4', 'mistralai/mistral-large-4', 'meta/muse-spark-1.3', 'minimax/minimax-m4'], default_model: 'deepseek/deepseek-v4-flash' },
         litellm: { base_url: '', models: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4-5', 'gemini/gemini-2.0-flash', 'bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0', 'ollama/llama3.1'], default_model: '', sdk: true },
         openai_compatible: { base_url: '', models: [], default_model: '' }
     };
