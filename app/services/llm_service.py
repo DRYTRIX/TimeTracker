@@ -92,6 +92,18 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "martllm": {
+        "base_url": "https://api.martllm.com",
+        "requires_key": True,
+        "default_model": "deepseek/deepseek-v4.1-flash",
+        "suggested_models": [
+            "deepseek/deepseek-v4.1-flash",
+            "anthropic/claude-sonnet-5.5",
+            "z-ai/glm-5.3",
+            "google/gemini-3-6-flash",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.

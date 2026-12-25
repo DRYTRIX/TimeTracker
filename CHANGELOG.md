@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI Helper** now offers Infer in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference.
 
+- **AI Helper** now offers MartLLM in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference and Infer.
+
 ### Fixed
 
 - **Budget used now includes project costs** — The budget used on the project list, project page, budget pages and budget alerts counted hours only, although the burn rate next to it and the docs include project costs. A EUR 10,000 project with EUR 6,000 of time and a EUR 5,000 subcontractor showed 60% used and raised no alert; it now shows 110%. Billable costs in the default currency count; costs in other currencies are listed on the project's budget page instead of being added, also in the burn rate and cost trend.
