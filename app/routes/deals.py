@@ -55,6 +55,18 @@ deals_bp = Blueprint("deals", __name__)
 PIPELINE_STAGES = ["prospecting", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"]
 
 
+def _sync_status_with_stage(deal):
+    """Close or reopen a deal to match the stage it was just moved to."""
+    if deal.stage == "closed_won":
+        deal.close_won()
+    elif deal.stage == "closed_lost":
+        deal.close_lost()
+    elif deal.status in ("won", "lost"):
+        deal.status = "open"
+        deal.closed_at = None
+        deal.actual_close_date = None
+
+
 @deals_bp.route("/deals")
 @login_required
 @module_enabled("deals")
@@ -165,14 +177,7 @@ def update_deal_stage(deal_id):
     if old_stage == new_stage:
         return jsonify({"ok": True, "deal": deal.to_dict()})
     deal.stage = new_stage
-    if new_stage == "closed_won":
-        deal.close_won()
-    elif new_stage == "closed_lost":
-        deal.close_lost()
-    elif deal.status in ("won", "lost") and new_stage not in ("closed_won", "closed_lost"):
-        deal.status = "open"
-        deal.closed_at = None
-        deal.actual_close_date = None
+    _sync_status_with_stage(deal)
     stage_snapshot = deal.stage
     status_snapshot = deal.status
     closed_at_snapshot = deal.closed_at
@@ -264,6 +269,7 @@ def create_deal():
                 notes=request.form.get("notes", "").strip() or None,
                 owner_id=_resolve_owner_id(request.form.get("owner_id")),
             )
+            _sync_status_with_stage(deal)
 
             db.session.add(deal)
 
@@ -349,7 +355,10 @@ def edit_deal(deal_id):
             deal.client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
             deal.contact_id = int(request.form.get("contact_id")) if request.form.get("contact_id") else None
             deal.description = request.form.get("description", "").strip() or None
-            deal.stage = request.form.get("stage", "prospecting").strip()
+            new_stage = request.form.get("stage", "prospecting").strip()
+            if new_stage != deal.stage:
+                deal.stage = new_stage
+                _sync_status_with_stage(deal)
             deal.value = value
             deal.currency_code = request.form.get("currency_code", "EUR").strip()
             deal.probability = int(request.form.get("probability", 50))
