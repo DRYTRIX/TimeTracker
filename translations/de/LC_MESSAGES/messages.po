@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: drytrix-timetracker\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 09:47+0100\n"
-"PO-Revision-Date: 2026-12-23 07:16\n"
+"PO-Revision-Date: 2026-12-25 17:10\n"
 "Last-Translator: \n"
 "Language: de\n"
 "Language-Team: German\n"
@@ -37083,5 +37083,72 @@ msgstr ""
 
 #: app/templates/budget/project_detail.html:77
 msgid "Project costs in other currencies are not included:"
+msgstr ""
+
+#: app/templates/deals/results.html:4
+#: app/templates/deals/results.html:18
+#: app/templates/partials/_sidebar.html:220
+msgid "Deal Results"
+msgstr ""
+
+#: app/templates/deals/results.html:19
+msgid "Win rate, days to close and loss reasons"
+msgstr ""
+
+#: app/templates/deals/results.html:39
+msgid "Deals marked won or lost, by their close date. Open and cancelled deals are not counted."
+msgstr ""
+
+#: app/templates/deals/results.html:41
+#, python-format
+msgid "Won or lost deals without a close date, not included in any period: %(count)s."
+msgstr ""
+
+#: app/templates/deals/results.html:48
+#: app/templates/deals/results.html:73
+msgid "Win rate"
+msgstr ""
+
+#: app/templates/deals/results.html:50
+#, python-format
+msgid "%(won)s won, %(lost)s lost"
+msgstr ""
+
+#: app/templates/deals/results.html:53
+msgid "Median days to close, won deals"
+msgstr ""
+
+#: app/templates/deals/results.html:55
+#, python-format
+msgid "Won deals measured: %(count)s"
+msgstr ""
+
+#: app/templates/deals/results.html:57
+msgid "From the day the deal was created here to its close date."
+msgstr ""
+
+#: app/templates/deals/results.html:59
+#, python-format
+msgid "Left out because they closed before they were created: %(count)s."
+msgstr ""
+
+#: app/templates/deals/results.html:65
+msgid "Win rate by value"
+msgstr ""
+
+#: app/templates/deals/results.html:85
+msgid "No deals with a value were won or lost in this period."
+msgstr ""
+
+#: app/templates/deals/results.html:91
+msgid "Loss reasons"
+msgstr ""
+
+#: app/templates/deals/results.html:104
+msgid "No reason given"
+msgstr ""
+
+#: app/templates/deals/results.html:109
+msgid "No deals were lost in this period."
 msgstr ""
 
