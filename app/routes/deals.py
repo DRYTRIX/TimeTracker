@@ -13,7 +13,7 @@ from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
 from app.models.deal import local_now
 from app.services.deal_forecast_service import summarize_open_deals
-from app.services.deal_results_service import summarize_closed_deals
+from app.services.deal_results_service import known_loss_reasons, summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -55,6 +55,8 @@ deals_bp = Blueprint("deals", __name__)
 # Pipeline stages
 PIPELINE_STAGES = ["prospecting", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"]
 
+LOSS_REASON_MAX_LENGTH = Deal.__table__.c.loss_reason.type.length
+
 
 def _sync_status_with_stage(deal):
     """Close or reopen a deal to match the stage it was just moved to."""
@@ -66,6 +68,28 @@ def _sync_status_with_stage(deal):
         deal.status = "open"
         deal.closed_at = None
         deal.actual_close_date = None
+
+
+def _loss_reason_from_form():
+    """Return the submitted loss reason or None; a text the column can't hold is cut, not refused."""
+    return request.form.get("loss_reason", "").strip()[:LOSS_REASON_MAX_LENGTH] or None
+
+
+def _update_loss_reason(deal):
+    """Take over the reason from the deal form, which shows the field for lost deals only.
+
+    Any other deal keeps what is stored, so reopening a deal does not erase why it was lost before.
+    """
+    if "loss_reason" in request.form and (deal.is_lost or deal.stage == "closed_lost"):
+        deal.loss_reason = _loss_reason_from_form()
+
+
+def _loss_reason_suggestions():
+    """Reasons used before in the lost deals the current user may see, as on the results page."""
+    query = Deal.query.filter(Deal.status == "lost", Deal.loss_reason.isnot(None))
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
+    return known_loss_reasons(query.order_by(Deal.id).all())
 
 
 @deals_bp.route("/deals")
@@ -299,6 +323,7 @@ def create_deal():
                 owner_id=_resolve_owner_id(request.form.get("owner_id")),
             )
             _sync_status_with_stage(deal)
+            _update_loss_reason(deal)
 
             db.session.add(deal)
 
@@ -315,7 +340,14 @@ def create_deal():
     leads = Lead.query.filter(~Lead.status.in_(["converted", "lost"])).order_by(Lead.created_at.desc()).all()
 
     return render_template(
-        "deals/form.html", deal=None, clients=clients, quotes=quotes, leads=leads, pipeline_stages=PIPELINE_STAGES
+        "deals/form.html",
+        deal=None,
+        clients=clients,
+        quotes=quotes,
+        leads=leads,
+        pipeline_stages=PIPELINE_STAGES,
+        loss_reasons=_loss_reason_suggestions(),
+        loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
     )
 
 
@@ -388,6 +420,7 @@ def edit_deal(deal_id):
             if new_stage != deal.stage:
                 deal.stage = new_stage
                 _sync_status_with_stage(deal)
+            _update_loss_reason(deal)
             deal.value = value
             deal.currency_code = request.form.get("currency_code", "EUR").strip()
             deal.probability = int(request.form.get("probability", 50))
@@ -415,7 +448,14 @@ def edit_deal(deal_id):
     quotes = Quote.query.filter_by(status="sent").order_by(Quote.created_at.desc()).all()
 
     return render_template(
-        "deals/form.html", deal=deal, clients=clients, contacts=contacts, quotes=quotes, pipeline_stages=PIPELINE_STAGES
+        "deals/form.html",
+        deal=deal,
+        clients=clients,
+        contacts=contacts,
+        quotes=quotes,
+        pipeline_stages=PIPELINE_STAGES,
+        loss_reasons=_loss_reason_suggestions(),
+        loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
     )
 
 
@@ -460,7 +500,7 @@ def close_lost(deal_id):
         return denied
 
     try:
-        reason = request.form.get("loss_reason", "").strip() or None
+        reason = _loss_reason_from_form()
 
         close_date_str = request.form.get("close_date", "").strip()
         close_date = None

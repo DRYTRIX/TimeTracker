@@ -33,7 +33,8 @@
                     <div class="deal-card bg-card-light dark:bg-card-dark p-3 rounded border border-border-light dark:border-border-dark hover:shadow-md transition cursor-grab"
                          draggable="true"
                          data-deal-id="{{ deal.id }}"
-                         data-view-url="{{ url_for('deals.view_deal', deal_id=deal.id) }}">
+                         data-view-url="{{ url_for('deals.view_deal', deal_id=deal.id) }}"
+                         data-loss-reason-url="{{ url_for('deals.edit_deal', deal_id=deal.id, _anchor='loss_reason') }}">
                         <h4 class="font-medium text-sm mb-1">{{ deal.name }}</h4>
                         {% if deal.client %}
                         <p class="text-xs text-text-muted-light dark:text-text-muted-dark mb-2">{{ deal.client.name }}</p>
@@ -101,6 +102,7 @@
       if (!dragged) return;
       const dealId = dragged.dataset.dealId;
       const newStage = col.dataset.stage;
+      const lossReasonUrl = dragged.dataset.lossReasonUrl;
       const oldCol = dragged.parentElement;
       if (oldCol === col) return;
       col.appendChild(dragged);
@@ -120,6 +122,8 @@
           oldCol.appendChild(dragged);
           updateCounts();
           ttAlert(data.error || 'Failed to update stage', {variant:'danger'});
+        } else if (newStage === 'closed_lost') {
+          offerLossReason(data.deal.loss_reason, lossReasonUrl);
         }
       } catch (err) {
         oldCol.appendChild(dragged);
@@ -128,6 +132,18 @@
       }
     });
   });
+
+  // A toast instead of a dialog, so that dragging never waits for an answer.
+  function offerLossReason(reason, url) {
+    window.toastManager?.show({
+      title: {{ _('Deal closed as lost')|tojson }},
+      message: reason || {{ _('No reason given')|tojson }},
+      type: 'info',
+      duration: 10000,
+      actionLink: url,
+      actionLabel: reason ? {{ _('Change loss reason')|tojson }} : {{ _('Add loss reason')|tojson }},
+    });
+  }
 
   function updateCounts() {
     document.querySelectorAll('.pipeline-column').forEach((col) => {

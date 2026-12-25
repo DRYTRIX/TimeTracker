@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Loss reason for deals** — The deal form asks for an optional loss reason when the stage is Closed Lost, and suggests the reasons already used in the lost deals the user may see. After a deal is dragged to Closed Lost on the pipeline board, the notification links to that field; the board itself asks nothing. A lost deal's page shows its reason, or "No reason given", with a link to add or change it. Until now a reason could only be sent through the API.
+
 - **Deal results page** — CRM → Deal Results (`/deals/results`) shows, for the deals won or lost in a chosen period, the win rate (won out of won and lost; open deals are not counted), the median days from creation to close for won deals, and the loss reasons with "No reason given" as its own row. The win rate by value and the lost amounts are kept per currency. Admins see all deals, other users their own, as on the Deal Forecast page.
 
 - **Receivables aging report** — Reports → Receivables Aging (`/reports/receivables-aging`) shows what each client still owes, per currency, split into not due, 1-30, 31-60, 61-90 and over 90 days past due, with CSV export. Amounts are net of payments and credits and include late fees; different currencies are never added together. Admins see all invoices, other users the ones they created.

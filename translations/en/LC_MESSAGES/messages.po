@@ -38318,3 +38318,17 @@ msgstr "No reason given"
 #: app/templates/deals/results.html:109
 msgid "No deals were lost in this period."
 msgstr "No deals were lost in this period."
+
+#: app/templates/deals/form.html:70
+msgid "Optional. Deal Results groups lost deals by this reason."
+msgstr "Optional. Deal Results groups lost deals by this reason."
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Add loss reason"
+msgstr "Add loss reason"
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Change loss reason"
+msgstr "Change loss reason"

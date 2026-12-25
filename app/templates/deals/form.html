@@ -57,6 +57,19 @@
                 </select>
             </div>
 
+            {# Shown while the selected stage means "lost"; a deal can also be lost by status alone. #}
+            {% set lost_stages = ['closed_lost'] + ([deal.stage] if deal and deal.is_lost and deal.stage != 'closed_lost' else []) %}
+            <div id="loss_reason_field" data-lost-stages="{{ lost_stages|join(' ') }}" class="md:col-span-2{% if not deal or deal.stage not in lost_stages %} hidden{% endif %}">
+                <label for="loss_reason" class="block text-sm font-medium mb-2">{{ _('Loss Reason') }}</label>
+                <input type="text" name="loss_reason" id="loss_reason" value="{{ deal.loss_reason.split()|join(' ') if deal and deal.loss_reason else '' }}" class="form-input" maxlength="{{ loss_reason_max_length }}" list="loss_reason_suggestions" aria-describedby="loss_reason_help">
+                <datalist id="loss_reason_suggestions">
+                    {% for reason in loss_reasons %}
+                    <option value="{{ reason }}"></option>
+                    {% endfor %}
+                </datalist>
+                <p id="loss_reason_help" class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Optional. Deal Results groups lost deals by this reason.') }}</p>
+            </div>
+
             <div>
                 <label for="value" class="block text-sm font-medium mb-2">{{ _('Deal Value') }}</label>
                 <input type="number" step="0.01" name="value" id="value" value="{{ '%.2f'|format(deal.value) if deal and deal.value else '' }}" class="form-input">
@@ -114,4 +127,18 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  const stage = document.getElementById('stage');
+  const field = document.getElementById('loss_reason_field');
+  const lostStages = field.dataset.lostStages.split(' ');
+  const update = () => field.classList.toggle('hidden', !lostStages.includes(stage.value));
+  stage.addEventListener('change', update);
+  // Going back in the browser can restore another stage than the page was sent with.
+  window.addEventListener('pageshow', update);
+})();
+</script>
 {% endblock %}
