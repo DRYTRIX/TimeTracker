@@ -38243,3 +38243,78 @@ msgstr "No open invoice balances."
 #: app/templates/budget/project_detail.html:77
 msgid "Project costs in other currencies are not included:"
 msgstr "Project costs in other currencies are not included:"
+
+#: app/templates/deals/results.html:4
+#: app/templates/deals/results.html:18
+#: app/templates/partials/_sidebar.html:220
+msgid "Deal Results"
+msgstr "Deal Results"
+
+#: app/templates/deals/results.html:19
+msgid "Win rate, days to close and loss reasons"
+msgstr "Win rate, days to close and loss reasons"
+
+#: app/templates/deals/results.html:39
+msgid ""
+"Deals marked won or lost, by their close date. Open and cancelled deals "
+"are not counted."
+msgstr ""
+"Deals marked won or lost, by their close date. Open and cancelled deals "
+"are not counted."
+
+#: app/templates/deals/results.html:41
+#, python-format
+msgid ""
+"Won or lost deals without a close date, not included in any period: "
+"%(count)s."
+msgstr ""
+"Won or lost deals without a close date, not included in any period: "
+"%(count)s."
+
+#: app/templates/deals/results.html:48
+#: app/templates/deals/results.html:73
+msgid "Win rate"
+msgstr "Win rate"
+
+#: app/templates/deals/results.html:50
+#, python-format
+msgid "%(won)s won, %(lost)s lost"
+msgstr "%(won)s won, %(lost)s lost"
+
+#: app/templates/deals/results.html:53
+msgid "Median days to close, won deals"
+msgstr "Median days to close, won deals"
+
+#: app/templates/deals/results.html:55
+#, python-format
+msgid "Won deals measured: %(count)s"
+msgstr "Won deals measured: %(count)s"
+
+#: app/templates/deals/results.html:57
+msgid "From the day the deal was created here to its close date."
+msgstr "From the day the deal was created here to its close date."
+
+#: app/templates/deals/results.html:59
+#, python-format
+msgid "Left out because they closed before they were created: %(count)s."
+msgstr "Left out because they closed before they were created: %(count)s."
+
+#: app/templates/deals/results.html:65
+msgid "Win rate by value"
+msgstr "Win rate by value"
+
+#: app/templates/deals/results.html:85
+msgid "No deals with a value were won or lost in this period."
+msgstr "No deals with a value were won or lost in this period."
+
+#: app/templates/deals/results.html:91
+msgid "Loss reasons"
+msgstr "Loss reasons"
+
+#: app/templates/deals/results.html:104
+msgid "No reason given"
+msgstr "No reason given"
+
+#: app/templates/deals/results.html:109
+msgid "No deals were lost in this period."
+msgstr "No deals were lost in this period."

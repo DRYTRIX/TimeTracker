@@ -386,6 +386,7 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Deal count per stage
 - Quick deal details
 - Weighted deal forecast report
+- Deal results report (win rate, median days to close, loss reasons)
 
 #### 44. **Deal Activities**
 - Track activities on deals

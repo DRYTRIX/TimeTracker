@@ -13,6 +13,7 @@ from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
 from app.models.deal import local_now
 from app.services.deal_forecast_service import summarize_open_deals
+from app.services.deal_results_service import summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -220,6 +221,34 @@ def deals_forecast():
         pipeline_stages=open_stages,
         open_count=len(deals),
     )
+
+
+def _results_period():
+    """Return the first and last day asked for; the last 30 days by default, as in the reports."""
+    # Deal dates are stored in the app timezone, so "today" is taken from there too.
+    today = local_now().date()
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+    try:
+        end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+        start = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else end - timedelta(days=30)
+    except (ValueError, OverflowError):
+        flash(_("Invalid date format"), "error")
+        return today - timedelta(days=30), today
+    return start, end
+
+
+@deals_bp.route("/deals/results")
+@login_required
+@module_enabled("deals")
+def deals_results():
+    """Win rate, days to close and loss reasons of the deals closed in a period."""
+    start, end = _results_period()
+    query = Deal.query.filter(Deal.status.in_(["won", "lost"]))
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
+    results = summarize_closed_deals(query.order_by(Deal.id).all(), start, end)
+    return render_template("deals/results.html", results=results, start_date=start, end_date=end)
 
 
 @deals_bp.route("/deals/create", methods=["GET", "POST"])
