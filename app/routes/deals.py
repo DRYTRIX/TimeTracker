@@ -13,6 +13,7 @@ from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
 from app.models.deal import local_now
 from app.services.deal_forecast_service import summarize_open_deals
+from app.services.deal_results_service import summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -222,6 +223,34 @@ def deals_forecast():
     )
 
 
+def _results_period():
+    """Return the first and last day asked for; the last 30 days by default, as in the reports."""
+    # Deal dates are stored in the app timezone, so "today" is taken from there too.
+    today = local_now().date()
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+    try:
+        end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+        start = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else end - timedelta(days=30)
+    except (ValueError, OverflowError):
+        flash(_("Invalid date format"), "error")
+        return today - timedelta(days=30), today
+    return start, end
+
+
+@deals_bp.route("/deals/results")
+@login_required
+@module_enabled("deals")
+def deals_results():
+    """Win rate, days to close and loss reasons of the deals closed in a period."""
+    start, end = _results_period()
+    query = Deal.query.filter(Deal.status.in_(["won", "lost"]))
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
+    results = summarize_closed_deals(query.order_by(Deal.id).all(), start, end)
+    return render_template("deals/results.html", results=results, start_date=start, end_date=end)
+
+
 @deals_bp.route("/deals/create", methods=["GET", "POST"])
 @login_required
 @module_enabled("deals")
@@ -363,14 +392,18 @@ def edit_deal(deal_id):
             deal.currency_code = request.form.get("currency_code", "EUR").strip()
             deal.probability = int(request.form.get("probability", 50))
             deal.expected_close_date = expected_close_date
-            deal.related_quote_id = (
-                int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
-            )
-            deal.related_project_id = (
-                int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
-            )
+            # The form has no project or owner field, and no quote field when there is no quote to choose
+            if "related_quote_id" in request.form:
+                deal.related_quote_id = (
+                    int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
+                )
+            if "related_project_id" in request.form:
+                deal.related_project_id = (
+                    int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
+                )
             deal.notes = request.form.get("notes", "").strip() or None
-            deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
+            if "owner_id" in request.form:
+                deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
             deal.updated_at = datetime.utcnow()
 
             if safe_commit():
@@ -380,10 +413,18 @@ def edit_deal(deal_id):
             db.session.rollback()
             flash(_("Error updating deal: %(error)s", error=str(e)), "error")
 
-    # Get data for form
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
-    contacts = Contact.query.filter_by(client_id=deal.client_id, is_active=True).all() if deal.client_id else []
-    quotes = Quote.query.filter_by(status="sent").order_by(Quote.created_at.desc()).all()
+    # Get data for form, with the deal's own client, contact and quote even when they are no longer offered
+    clients = (
+        Client.query.filter(or_(Client.status == "active", Client.id == deal.client_id)).order_by(Client.name).all()
+    )
+    contacts = Contact.query.filter(
+        or_(and_(Contact.client_id == deal.client_id, Contact.is_active.is_(True)), Contact.id == deal.contact_id)
+    ).all()
+    quotes = (
+        Quote.query.filter(or_(Quote.status == "sent", Quote.id == deal.related_quote_id))
+        .order_by(Quote.created_at.desc())
+        .all()
+    )
 
     return render_template(
         "deals/form.html", deal=deal, clients=clients, contacts=contacts, quotes=quotes, pipeline_stages=PIPELINE_STAGES
