@@ -50,6 +50,7 @@ def test_trustedrouter_posts_chat_completions_with_a_bearer_key(monkeypatch, bas
     sent = post.call_args.kwargs
     assert url == "https://api.trustedrouter.com/v1/chat/completions"
     assert sent["headers"]["Authorization"] == "Bearer tr-key"
+    assert sent["headers"]["X-Title"] == "TimeTracker"
     assert sent["json"]["model"] == "deepseek/deepseek-v4-flash"
 
 

@@ -433,6 +433,8 @@ class LLMService:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
         if self.config.provider == "orcarouter" and self.config.routing_strategy in ROUTING_STRATEGIES:
             headers["x-routing-strategy"] = self.config.routing_strategy
+        if self.config.provider == "trustedrouter":
+            headers["X-Title"] = "TimeTracker"
         if self.config.provider == "anthropic" and self.config.api_key:
             # Anthropic OpenAI-compatible gateways often still want the Anthropic version header.
             headers.setdefault("anthropic-version", "2023-06-01")
