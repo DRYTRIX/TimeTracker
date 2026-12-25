@@ -425,14 +425,18 @@ def edit_deal(deal_id):
             deal.currency_code = request.form.get("currency_code", "EUR").strip()
             deal.probability = int(request.form.get("probability", 50))
             deal.expected_close_date = expected_close_date
-            deal.related_quote_id = (
-                int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
-            )
-            deal.related_project_id = (
-                int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
-            )
+            # The form has no project or owner field, and no quote field when there is no quote to choose
+            if "related_quote_id" in request.form:
+                deal.related_quote_id = (
+                    int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
+                )
+            if "related_project_id" in request.form:
+                deal.related_project_id = (
+                    int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
+                )
             deal.notes = request.form.get("notes", "").strip() or None
-            deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
+            if "owner_id" in request.form:
+                deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
             deal.updated_at = datetime.utcnow()
 
             if safe_commit():
@@ -442,10 +446,18 @@ def edit_deal(deal_id):
             db.session.rollback()
             flash(_("Error updating deal: %(error)s", error=str(e)), "error")
 
-    # Get data for form
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
-    contacts = Contact.query.filter_by(client_id=deal.client_id, is_active=True).all() if deal.client_id else []
-    quotes = Quote.query.filter_by(status="sent").order_by(Quote.created_at.desc()).all()
+    # Get data for form, with the deal's own client, contact and quote even when they are no longer offered
+    clients = (
+        Client.query.filter(or_(Client.status == "active", Client.id == deal.client_id)).order_by(Client.name).all()
+    )
+    contacts = Contact.query.filter(
+        or_(and_(Contact.client_id == deal.client_id, Contact.is_active.is_(True)), Contact.id == deal.contact_id)
+    ).all()
+    quotes = (
+        Quote.query.filter(or_(Quote.status == "sent", Quote.id == deal.related_quote_id))
+        .order_by(Quote.created_at.desc())
+        .all()
+    )
 
     return render_template(
         "deals/form.html",
