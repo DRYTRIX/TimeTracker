@@ -104,6 +104,25 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "trustedrouter": {
+        "base_url": "https://api.trustedrouter.com",
+        "requires_key": True,
+        "default_model": "deepseek/deepseek-v4-flash",
+        "suggested_models": [
+            "deepseek/deepseek-v4-flash",
+            "anthropic/claude-sonnet-4.6",
+            "openai/gpt-4.1-mini",
+            "google/gemini-4-hydrogen",
+            "x-ai/grok-4.7",
+            "qwen/qwen4-35b-a3b",
+            "moonshotai/kimi-k3.1-pro",
+            "z-ai/glm-5.4",
+            "mistralai/mistral-large-4",
+            "meta/muse-spark-1.3",
+            "minimax/minimax-m4",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.
@@ -414,6 +433,8 @@ class LLMService:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
         if self.config.provider == "orcarouter" and self.config.routing_strategy in ROUTING_STRATEGIES:
             headers["x-routing-strategy"] = self.config.routing_strategy
+        if self.config.provider == "trustedrouter":
+            headers["X-Title"] = "TimeTracker"
         if self.config.provider == "anthropic" and self.config.api_key:
             # Anthropic OpenAI-compatible gateways often still want the Anthropic version header.
             headers.setdefault("anthropic-version", "2023-06-01")
