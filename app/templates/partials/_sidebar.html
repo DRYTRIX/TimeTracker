@@ -217,6 +217,7 @@
                         {% if is_module_enabled('deals') %}
                         <li>{{ nav_sub(url_for('deals.list_deals'), _('Deals'), nav_active_deals) }}</li>
                         <li>{{ nav_sub(url_for('deals.deals_forecast'), _('Deal Forecast'), ep == 'deals.deals_forecast') }}</li>
+                        <li>{{ nav_sub(url_for('deals.deals_results'), _('Deal Results'), ep == 'deals.deals_results') }}</li>
                         {% endif %}
                         {% if is_module_enabled('leads') %}
                         <li>{{ nav_sub(url_for('leads.list_leads'), _('Leads'), nav_active_leads) }}</li>

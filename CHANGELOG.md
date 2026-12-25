@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Deal results page** — CRM → Deal Results (`/deals/results`) shows, for the deals won or lost in a chosen period, the win rate (won out of won and lost; open deals are not counted), the median days from creation to close for won deals, and the loss reasons with "No reason given" as its own row. The win rate by value and the lost amounts are kept per currency. Admins see all deals, other users their own, as on the Deal Forecast page.
+
 - **Receivables aging report** — Reports → Receivables Aging (`/reports/receivables-aging`) shows what each client still owes, per currency, split into not due, 1-30, 31-60, 61-90 and over 90 days past due, with CSV export. Amounts are net of payments and credits and include late fees; different currencies are never added together. Admins see all invoices, other users the ones they created.
 
 - **Quote to invoice comparison** — Accepted quotes show the gross total of linked issued invoices, with invoice links and the difference from the quote when all amounts use its currency.
