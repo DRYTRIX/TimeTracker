@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Usage statistics: country** — The census receiver now looks up a country from the IP address of the ping, on the server itself, and stores only the country, never the address. The Usage statistics page and the privacy pages say so.
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
 
 ## [5.25.0] - 2026-12-18

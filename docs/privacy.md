@@ -86,7 +86,7 @@ When enabled, sends error reports to Sentry.
 - Undeclared keys are dropped on the client before send
 
 **Not collected:** Email, usernames, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, feature usage paths, project/time content, stored IP  
-**Note:** The census receiver may derive a country code from edge headers; raw IP is not stored on the install record.
+**Note:** The census receiver looks up a country code from the IP address of the ping, on the server itself, and stores only the country. The IP address is not stored.
 
 **Storage:** Project-operated census service  
 **Retention:** Idle installs purged after ~60 days  

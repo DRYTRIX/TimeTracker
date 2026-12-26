@@ -26,13 +26,14 @@ TimeTracker can share an anonymous install heartbeat with the project’s first-
 ✅ dims.runtime — Python major.minor (e.g. 3.12) or unknown
 ✅ dims.features — subset of invoicing | kanban | api | webhooks | reports | integrations
 ✅ events: first_seen / daily heartbeat / upgraded (+ previous_version) / goodbye when sharing is turned off
+✅ country (two letters), looked up by the receiver from the IP address of the ping; the address is not stored
 ✅ Undeclared keys are dropped on the client before send
 
 ❌ NO usernames, emails, or real names
 ❌ NO project names, time notes, or client data
 ❌ NO hostnames, domains, request URLs, OIDC issuer URLs, or LDAP hosts
 ❌ NO exact user counts (integers) or feature usage paths
-❌ NO stored IP addresses on the install record
+❌ NO stored IP addresses
 ```
 
 `user_count_bucket` counts **active** local user accounts on that instance (`is_active=True`). It is a seat bucket for the install, not identified people.
