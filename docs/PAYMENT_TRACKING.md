@@ -108,6 +108,14 @@ Click on a payment to view detailed information including:
 
 **Note**: Deleting a payment will automatically adjust the invoice's payment status and outstanding amount.
 
+### Matching Bank Statements
+
+Admins can upload a CAMT.053 or CSV statement under **Payments → Bank reconciliation**. For each line, the queue suggests open invoices with the same amount.
+
+- Only money received is matched to invoices. Money out, such as a supplier payment, a refund or a customer's payment going back, is listed as **Money out** and can be ignored. To record a refund, use **Refund Payment** on the original payment.
+- Bank line and invoice must have the same currency. Lines from a file that names no currency get the currency from Settings.
+- In a CSV file, money out needs a minus sign in the amount column. A separate debit/credit column is not read.
+
 ### Filtering Payments
 
 Use the filters on the payment list page to narrow down results:
