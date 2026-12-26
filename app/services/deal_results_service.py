@@ -60,6 +60,11 @@ def _loss_reasons(lost: list) -> List[Dict[str, Any]]:
     return sorted(rows, key=lambda row: (-row["count"], (row["reason"] or "").casefold()))
 
 
+def known_loss_reasons(lost: list) -> List[str]:
+    """The reasons already given for these lost deals, one per row of the results page."""
+    return [" ".join(row["reason"].split()) for row in _loss_reasons(lost) if row["reason"]]
+
+
 def summarize_closed_deals(deals: Iterable, start: date, end: date) -> Dict[str, Any]:
     """Summarize the deals won or lost from ``start`` to ``end``, both days included.
 

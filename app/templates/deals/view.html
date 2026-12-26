@@ -116,10 +116,11 @@
         </div>
         {% endif %}
 
-        {% if deal.status == 'lost' and deal.loss_reason %}
+        {% if deal.status == 'lost' %}
         <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
             <h2 class="text-lg font-semibold mb-4">{{ _('Loss Reason') }}</h2>
-            <p class="text-sm">{{ deal.loss_reason }}</p>
+            <p class="text-sm break-words">{% if deal.loss_reason %}{{ deal.loss_reason }}{% else %}<em>{{ _('No reason given') }}</em>{% endif %}</p>
+            <a href="{{ url_for('deals.edit_deal', deal_id=deal.id, _anchor='loss_reason') }}" class="mt-3 inline-block text-primary hover:underline text-sm">{% if deal.loss_reason %}{{ _('Change loss reason') }}{% else %}{{ _('Add loss reason') }}{% endif %}</a>
         </div>
         {% endif %}
 
