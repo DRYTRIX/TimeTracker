@@ -427,6 +427,11 @@
                         <input type="text" name="company_bic" id="company_bic" value="{{ getattr(settings, 'company_bic', '') or '' }}" class="form-input" placeholder="BKAUATWW">
                     </div>
                     <div class="md:col-span-2">
+                        <label for="company_nano_address" class="form-label">{{ _('Nano (XNO) address (optional)') }}</label>
+                        <input type="text" name="company_nano_address" id="company_nano_address" value="{{ getattr(settings, 'company_nano_address', '') or '' }}" class="form-input" maxlength="65" spellcheck="false" autocomplete="off" placeholder="nano_1...">
+                        <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Used by a PDF layout QR code element with mode "nano": a nano: payment link with the amount filled in for XNO invoices.') }}</p>
+                    </div>
+                    <div class="md:col-span-2">
                         <label for="company_bank_info" class="form-label">Bank Information (optional, free text)</label>
                         <textarea name="company_bank_info" id="company_bank_info" rows="3" class="form-input">{{ settings.company_bank_info }}</textarea>
                     </div>
