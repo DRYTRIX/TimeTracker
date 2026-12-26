@@ -12,10 +12,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import defusedxml.ElementTree as ET
 
 from app import db
-from app.models import Invoice
+from app.models import Invoice, Settings
 from app.models.bank_transaction import BankTransaction
 from app.services.payment_service import PaymentService
 from app.utils.db import safe_commit
+from app.utils.invoice_currency import normalize_currency_code, settings_currency
 
 DEFAULT_AMOUNT_TOLERANCE = Decimal("0.05")
 
@@ -49,9 +50,7 @@ class BankReconciliationService:
                 continue
             reference = (raw.get(field_map["reference"]) or "").strip() if field_map.get("reference") else ""
             counterparty = (raw.get(field_map["counterparty"]) or "").strip() if field_map.get("counterparty") else ""
-            currency = (raw.get(field_map["currency"]) or "EUR").strip().upper() if field_map.get("currency") else "EUR"
-            if len(currency) != 3:
-                currency = "EUR"
+            currency = normalize_currency_code(raw.get(field_map["currency"])) if field_map.get("currency") else None
             rows.append(
                 {
                     "account_label": account_label,
@@ -82,7 +81,7 @@ class BankReconciliationService:
             if self._local(ntry.tag) != "Ntry":
                 continue
             amount_el = None
-            cdt_dbt = "CRDT"
+            cdt_dbt = None
             booking = None
             reference_parts: List[str] = []
             counterparty = None
@@ -91,7 +90,8 @@ class BankReconciliationService:
                 local = self._local(child.tag)
                 if local == "Amt" and child.text and amount_el is None:
                     amount_el = child
-                elif local == "CdtDbtInd" and child.text:
+                elif local == "CdtDbtInd" and child.text and cdt_dbt is None:
+                    # The entry's own comes first; later ones belong to its charges, interest or details
                     cdt_dbt = child.text.strip().upper()
                 elif local in _CAMT_DATE_TAGS:
                     for sub in child.iter():
@@ -109,7 +109,7 @@ class BankReconciliationService:
                 amount = Decimal(str(amount_el.text).strip().replace(",", ""))
             except (InvalidOperation, ValueError):
                 continue
-            currency = (amount_el.attrib.get("Ccy") or "EUR").upper()
+            currency = normalize_currency_code(amount_el.attrib.get("Ccy"))
             if cdt_dbt in ("DBIT", "DEBIT"):
                 amount = -abs(amount)
             else:
@@ -131,12 +131,13 @@ class BankReconciliationService:
 
     def import_rows(self, parsed_rows: List[Dict[str, Any]]) -> List[BankTransaction]:
         created: List[BankTransaction] = []
+        default_currency = settings_currency(Settings.get_settings())
         for row in parsed_rows:
             txn = BankTransaction(
                 account_label=row.get("account_label"),
                 booking_date=row["booking_date"],
                 amount=row["amount"],
-                currency=row.get("currency") or "EUR",
+                currency=row.get("currency") or default_currency,
                 counterparty=row.get("counterparty"),
                 reference=row.get("reference"),
                 raw_payload=row.get("raw_payload"),
@@ -155,9 +156,14 @@ class BankReconciliationService:
         amount_tolerance: Optional[Decimal] = None,
         limit: int = 10,
     ) -> List[Dict[str, Any]]:
-        """Suggest open invoices by amount ±tolerance and reference/invoice-number substring."""
+        """Suggest open invoices by amount ±tolerance and reference/invoice-number substring.
+
+        Only for money received, and only invoices in the currency of the bank line.
+        """
         tolerance = amount_tolerance if amount_tolerance is not None else DEFAULT_AMOUNT_TOLERANCE
-        amount = abs(Decimal(transaction.amount))
+        amount = Decimal(transaction.amount)
+        if amount <= 0:
+            return []
         low = amount - tolerance
         high = amount + tolerance
 
@@ -168,6 +174,8 @@ class BankReconciliationService:
 
         scored: List[Tuple[float, Invoice]] = []
         for inv in candidates:
+            if not self._same_currency(transaction, inv):
+                continue
             outstanding = Decimal(str(inv.outstanding_amount or 0))
             if outstanding <= 0:
                 continue
@@ -222,7 +230,21 @@ class BankReconciliationService:
         if not invoice:
             return {"success": False, "message": "Invoice not found", "error": "invalid_invoice"}
 
-        pay_amount = abs(Decimal(txn.amount))
+        # Checked here too: the page may have been opened before the suggestions changed
+        pay_amount = Decimal(txn.amount)
+        if pay_amount <= 0:
+            return {
+                "success": False,
+                "message": "Only money received can be matched to an invoice",
+                "error": "not_incoming",
+            }
+        if not self._same_currency(txn, invoice):
+            return {
+                "success": False,
+                "message": f"The bank line is in {txn.currency}, the invoice in {invoice.currency_code}",
+                "error": "currency_mismatch",
+            }
+
         result = PaymentService().create_payment(
             invoice_id=invoice.id,
             amount=pay_amount,
@@ -266,6 +288,11 @@ class BankReconciliationService:
         if status:
             q = q.filter_by(match_status=status)
         return q.order_by(BankTransaction.booking_date.desc(), BankTransaction.id.desc()).all()
+
+    @staticmethod
+    def _same_currency(transaction: BankTransaction, invoice: Invoice) -> bool:
+        currency = normalize_currency_code(transaction.currency)
+        return currency is not None and currency == normalize_currency_code(invoice.currency_code)
 
     @staticmethod
     def _local(tag: str) -> str:

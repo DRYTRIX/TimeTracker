@@ -38332,3 +38332,11 @@ msgstr "Add loss reason"
 #: app/templates/deals/view.html:123
 msgid "Change loss reason"
 msgstr "Change loss reason"
+
+#: app/templates/payments/reconciliation_queue.html:53
+msgid "Money out"
+msgstr "Money out"
+
+#: app/templates/payments/reconciliation_upload.html:29
+msgid "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."
+msgstr "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."

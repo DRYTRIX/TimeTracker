@@ -26,6 +26,7 @@
             <label for="statement" class="form-label">{{ _('Statement file') }}</label>
             <input type="file" name="statement" id="statement" class="form-input" accept=".csv,.xml,text/csv,application/xml,text/xml" required>
             <p class="text-sm text-gray-500 mt-1">{{ _('CSV columns: date, amount, reference, counterparty (flexible headers).') }}</p>
+            <p class="text-sm text-gray-500 mt-1">{{ _('Money out needs a minus sign. Without a currency column, lines get the currency from Settings.') }}</p>
         </div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary">{{ _('Import') }}</button>
