@@ -4,6 +4,7 @@ services:
     container_name: timetracker-app
     environment:
       - TZ=${TZ:-Europe/Brussels}
+      - COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-timetracker}
       - CURRENCY=${CURRENCY:-EUR}
       - ROUNDING_MINUTES=${ROUNDING_MINUTES:-1}
       - SINGLE_ACTIVE_TIMER=${SINGLE_ACTIVE_TIMER:-true}
