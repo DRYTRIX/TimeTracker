@@ -6,7 +6,8 @@
 class Calendar {
     constructor(options) {
         this.viewType = options.viewType || 'month';
-        this.currentDate = new Date(options.currentDate || new Date());
+        // The server sends YYYY-MM-DD, which Date alone reads as midnight UTC
+        this.currentDate = options.currentDate ? new Date(`${options.currentDate}T00:00:00`) : new Date();
         this.container = document.getElementById('calendarContainer');
         this.apiUrl = options.apiUrl;
         this.moveEventUrl = options.moveEventUrl || (window.calendarData && window.calendarData.moveEventUrl) || '';
@@ -1302,8 +1303,7 @@ class Calendar {
         this.container.querySelectorAll('.month-cell').forEach(cell => {
             cell.addEventListener('click', (e) => {
                 if (e.target.classList.contains('month-cell') || e.target.classList.contains('date-number')) {
-                    const date = new Date(cell.dataset.date);
-                    window.location.href = `${window.calendarData.newEventUrl}?date=${this.formatLocalDate(date)}`;
+                    window.location.href = `${window.calendarData.newEventUrl}?date=${cell.dataset.date}`;
                 }
             });
         });
