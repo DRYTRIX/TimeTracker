@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: drytrix-timetracker\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 09:47+0100\n"
-"PO-Revision-Date: 2026-12-25 17:10\n"
+"PO-Revision-Date: 2026-12-26 04:54\n"
 "Last-Translator: \n"
 "Language: de\n"
 "Language-Team: German\n"
@@ -37150,5 +37150,19 @@ msgstr ""
 
 #: app/templates/deals/results.html:109
 msgid "No deals were lost in this period."
+msgstr ""
+
+#: app/templates/deals/form.html:70
+msgid "Optional. Deal Results groups lost deals by this reason."
+msgstr ""
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Add loss reason"
+msgstr ""
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Change loss reason"
 msgstr ""
 
