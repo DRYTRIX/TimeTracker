@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI Helper** now offers MartLLM in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference and Infer.
 
+- **AI Helper** now offers GMI Cloud in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference, Infer and MartLLM.
+
 ### Fixed
 
 - **Bank reconciliation took money out for money received** — A supplier payment of -500.00 was suggested for a customer's open invoice of 500.00, and Confirm recorded it as received and marked the invoice paid. A line of USD 500 did the same for a EUR 500 invoice. Now only money received, in the invoice's currency, is suggested and can be confirmed; other lines stay in the queue and can be ignored. A CAMT.053 receipt with a bank charge in its details is no longer read as money out, and lines from a file without a currency get the currency from Settings instead of EUR. Payments already recorded are not changed: look under Matched for negative amounts and other currencies and compare them with the bank statement, since a CAMT.053 receipt with a charge was stored as negative too. Refund Payment on a wrong payment reopens its invoice.
