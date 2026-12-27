@@ -871,6 +871,7 @@
                             <option value="martllm" {% if ai_config.provider == 'martllm' %}selected{% endif %}>MartLLM</option>
                             <option value="anubisrouter" {% if ai_config.provider == 'anubisrouter' %}selected{% endif %}>Anubis Router</option>
                             <option value="gmicloud" {% if ai_config.provider == 'gmicloud' %}selected{% endif %}>GMI Cloud</option>
+                            <option value="trustedrouter" {% if ai_config.provider == 'trustedrouter' %}selected{% endif %}>TrustedRouter</option>
                             <option value="litellm" {% if ai_config.provider == 'litellm' %}selected{% endif %}>LiteLLM</option>
                             <option value="openai_compatible" {% if ai_config.provider == 'openai_compatible' %}selected{% endif %}>{{ _('Custom OpenAI-compatible') }}</option>
                         </select>
@@ -1302,6 +1303,7 @@ document.addEventListener('DOMContentLoaded', function() {
         martllm: { base_url: 'https://api.martllm.com', models: ['deepseek/deepseek-v4.1-flash', 'deepseek/deepseek-v4-pro', 'z-ai/glm-5.3', 'google/gemini-3-6-flash'], default_model: 'deepseek/deepseek-v4.1-flash' },
         anubisrouter: { base_url: 'https://api.anubisrouter.com', models: ['deepseek/deepseek-v4.1-flash', 'z-ai/glm-5.3-flash', 'x-ai/grok-4.7', 'deepseek/deepseek-v4.1-flash-1017-abliterated'], default_model: 'deepseek/deepseek-v4.1-flash' },
         gmicloud: { base_url: 'https://api.gmi-serving.com', models: ['deepseek-ai/DeepSeek-V4.1-Flash', 'deepseek-ai/DeepSeek-V4-Pro', 'Qwen/Qwen3.8-Flash', 'MiniMaxAI/MiniMax-M3'], default_model: 'deepseek-ai/DeepSeek-V4.1-Flash' },
+        trustedrouter: { base_url: 'https://api.trustedrouter.com', models: ['deepseek/deepseek-v4-flash', 'anthropic/claude-sonnet-4.6', 'openai/gpt-4.1-mini', 'google/gemini-4-hydrogen', 'x-ai/grok-4.7', 'qwen/qwen4-35b-a3b', 'moonshotai/kimi-k3.1-pro', 'z-ai/glm-5.4', 'mistralai/mistral-large-4', 'meta/muse-spark-1.3', 'minimax/minimax-m4'], default_model: 'deepseek/deepseek-v4-flash' },
         litellm: { base_url: '', models: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4-5', 'gemini/gemini-2.0-flash', 'bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0', 'ollama/llama3.1'], default_model: '', sdk: true },
         openai_compatible: { base_url: '', models: [], default_model: '' }
     };

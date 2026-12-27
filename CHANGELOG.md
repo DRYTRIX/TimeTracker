@@ -46,6 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AI Helper** now offers GMI Cloud in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference, Infer and MartLLM.
 
+- **AI Helper** now offers TrustedRouter in the provider list. Selecting it fills in the API endpoint and suggests chat models; switching to or from it with a saved key asks for a new key first, as for Cheaper Inference, Infer and MartLLM.
+
 ### Fixed
 
 - **Bank reconciliation misread CSV files from many banks** — A line dated 14.03.2026 or with an amount such as 1'250.00 was dropped without a word, 1,500 was imported as 1.50, and a file with semicolons gave "No transactions found in file". Dates, amounts and separators are now read as banks write them, including (50.00) and 50.00- for money out, and whether day or month comes first is decided once per file. The page lists the lines it could not read, and the dates and amounts the file leaves in doubt. Lines imported earlier are not changed.
