@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Payment totals on the Reports page and in the payment analytics include only payments on invoices the user created, as on the payments list. Until now they covered every project the user had logged time on, and counted a payment once per time entry. The payment method filter lists only methods from the user's own payments.
+- The project profitability API gave every signed-in user the payments, expenses and costs of all projects. Users who are not admins now get only their own figures. The overdue invoice banner on the dashboard counts only invoices the user can open.
+
 ## [5.25.1] - 2026-12-27
 
 ### Security
