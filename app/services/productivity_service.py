@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # Deterministic palette indexed by project_id % 10 (matches template legend).
 _PROJECT_PALETTE = [
-    "#4F46E5",
+    "#1B4D89",
     "#10b981",
     "#f59e0b",
     "#ef4444",
@@ -30,7 +30,7 @@ _PROJECT_PALETTE = [
     "#ec4899",
     "#14b8a6",
     "#f97316",
-    "#6366f1",
+    "#4a84c0",
     "#84cc16",
 ]
 

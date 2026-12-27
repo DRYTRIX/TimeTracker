@@ -90,10 +90,11 @@ The following icon files need to be generated from the SVG logo:
 ## 🎨 Brand Assets Summary
 
 ### Colors
-- Primary: `#4F46E5`
-- Secondary: `#50E3C2`
+- Primary: `#1B4D89` (steel blue)
+- Running timer: `#C2410C` on light, `#F97316` on dark (copper)
+- Data accent: `#2DD4BF` (teal)
 - Info: `#3b82f6`
-- Theme accent default: `#4F46E5`
+- Theme accent default: `#1B4D89`
 
 ### Logo Files
 - Main: `app/static/images/timetracker-logo.svg`

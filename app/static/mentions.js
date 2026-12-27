@@ -303,7 +303,7 @@ const mentionsCSS = `
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #6366f1;
+    background-color: #4a84c0;
     color: white;
     font-size: 12px;
     font-weight: 600;

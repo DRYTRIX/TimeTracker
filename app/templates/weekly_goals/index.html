@@ -69,7 +69,7 @@
 
     <!-- Current Week Goal -->
     {% if current_goal %}
-    <div class="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg shadow-lg p-6 mb-6 text-white">
+    <div class="bg-gradient-to-r from-primary to-primary-700 rounded-lg shadow-lg p-6 mb-6 text-white">
         <h2 class="text-2xl font-bold mb-4">
             <i class="fas fa-calendar-week mr-2"></i>
             {{ _('Current Week Goal') }}
@@ -118,7 +118,7 @@
 
         <div class="mt-4 flex space-x-2">
             <a href="{{ url_for('weekly_goals.view', goal_id=current_goal.id) }}"
-               class="bg-white text-blue-600 px-4 py-2 rounded hover:bg-opacity-90 transition">
+               class="bg-white text-primary px-4 py-2 rounded hover:bg-opacity-90 transition">
                 <i class="fas fa-eye mr-2"></i> {{ _('View Details') }}
             </a>
             <a href="{{ url_for('weekly_goals.edit', goal_id=current_goal.id) }}"
@@ -187,7 +187,7 @@
                     </div>
                     <div class="flex space-x-2">
                         <a href="{{ url_for('weekly_goals.view', goal_id=goal.id) }}"
-                           class="text-blue-600 hover:text-blue-800 dark:text-blue-400"
+                           class="text-primary hover:text-primary-dark dark:text-primary-300"
                            title="{{ _('View') }}">
                             <i class="fas fa-eye"></i>
                         </a>

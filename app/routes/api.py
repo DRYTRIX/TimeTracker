@@ -1552,7 +1552,7 @@ def calendar_events():
             "#ec4899",
             "#14b8a6",
             "#f97316",
-            "#6366f1",
+            "#4a84c0",
             "#84cc16",
         ]
         return colors[project_id % len(colors)] if project_id else "#6b7280"

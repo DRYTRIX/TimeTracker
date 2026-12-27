@@ -3,35 +3,36 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_tokens.dart';
 
-/// TimeTracker brand colors aligned with the webapp (brand-colors.css / tailwind.config.js).
+/// TimeTracker brand colors aligned with the webapp (input.css / tailwind.config.js).
 class AppColors {
   // Primary & secondary (webapp)
-  static const Color primary = Color(0xFF4A90E2);
-  static const Color primaryDark = Color(0xFF3B82F6);
-  static const Color secondary = Color(0xFF50E3C2);
-  static const Color secondaryDark = Color(0xFF06B6D4);
+  static const Color primary = Color(0xFF1B4D89);
+  static const Color primaryLight = Color(0xFF7EABD9); // primary on dark backgrounds
+  static const Color onPrimaryLight = Color(0xFF0A1829);
+  static const Color secondary = Color(0xFF2DD4BF);
+  static const Color secondaryDark = Color(0xFF0F766E);
 
   // Light mode (webapp)
-  static const Color bgLight = Color(0xFFF7F9FB);
+  static const Color bgLight = Color(0xFFF8FAFC);
   static const Color bgLightSecondary = Color(0xFFFFFFFF);
-  static const Color textLight = Color(0xFF2D3748);
-  static const Color textLightSecondary = Color(0xFFA0AEC0);
-  static const Color textLightMuted = Color(0xFF718096);
+  static const Color textLight = Color(0xFF0F172A);
+  static const Color textLightSecondary = Color(0xFF64748B);
+  static const Color textLightMuted = Color(0xFF64748B);
   static const Color borderLight = Color(0xFFE2E8F0);
 
   // Dark mode (webapp)
-  static const Color bgDark = Color(0xFF1A202C);
-  static const Color bgDarkSecondary = Color(0xFF2D3748);
+  static const Color bgDark = Color(0xFF0B1220);
+  static const Color bgDarkSecondary = Color(0xFF0F172A);
   static const Color textDark = Color(0xFFE2E8F0);
-  static const Color textDarkSecondary = Color(0xFF718096);
-  static const Color textDarkMuted = Color(0xFFA0AEC0);
-  static const Color borderDark = Color(0xFF4A5568);
+  static const Color textDarkSecondary = Color(0xFF94A3B8);
+  static const Color textDarkMuted = Color(0xFF94A3B8);
+  static const Color borderDark = Color(0xFF334155);
 
   // Status (webapp)
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFF9800);
-  static const Color error = Color(0xFFE53935);
-  static const Color info = Color(0xFF2196F3);
+  static const Color success = Color(0xFF10B981);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color error = Color(0xFFEF4444);
+  static const Color info = Color(0xFF3B82F6);
 }
 
 class AppTheme {
@@ -87,12 +88,12 @@ class AppTheme {
 
   /// Dark color scheme matching the webapp dark mode.
   static ColorScheme get _darkColorScheme => ColorScheme.dark(
-        primary: AppColors.primary,
-        onPrimary: Colors.white,
-        primaryContainer: AppColors.primary.withValues(alpha: 0.3),
+        primary: AppColors.primaryLight,
+        onPrimary: AppColors.onPrimaryLight,
+        primaryContainer: AppColors.primaryLight.withValues(alpha: 0.3),
         onPrimaryContainer: AppColors.textDark,
         secondary: AppColors.secondary,
-        onSecondary: AppColors.textDark,
+        onSecondary: AppColors.textLight,
         secondaryContainer: AppColors.secondary.withValues(alpha: 0.25),
         onSecondaryContainer: AppColors.textDark,
         tertiary: AppColors.secondaryDark,

@@ -500,7 +500,7 @@
                         {% if note.can_edit(current_user) %}
                         <div class="flex gap-2">
                             <button type="button"
-                                    class="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                                    class="text-sm text-primary dark:text-primary-300 hover:underline"
                                     onclick="toggleImportant({{ note.id }}, {{ 'true' if not note.is_important else 'false' }})">
                                 {% if note.is_important %}{{ _('Unmark') }}{% else %}{{ _('Mark Important') }}{% endif %}
                             </button>

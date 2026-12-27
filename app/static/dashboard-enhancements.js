@@ -245,7 +245,7 @@
             'task_updated': 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600',
             'task_completed': 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600',
             'project_created': 'bg-purple-100 dark:bg-purple-900/30 text-purple-600',
-            'project_updated': 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600',
+            'project_updated': 'bg-primary-100 dark:bg-primary-900/30 text-primary',
             'default': 'bg-gray-100 dark:bg-gray-700 text-gray-600'
         };
         return colors[type] || colors.default;

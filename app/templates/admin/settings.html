@@ -155,14 +155,14 @@
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ _('Default billable floor for short entries. Users inherit this unless they set their own.') }}</p>
                     </div>
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="rounding_enforce_global" id="rounding_enforce_global" {% if settings.rounding_enforce_global %}checked{% endif %} class="mt-0.5 h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="rounding_enforce_global" id="rounding_enforce_global" {% if settings.rounding_enforce_global %}checked{% endif %} class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="rounding_enforce_global" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">
                             <span class="font-medium">{{ _('Enforce for all users') }}</span>
                             <span class="block text-xs text-gray-500 dark:text-gray-400">{{ _('Ignore personal rounding preferences so everyone tracks time the same way. Per-user settings are preserved but locked until this is turned off.') }}</span>
                         </label>
                     </div>
                     <div class="md:col-span-2 flex items-center">
-                        <input type="checkbox" name="single_active_timer" id="single_active_timer" checked disabled class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="single_active_timer" id="single_active_timer" checked disabled class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <input type="hidden" name="single_active_timer" value="on">
                         <label for="single_active_timer" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Allow only one active timer per user') }}</label>
                     </div>
@@ -178,11 +178,11 @@
                 </p>
                 <div class="space-y-4">
                     <div class="flex items-center">
-                        <input type="checkbox" name="time_entry_require_task" id="time_entry_require_task" {% if getattr(settings, 'time_entry_require_task', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="time_entry_require_task" id="time_entry_require_task" {% if getattr(settings, 'time_entry_require_task', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="time_entry_require_task" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Require task selection when logging time (project-based entries only)') }}</label>
                     </div>
                     <div class="flex items-center">
-                        <input type="checkbox" name="time_entry_require_description" id="time_entry_require_description" {% if getattr(settings, 'time_entry_require_description', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="time_entry_require_description" id="time_entry_require_description" {% if getattr(settings, 'time_entry_require_description', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="time_entry_require_description" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Require description when logging time') }}</label>
                     </div>
                     <div id="time_entry_min_length_row" class="ml-6 {% if not getattr(settings, 'time_entry_require_description', false) %}hidden{% endif %}">
@@ -199,11 +199,11 @@
                         <h3 class="text-sm font-semibold mb-3">{{ _('Working time limits') }}</h3>
                         <div class="space-y-3">
                             <div class="flex items-center">
-                                <input type="checkbox" name="hour_limits_enabled" id="hour_limits_enabled" {% if getattr(settings, 'hour_limits_enabled', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                                <input type="checkbox" name="hour_limits_enabled" id="hour_limits_enabled" {% if getattr(settings, 'hour_limits_enabled', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary">
                                 <label for="hour_limits_enabled" class="ml-2 text-sm">{{ _('Enable daily and weekly working time limits') }}</label>
                             </div>
                             <div class="flex items-center">
-                                <input type="checkbox" name="hour_limit_email_enabled" id="hour_limit_email_enabled" {% if getattr(settings, 'hour_limit_email_enabled', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                                <input type="checkbox" name="hour_limit_email_enabled" id="hour_limit_email_enabled" {% if getattr(settings, 'hour_limit_email_enabled', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary">
                                 <label for="hour_limit_email_enabled" class="ml-2 text-sm">{{ _('Send email when limits are exceeded') }}</label>
                             </div>
                             <div class="flex flex-wrap gap-4">
@@ -223,7 +223,7 @@
                         <h3 class="text-sm font-semibold mb-3">{{ _('Belgium / EU attendance compliance (2027)') }}</h3>
                         <div class="space-y-3">
                             <div class="flex items-center">
-                                <input type="checkbox" name="compliance_enabled" id="compliance_enabled" {% if getattr(settings, 'compliance_enabled', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                                <input type="checkbox" name="compliance_enabled" id="compliance_enabled" {% if getattr(settings, 'compliance_enabled', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary">
                                 <label for="compliance_enabled" class="ml-2 text-sm">{{ _('Enable attendance compliance module') }}</label>
                             </div>
                             <div class="flex flex-wrap gap-4">
@@ -264,7 +264,7 @@
                             </div>
                             <div class="mt-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 space-y-3">
                                 <div class="flex items-center">
-                                    <input type="checkbox" name="auto_break_enabled" id="auto_break_enabled" {% if getattr(settings, 'auto_break_enabled', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                                    <input type="checkbox" name="auto_break_enabled" id="auto_break_enabled" {% if getattr(settings, 'auto_break_enabled', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary">
                                     <label for="auto_break_enabled" class="ml-2 text-sm font-medium">{{ _('Automatically deduct break on clock-out') }}</label>
                                 </div>
                                 <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('When enabled, a break is automatically deducted on clock-out if the workday exceeds the threshold and no sufficient break has been recorded.') }}</p>
@@ -280,7 +280,7 @@
                                 </div>
                             </div>
                             <div class="flex items-center">
-                                <input type="checkbox" name="compliance_require_workday_registration" id="compliance_require_workday_registration" {% if getattr(settings, 'compliance_require_workday_registration', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                                <input type="checkbox" name="compliance_require_workday_registration" id="compliance_require_workday_registration" {% if getattr(settings, 'compliance_require_workday_registration', False) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary">
                                 <label for="compliance_require_workday_registration" class="ml-2 text-sm">{{ _('Require workday registration for all employees') }}</label>
                             </div>
                             <p class="text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Belgium preset: 8h/day, 38h/week, 15 min break after 6h, 11h daily rest, 10-year retention. Inspector export: Workforce → Belgium attendance report.') }}</p>
@@ -294,7 +294,7 @@
                 <h2 class="text-lg font-semibold mb-4">{{ _('User Management') }}</h2>
                 <div class="space-y-4">
                     <div class="flex items-center">
-                        <input type="checkbox" name="allow_self_register" id="allow_self_register" {% if settings.allow_self_register %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="allow_self_register" id="allow_self_register" {% if settings.allow_self_register %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="allow_self_register" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">Allow self-registration (users can create accounts by entering any username on login page)</label>
                     </div>
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark ml-6">
@@ -311,11 +311,11 @@
                 </p>
                 <ol class="list-decimal list-inside space-y-2 mb-4 text-sm text-text-light dark:text-text-dark">
                     <li>{{ _('Copy your System ID below (checkout prefills it automatically).') }}</li>
-                    <li><a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="typeof trackDonationClick === 'function' && trackDonationClick('admin_settings_key')" class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline">{{ _('Buy Supporter key') }} <i class="fas fa-external-link-alt text-xs"></i></a> {{ _('— key sent by email.') }}</li>
+                    <li><a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="typeof trackDonationClick === 'function' && trackDonationClick('admin_settings_key')" class="inline-flex items-center gap-1 text-primary dark:text-primary-300 hover:underline">{{ _('Buy Supporter key') }} <i class="fas fa-external-link-alt text-xs"></i></a> {{ _('— key sent by email.') }}</li>
                     <li>{{ _('Paste the code below and click Verify.') }}</li>
                 </ol>
                 <p class="mb-4">
-                    <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="typeof trackDonationClick === 'function' && trackDonationClick('admin_settings_key')" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition">
+                    <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" data-license-checkout onclick="typeof trackDonationClick === 'function' && trackDonationClick('admin_settings_key')" class="inline-flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-md transition">
                         <i class="fas fa-star mr-1"></i>{{ _('Open checkout with this ID (€25)') }}
                         <i class="fas fa-external-link-alt text-xs"></i>
                     </a>
@@ -344,7 +344,7 @@
                         <label for="adminDonateHideCode" class="form-label">{{ _('Step 3: Paste code') }}</label>
                         <input type="text" id="adminDonateHideCode" placeholder="{{ _('Enter code from email') }}" class="form-input w-full">
                     </div>
-                    <button type="button" id="adminVerifyDonateHideCodeBtn" onclick="verifyAdminDonateHideCode()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium transition">
+                    <button type="button" id="adminVerifyDonateHideCodeBtn" onclick="verifyAdminDonateHideCode()" class="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md text-sm font-medium transition">
                         {{ _('Verify and hide for everyone') }}
                     </button>
                 </div>
@@ -490,7 +490,7 @@
                     </div>
                     <div class="md:col-span-2">
                         <label class="flex items-start gap-3 cursor-pointer">
-                            <input type="checkbox" name="invoice_group_time_entries" id="invoice_group_time_entries" {% if getattr(settings, 'invoice_group_time_entries', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                            <input type="checkbox" name="invoice_group_time_entries" id="invoice_group_time_entries" {% if getattr(settings, 'invoice_group_time_entries', True) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                             <span>
                                 <span class="form-label mb-0">{{ _('Group time entries on invoices') }}</span>
                                 <span class="block text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('When enabled, multiple time entries on the same task/project become one invoice line. Disable to default to one line per entry.') }}</span>
@@ -526,7 +526,7 @@
             <div id="section-peppol" class="border-b border-border-light dark:border-border-dark pb-6">
                 <div class="flex items-center justify-between gap-3 mb-4">
                     <h2 class="text-lg font-semibold">Peppol e-Invoicing</h2>
-                    <a href="{{ url_for('admin.admin_peppol_setup_wizard') }}" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium transition">
+                    <a href="{{ url_for('admin.admin_peppol_setup_wizard') }}" class="px-3 py-2 bg-primary hover:bg-primary-dark text-white rounded-md text-sm font-medium transition">
                         <i class="fas fa-magic mr-2"></i>Setup wizard
                     </a>
                 </div>
@@ -546,7 +546,7 @@
                     </div>
 
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="invoices_peppol_compliant" id="invoices_peppol_compliant" {% if settings.invoices_peppol_compliant %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                        <input type="checkbox" name="invoices_peppol_compliant" id="invoices_peppol_compliant" {% if settings.invoices_peppol_compliant %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                         <div class="ml-2">
                             <label for="invoices_peppol_compliant" class="form-label">Make all invoices PEPPOL compliant</label>
                             <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -556,7 +556,7 @@
                     </div>
 
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="invoices_zugferd_pdf" id="invoices_zugferd_pdf" {% if settings.invoices_zugferd_pdf %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                        <input type="checkbox" name="invoices_zugferd_pdf" id="invoices_zugferd_pdf" {% if settings.invoices_zugferd_pdf %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                         <div class="ml-2">
                             <label for="invoices_zugferd_pdf" class="form-label">Embed Factur-X / ZUGFeRD CII XML in invoice PDFs (EN 16931)</label>
                             <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -565,7 +565,7 @@
                         </div>
                     </div>
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="invoices_pdfa3_compliant" id="invoices_pdfa3_compliant" {% if getattr(settings, 'invoices_pdfa3_compliant', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                        <input type="checkbox" name="invoices_pdfa3_compliant" id="invoices_pdfa3_compliant" {% if getattr(settings, 'invoices_pdfa3_compliant', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                         <div class="ml-2">
                             <label for="invoices_pdfa3_compliant" class="form-label">Normalize Factur-X PDFs to PDF/A-3b</label>
                             <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -574,7 +574,7 @@
                         </div>
                     </div>
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="invoices_validate_export" id="invoices_validate_export" {% if getattr(settings, 'invoices_validate_export', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                        <input type="checkbox" name="invoices_validate_export" id="invoices_validate_export" {% if getattr(settings, 'invoices_validate_export', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                         <div class="ml-2">
                             <label for="invoices_validate_export" class="form-label">Run veraPDF after export (optional)</label>
                             <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -684,7 +684,7 @@
                 </p>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div class="md:col-span-2 flex items-start">
-                        <input type="checkbox" name="sdi_enabled" id="sdi_enabled" {% if getattr(settings, 'sdi_enabled', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 mt-1">
+                        <input type="checkbox" name="sdi_enabled" id="sdi_enabled" {% if getattr(settings, 'sdi_enabled', false) %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500 mt-1">
                         <div class="ml-2">
                             <label for="sdi_enabled" class="form-label">{{ _('Enable SDI sending') }}</label>
                             <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">
@@ -798,7 +798,7 @@
                 <h2 class="text-lg font-semibold mb-4">{{ _('Kiosk Mode') }}</h2>
                 <div class="space-y-4">
                     <div class="flex items-center">
-                        <input type="checkbox" name="kiosk_mode_enabled" id="kiosk_mode_enabled" {% if kiosk_settings.kiosk_mode_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="kiosk_mode_enabled" id="kiosk_mode_enabled" {% if kiosk_settings.kiosk_mode_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="kiosk_mode_enabled" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">
                             {{ _('Enable Kiosk Mode') }}
                         </label>
@@ -823,13 +823,13 @@
                             </select>
                         </div>
                         <div class="flex items-center">
-                            <input type="checkbox" name="kiosk_allow_camera_scanning" id="kiosk_allow_camera_scanning" {% if kiosk_settings.kiosk_allow_camera_scanning %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <input type="checkbox" name="kiosk_allow_camera_scanning" id="kiosk_allow_camera_scanning" {% if kiosk_settings.kiosk_allow_camera_scanning %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                             <label for="kiosk_allow_camera_scanning" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">
                                 {{ _('Allow Camera-Based Barcode Scanning') }}
                             </label>
                         </div>
                         <div class="flex items-center">
-                            <input type="checkbox" name="kiosk_require_reason_for_adjustments" id="kiosk_require_reason_for_adjustments" {% if kiosk_settings.kiosk_require_reason_for_adjustments %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <input type="checkbox" name="kiosk_require_reason_for_adjustments" id="kiosk_require_reason_for_adjustments" {% if kiosk_settings.kiosk_require_reason_for_adjustments %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                             <label for="kiosk_require_reason_for_adjustments" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">
                                 {{ _('Require Reason for Stock Adjustments') }}
                             </label>
@@ -918,7 +918,7 @@
                         <input type="password" name="ai_api_key" id="ai_api_key" value="" placeholder="{% if ai_config.api_key_set %}{{ _('Stored; leave blank to keep') }}{% else %}{{ _('Only required for hosted providers') }}{% endif %}" class="form-input" autocomplete="new-password">
                         {% if ai_config.api_key_set %}
                         <label class="mt-2 flex items-center gap-2 text-sm text-text-muted-light dark:text-text-muted-dark">
-                            <input type="checkbox" name="ai_clear_api_key" class="h-4 w-4 rounded border-gray-300 text-indigo-600">
+                            <input type="checkbox" name="ai_clear_api_key" class="h-4 w-4 rounded border-gray-300 text-primary">
                             {{ _('Clear stored API key') }}
                         </label>
                         {% endif %}
@@ -938,7 +938,7 @@
                         <textarea name="ai_system_prompt" id="ai_system_prompt" rows="3" class="form-input">{{ settings.ai_system_prompt or ai_config.system_prompt }}</textarea>
                     </div>
                     <div class="md:col-span-2 flex flex-wrap items-center gap-3">
-                        <button type="button" id="aiTestConnectionBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-medium transition">
+                        <button type="button" id="aiTestConnectionBtn" class="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md text-sm font-medium transition">
                             {{ _('Test AI connection') }}
                         </button>
                         <span id="aiTestConnectionResult" class="text-sm text-text-muted-light dark:text-text-muted-dark"></span>
@@ -951,7 +951,7 @@
                 <h2 class="text-lg font-semibold mb-4">{{ _('Privacy & usage statistics') }}</h2>
                 <div class="space-y-4">
                     <div class="flex items-center">
-                        <input type="checkbox" name="portal_allowed_custom_domains" id="portal_allowed_custom_domains" {% if settings.portal_allowed_custom_domains %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="portal_allowed_custom_domains" id="portal_allowed_custom_domains" {% if settings.portal_allowed_custom_domains %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <label for="portal_allowed_custom_domains" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Allow portal custom domains') }}</label>
                     </div>
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark ml-6">
@@ -969,7 +969,7 @@
                             </div>
                         </div>
                         <label class="flex items-start cursor-pointer rounded-lg border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark p-3">
-                            <input type="checkbox" name="allow_analytics" id="allow_analytics" {% if settings.allow_analytics %}checked{% endif %} class="mt-0.5 h-5 w-5 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            <input type="checkbox" name="allow_analytics" id="allow_analytics" {% if settings.allow_analytics %}checked{% endif %} class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                             <span class="ml-3 text-sm">
                                 <span class="font-medium text-gray-900 dark:text-gray-100">{{ _('Share anonymous usage statistics') }}</span>
                                 <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _('Daily install ping: version, platform, architecture, user-count bucket, auth/db/deploy enums. No personal or business data. Change anytime.') }}</span>
@@ -1049,7 +1049,7 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors">
+                    <button type="submit" class="bg-primary hover:bg-primary-dark text-white px-6 py-2 rounded-lg font-medium transition-colors">
                         <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
                         </svg>

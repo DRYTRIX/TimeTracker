@@ -1,8 +1,8 @@
 {# Entries of the invoice's period logged after the draft was created #}
 {% if new_entries %}
-<section id="newEntries" class="bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4">
+<section id="newEntries" class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-xl p-4">
     <div class="flex flex-wrap justify-between items-center gap-3">
-        <p class="text-sm text-indigo-900 dark:text-indigo-100">
+        <p class="text-sm text-primary-900 dark:text-primary-100">
             <strong>{{ ngettext('%(num)d new entry in this invoice\'s period', '%(num)d new entries in this invoice\'s period', new_entries|length) }}</strong>
             ({{ new_hours_text }} h), {{ _('logged after the draft was created.') }}
         </p>
@@ -24,7 +24,7 @@
             </thead>
             <tbody>
                 {% for entry in new_entries %}
-                <tr class="border-t border-indigo-100 dark:border-indigo-800">
+                <tr class="border-t border-primary-100 dark:border-primary-800">
                     <td class="p-1"><a href="{{ url_for('timer.edit_timer', timer_id=entry.id) }}" class="text-primary hover:underline">{{ entry.start_time|format_date }}</a></td>
                     <td class="p-1">{{ entry.user.display_name if entry.user else '' }}</td>
                     <td class="p-1">{{ entry.project.name if entry.project else '' }}</td>

@@ -444,14 +444,14 @@ class PWAEnhancements {
             return;
         }
         const notification = document.createElement('div');
-        notification.className = 'fixed bottom-4 left-4 bg-blue-600 text-white px-4 py-3 rounded-lg shadow-lg z-50 max-w-sm';
+        notification.className = 'fixed bottom-4 left-4 bg-primary text-white px-4 py-3 rounded-lg shadow-lg z-50 max-w-sm';
         notification.innerHTML = `
             <div class="flex items-center justify-between">
                 <div>
                     <p class="font-semibold">Update Available</p>
                     <p class="text-sm">A new version is available. Refresh to update.</p>
                 </div>
-                <button type="button" class="ml-4 bg-white text-blue-600 px-3 py-1 rounded hover:bg-gray-100">Reload</button>
+                <button type="button" class="ml-4 bg-white text-primary px-3 py-1 rounded hover:bg-gray-100">Reload</button>
             </div>
         `;
         notification.querySelector('button').addEventListener('click', () => window.location.reload());

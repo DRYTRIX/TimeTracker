@@ -68,7 +68,7 @@
 
                 <div class="flex gap-2">
                     {% if integration.provider in ['google_calendar', 'outlook_calendar'] %}
-                    <a href="{{ url_for('integrations.view_integration', integration_id=integration.id) }}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20" title="{{ _('Manage Integration') }}">
+                    <a href="{{ url_for('integrations.view_integration', integration_id=integration.id) }}" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] text-primary hover:text-primary-dark rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20" title="{{ _('Manage Integration') }}">
                         <i class="fas fa-cog text-lg"></i>
                     </a>
                     {% endif %}

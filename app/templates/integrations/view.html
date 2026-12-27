@@ -133,7 +133,7 @@
                 {% if connector %}
                 <form method="POST" action="{{ url_for('integrations.test_integration', integration_id=integration.id) }}" class="mb-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="w-full bg-blue-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-blue-700 transition-colors {% if not connector %}opacity-50 cursor-not-allowed{% endif %}" {% if not connector %}disabled{% endif %}>
+                    <button type="submit" class="w-full bg-primary text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-primary-dark transition-colors {% if not connector %}opacity-50 cursor-not-allowed{% endif %}" {% if not connector %}disabled{% endif %}>
                         <i class="fas fa-vial mr-2"></i>{{ _('Test Connection') }}
                     </button>
                 </form>
@@ -146,7 +146,7 @@
                 {% set _cfg = integration.config or {} %}
                 {% if _cfg.get('last_export_filename') and (_cfg.get('last_export_path') or _cfg.get('last_export_content')) %}
                 <a href="{{ url_for('integrations.download_integration_export', integration_id=integration.id) }}"
-                   class="block w-full text-center bg-indigo-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-indigo-700 transition-colors mb-2">
+                   class="block w-full text-center bg-primary text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-primary-dark transition-colors mb-2">
                     <i class="fas fa-download mr-2"></i>{{ _('Download export') }}
                     <span class="block text-xs opacity-90 mt-0.5">{{ _cfg.get('last_export_filename') }}</span>
                 </a>

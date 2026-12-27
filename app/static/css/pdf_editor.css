@@ -46,7 +46,7 @@
 }
 .pdf-editor-layer-row.active {
     background: #e0e7ff;
-    outline: 1px solid #667eea;
+    outline: 1px solid #1B4D89;
 }
 .dark .pdf-editor-layer-row.active {
     background: #312e81;
@@ -160,9 +160,9 @@
     cursor: pointer;
 }
 .prop-segmented button.active {
-    border-color: #667eea;
-    background: #eef2ff;
-    color: #4338ca;
+    border-color: #1B4D89;
+    background: #eef4fb;
+    color: #1B4D89;
 }
 .dark .prop-segmented button {
     background: #374151;
@@ -171,5 +171,5 @@
 }
 .dark .prop-segmented button.active {
     background: #312e81;
-    border-color: #818cf8;
+    border-color: #7eabd9;
 }

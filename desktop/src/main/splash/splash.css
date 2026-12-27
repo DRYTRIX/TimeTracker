@@ -14,7 +14,7 @@ body {
 .splash-container {
   width: 100vw;
   height: 100vh;
-  background: linear-gradient(135deg, #4F46E5 0%, #50E3C2 100%);
+  background: #1B4D89;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -35,7 +35,6 @@ body {
   width: 160px;
   height: 160px;
   animation: logoFloat 3s ease-in-out infinite;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.2));
 }
 
 @keyframes logoFloat {
@@ -82,11 +81,10 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: white;
+  background: #F97316;
   border-radius: 2px;
   width: 0%;
   transition: width 0.3s ease;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
 }
 
 .loading-text {

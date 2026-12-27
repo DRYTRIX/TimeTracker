@@ -162,13 +162,13 @@
                     </p>
                     <div class="space-y-4">
                         <div class="flex items-center">
-                            <input type="checkbox" name="portal_enabled" id="portal_enabled" {% if client.portal_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" onchange="togglePortalFields()">
+                            <input type="checkbox" name="portal_enabled" id="portal_enabled" {% if client.portal_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500" onchange="togglePortalFields()">
                             <label for="portal_enabled" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Enable Client Portal') }}</label>
                         </div>
                         <div id="portal_fields" style="display: {% if client.portal_enabled %}block{% else %}none{% endif %};">
                             <div class="mt-4">
                                 <div class="flex items-center">
-                                    <input type="checkbox" name="portal_issues_enabled" id="portal_issues_enabled" {% if client.portal_issues_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                    <input type="checkbox" name="portal_issues_enabled" id="portal_issues_enabled" {% if client.portal_issues_enabled %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                                     <label for="portal_issues_enabled" class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Enable Issue Reporting') }}</label>
                                 </div>
                                 <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1 ml-6">

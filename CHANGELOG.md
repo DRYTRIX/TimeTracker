@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New logo: a T built from time blocks, with the running one in copper. It replaces the old clock and check in the web app, favicons, browser extension, desktop and mobile apps, and link previews. The extension icon turns copper while a timer runs.
+- Buttons, links, checkboxes and charts that still used the old indigo now use the steel blue brand colour. The desktop app, mobile app and browser extension use the same palette.
+
+### Fixed
+
+- Links, the active menu item and other blue text are readable in dark mode.
+- The sign-in card is centred in the window again.
+- iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.
+
 ## [5.25.1] - 2026-12-25
 
 ### Security

@@ -31,13 +31,13 @@
     <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
 </button>
 {% endif %}
-<button type="button" onclick="showSendEmailModal()" class="btn bg-blue-500 text-white hover:bg-blue-600">
+<button type="button" onclick="showSendEmailModal()" class="btn bg-primary text-white hover:bg-primary-dark">
     <i class="fas fa-envelope mr-1"></i>Send Email
 </button>
 {% if peppol_enabled %}
 <button type="button"
         onclick="sendInvoicePeppol()"
-        class="btn bg-indigo-600 text-white hover:bg-indigo-700 {% if not peppol_recipient_ready %}opacity-50 cursor-not-allowed{% endif %}"
+        class="btn bg-primary text-white hover:bg-primary-dark {% if not peppol_recipient_ready %}opacity-50 cursor-not-allowed{% endif %}"
         {% if not peppol_recipient_ready %}disabled title="Client is missing Peppol endpoint details (peppol_endpoint_id / peppol_scheme_id)"{% endif %}>
     <i class="fas fa-paper-plane mr-1"></i>Send via Peppol
 </button>
@@ -62,7 +62,7 @@
 </button>
 {% endif %}
 {% if invoice.status != 'paid' and invoice.status != 'cancelled' %}
-<a href="{{ url_for('payment_gateways.pay_invoice', invoice_id=invoice.id) }}" class="btn bg-blue-500 text-white hover:bg-blue-600">
+<a href="{{ url_for('payment_gateways.pay_invoice', invoice_id=invoice.id) }}" class="btn bg-primary text-white hover:bg-primary-dark">
     <i class="fas fa-credit-card mr-1"></i>{{ _('Pay Online') }}
 </a>
 {% endif %}
@@ -254,7 +254,7 @@
                 <p class="text-sm text-blue-800 dark:text-blue-200">{{ _('Request approval before sending this invoice to the client.') }}</p>
             </div>
             {% if not invoice.approvals or (invoice.approvals|selectattr('status', 'equalto', 'pending')|list|length == 0) %}
-            <a href="{{ url_for('invoice_approvals.request_approval', invoice_id=invoice.id) }}" class="btn bg-blue-600 text-white hover:bg-blue-700">
+            <a href="{{ url_for('invoice_approvals.request_approval', invoice_id=invoice.id) }}" class="btn bg-primary text-white hover:bg-primary-dark">
                 <i class="fas fa-check-circle mr-2"></i>{{ _('Request Approval') }}
             </a>
             {% endif %}
@@ -549,7 +549,7 @@
                     <td class="p-2 text-sm">{{ email.subject }}</td>
                     <td class="p-2 text-sm">
                         <button onclick="resendInvoiceEmail({{ invoice.id }}, {{ email.id }}, {{ email.recipient_email | tojson | forceescape }})"
-                                class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm font-medium">
+                                class="text-primary dark:text-primary-300 hover:text-primary-dark dark:hover:text-primary-200 text-sm font-medium">
                             <i class="fas fa-redo mr-1"></i>Resend
                         </button>
                     </td>
@@ -606,7 +606,7 @@
                     <td class="p-2 text-sm text-red-600 dark:text-red-400">{{ tx.error_message or '—' }}</td>
                     <td class="p-2 text-sm">
                         {% if tx.message_id and tx.status not in ('delivered', 'not_delivered', 'rejected', 'accepted', 'refused', 'expired', 'failed') %}
-                        <button type="button" class="text-indigo-600 hover:underline text-xs" onclick="refreshSdiTx({{ tx.id }})">{{ _('Refresh') }}</button>
+                        <button type="button" class="text-primary hover:underline text-xs" onclick="refreshSdiTx({{ tx.id }})">{{ _('Refresh') }}</button>
                         {% endif %}
                     </td>
                 </tr>
@@ -883,7 +883,7 @@ async function markInvoiceIssued() {
         </div>
         <div class="flex flex-wrap justify-end gap-3">
           <button type="button" onclick="hideSendEmailModal()" class="btn btn-secondary">Cancel</button>
-          <button type="submit" class="btn bg-blue-500 text-white hover:bg-blue-600">{{ _('Send Email') }}</button>
+          <button type="submit" class="btn bg-primary text-white hover:bg-primary-dark">{{ _('Send Email') }}</button>
         </div>
       </form>
     </div>

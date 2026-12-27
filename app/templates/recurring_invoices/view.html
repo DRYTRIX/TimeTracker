@@ -13,7 +13,7 @@
     subtitle_text='Recurring Invoice Template',
     breadcrumbs=breadcrumbs,
     actions_html=''
-        + '<a href="' + url_for("recurring_invoices.edit_recurring_invoice", recurring_id=recurring.id) + '" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 mr-2">' + _('Edit') + '</a>'
+        + '<a href="' + url_for("recurring_invoices.edit_recurring_invoice", recurring_id=recurring.id) + '" class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark mr-2">' + _('Edit') + '</a>'
         + '<button onclick="generateInvoice(' + recurring.id|string + ')" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">' + _('Generate Now') + '</button>'
 ) }}
 
