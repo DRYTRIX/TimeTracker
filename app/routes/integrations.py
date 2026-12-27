@@ -21,6 +21,7 @@ from app.utils.error_handling import (
     sanitize_log_value,
 )
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import project_options
 
 # Import registry to ensure connectors are registered
 try:
@@ -1148,7 +1149,7 @@ def caldav_setup():
         logger.debug(f"Could not initialize CalDAV connector (may be normal during setup): {e}")
 
     # Get user's active projects for default project selection
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
 
     if request.method == "POST":
         server_url = request.form.get("server_url", "").strip()
@@ -1327,7 +1328,7 @@ def activitywatch_setup():
     except Exception as e:
         logger.debug(f"Could not initialize ActivityWatch connector (may be normal during setup): {e}")
 
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
 
     if request.method == "POST":
         server_url = request.form.get("server_url", "").strip()
@@ -1901,7 +1902,7 @@ def activitywatch_rules():
         return redirect(url_for("integrations.activitywatch_rules"))
 
     rules = ActivityWatchRule.query.filter_by(user_id=current_user.id).order_by(ActivityWatchRule.priority.asc()).all()
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     return render_template("integrations/activitywatch_rules.html", rules=rules, projects=projects)
 
 

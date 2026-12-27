@@ -27,6 +27,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_file_remove
 from app.utils.module_helpers import module_enabled
 from app.utils.ocr import get_suggested_expense_data, is_ocr_available, scan_receipt
+from app.utils.scope_filter import client_options, project_options
 from app.utils.spreadsheet_safe import csv_writer
 
 expenses_bp = Blueprint("expenses", __name__)
@@ -203,8 +204,8 @@ def list_expenses():
     )
 
     # Get filter options
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
     categories = Expense.get_expense_categories()
@@ -285,8 +286,8 @@ def create_expense():
     """Create a new expense"""
     if request.method == "GET":
         # Get data for form
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         categories = Expense.get_expense_categories()
@@ -567,8 +568,8 @@ def edit_expense(expense_id):
         return redirect(url_for("expenses.view_expense", expense_id=expense_id))
 
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user, include_id=expense.project_id)
+        clients = client_options(current_user, include_id=expense.client_id)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         categories = Expense.get_expense_categories()
@@ -1563,8 +1564,8 @@ def create_expense_from_scan():
 
     if request.method == "GET":
         # Get data for form
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         categories = Expense.get_expense_categories()
         payment_methods = Expense.get_payment_methods()
 

@@ -17,7 +17,7 @@ from app.services.time_tracking_service import TimeTrackingService
 from app.utils.db import safe_commit
 from app.utils.error_handling import safe_log
 from app.utils.posthog_funnels import track_onboarding_first_time_entry, track_onboarding_first_timer
-from app.utils.scope_filter import user_can_access_client, user_can_access_project
+from app.utils.scope_filter import client_options, project_options, user_can_access_client, user_can_access_project
 from app.utils.spreadsheet_safe import csv_writer
 from app.utils.timezone import (
     parse_local_datetime,
@@ -2040,13 +2040,13 @@ def manual_entry_for_project(project_id):
 
     # Check if project exists and is active
     project = Project.query.filter_by(id=project_id, status="active").first()
-    if not project:
+    if not project or not user_can_access_project(current_user, project_id):
         flash(_("Invalid project selected"), "error")
         return redirect(url_for("main.dashboard"))
 
     # Get active projects and clients for dropdown
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    active_clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    active_projects = project_options(current_user)
+    active_clients = client_options(current_user)
     only_one_client = len(active_clients) == 1
     single_client = active_clients[0] if only_one_client else None
 
@@ -2075,8 +2075,8 @@ def manual_entry_for_project(project_id):
 def bulk_entry():
     """Create bulk time entries for multiple days"""
     # Get active projects/clients for dropdown
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    active_clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    active_projects = project_options(current_user)
+    active_clients = client_options(current_user)
     only_one_client = len(active_clients) == 1
     single_client = active_clients[0] if only_one_client else None
     users = _active_users_for_admin()
@@ -2308,7 +2308,7 @@ def focus_mode():
     """Dedicated Focus / Pomodoro page."""
     from app.services.pomodoro_service import PomodoroService
 
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     stats = PomodoroService().get_session_stats(current_user.id, days=7)
     return render_template("timer/focus.html", projects=projects, stats=stats)
 
@@ -2320,8 +2320,8 @@ def timer_page():
     active_timer = current_user.active_timer
 
     # Get active projects and clients for dropdown
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    active_clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    active_projects = project_options(current_user)
+    active_clients = client_options(current_user)
     only_one_client = len(active_clients) == 1
     single_client = active_clients[0] if only_one_client else None
 
@@ -2442,7 +2442,7 @@ def calendar_view():
     from app.utils.time_rounding import get_calendar_snap_minutes
 
     # Provide projects for quick assignment during drag-create
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    active_projects = project_options(current_user)
 
     return render_template(
         "timer/calendar.html",
@@ -2459,13 +2459,13 @@ def bulk_entry_for_project(project_id):
 
     # Check if project exists and is active
     project = Project.query.filter_by(id=project_id, status="active").first()
-    if not project:
+    if not project or not user_can_access_project(current_user, project_id):
         flash(_("Invalid project selected"), "error")
         return redirect(url_for("main.dashboard"))
 
     # Get active projects/clients for dropdown
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    active_clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    active_projects = project_options(current_user)
+    active_clients = client_options(current_user)
     only_one_client = len(active_clients) == 1
     single_client = active_clients[0] if only_one_client else None
 
@@ -2499,8 +2499,8 @@ def duplicate_timer(timer_id):
         return redirect(url_for("main.dashboard"))
 
     # Get active projects and clients for dropdown
-    active_projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    active_clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    active_projects = project_options(current_user, include_id=timer.project_id)
+    active_clients = client_options(current_user, include_id=timer.client_id)
     only_one_client = len(active_clients) == 1
     single_client = active_clients[0] if only_one_client else None
 

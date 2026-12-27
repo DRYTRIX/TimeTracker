@@ -38,7 +38,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import sanitize_log_value
 from app.utils.pagination import get_pagination_params
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
-from app.utils.scope_filter import get_active_projects_for_user, user_can_access_project
+from app.utils.scope_filter import get_active_projects_for_user, project_options, user_can_access_project
 from app.utils.spreadsheet_safe import csv_writer
 from app.utils.timezone import convert_app_datetime_to_user, now_in_app_timezone
 
@@ -183,7 +183,7 @@ def list_tasks():
     # Get filter options - only load for full page loads, not AJAX requests
     # These are used for filter dropdowns in the template
     # Use reasonable limits to avoid loading too many records
-    projects = Project.query.filter_by(status="active").order_by(Project.name).limit(500).all()
+    projects = project_options(current_user)
     users = User.query.filter_by(is_active=True).order_by(User.username).limit(200).all()
 
     # Kanban columns are already loaded in TaskService, but we need them for the template
@@ -539,7 +539,7 @@ def edit_task(task_id):
 
     if request.method == "POST":
         # Preload context for potential validation errors
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+        projects = project_options(current_user, include_id=task.project_id)
         users = User.query.order_by(User.username).all()
         project_id = request.form.get("project_id", type=int)
         name = request.form.get("name", "").strip()
@@ -868,7 +868,7 @@ def edit_task(task_id):
         return redirect(url_for("tasks.view_task", task_id=task.id))
 
     # Get available projects and users for form
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user, include_id=task.project_id)
     users = User.query.order_by(User.username).all()
 
     return render_template(
@@ -1768,7 +1768,7 @@ def my_tasks():
     )
 
     # Provide projects for filter dropdown
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     # Force fresh kanban columns from database (no cache)
     db.session.expire_all()
     kanban_columns = KanbanColumn.get_active_columns() if KanbanColumn else []

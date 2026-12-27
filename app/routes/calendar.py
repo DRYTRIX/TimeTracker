@@ -12,6 +12,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import check_permission
+from app.utils.scope_filter import project_options
 from app.utils.timezone import now_in_app_timezone
 
 calendar_bp = Blueprint("calendar", __name__)
@@ -50,7 +51,7 @@ def view_calendar():
         current_date = now_in_app_timezone()
 
     # Get projects and clients for event creation
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     clients = Client.query.filter_by(is_active=True).order_by(Client.name).all()
 
     # Type colors for calendar (user preference or defaults)
@@ -416,7 +417,7 @@ def view_event(event_id):
 @login_required
 def new_event():
     """Create new event form"""
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     clients = Client.query.filter_by(is_active=True).order_by(Client.name).all()
     from app.services.task_service import task_assigned_to_user_clause
 
@@ -466,7 +467,7 @@ def edit_event(event_id):
         flash(_("You do not have permission to edit this event."), "error")
         return redirect(url_for("calendar.view_calendar"))
 
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user, include_id=event.project_id)
     clients = Client.query.filter_by(is_active=True).order_by(Client.name).all()
     from app.services.task_service import task_assigned_to_user_clause
 

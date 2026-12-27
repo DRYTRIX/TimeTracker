@@ -14,6 +14,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
+from app.utils.scope_filter import client_options, project_options
 from app.utils.spreadsheet_safe import csv_writer
 
 per_diem_bp = Blueprint("per_diem", __name__)
@@ -77,8 +78,8 @@ def list_per_diem():
     )
 
     # Get filter options
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -277,8 +278,8 @@ def export_per_diem_pdf():
 def create_per_diem():
     """Create a new per diem claim"""
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
 
@@ -470,8 +471,8 @@ def edit_per_diem(per_diem_id):
         return redirect(url_for("per_diem.view_per_diem", per_diem_id=per_diem_id))
 
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user, include_id=per_diem.project_id)
+        clients = client_options(current_user, include_id=per_diem.client_id)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
 

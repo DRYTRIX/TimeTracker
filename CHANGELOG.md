@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comments, inline button handlers, notifications, calendar colours and several admin pages now escape user text.
 - Workflow rules of non-admins can only email their owner, and webhook actions need an admin rule.
 - Client-portal-only accounts have no inventory API access.
+- Project and client lists in forms and filters show only what the user may see. A record keeps the project and client it already has.
 - OIDC login requires a verified ID token, nonce on the fallback parse path, and matching `userinfo.sub`. SAML and OIDC logins use the same 2FA gate as local login.
 
 ### Added
