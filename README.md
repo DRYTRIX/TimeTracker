@@ -633,7 +633,7 @@ This starts:
 
 **What we DON'T collect:**
 - ❌ Email addresses or usernames
-- ❌ Stored IP addresses (country may be derived at the census edge only)
+- ❌ Stored IP addresses (the census receiver looks up a country from the address and stores only the country)
 - ❌ Project names or descriptions
 - ❌ Time entry notes or client data
 - ❌ Any personally identifiable information (PII)

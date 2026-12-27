@@ -13,6 +13,7 @@ from app.models import Client, Contact, Deal, DealActivity, Lead, Project, Quote
 from app.models.audit_log import AuditLog
 from app.models.deal import local_now
 from app.services.deal_forecast_service import summarize_open_deals
+from app.services.deal_results_service import known_loss_reasons, summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.timezone import parse_local_datetime_from_string
@@ -53,6 +54,42 @@ deals_bp = Blueprint("deals", __name__)
 
 # Pipeline stages
 PIPELINE_STAGES = ["prospecting", "qualification", "proposal", "negotiation", "closed_won", "closed_lost"]
+
+LOSS_REASON_MAX_LENGTH = Deal.__table__.c.loss_reason.type.length
+
+
+def _sync_status_with_stage(deal):
+    """Close or reopen a deal to match the stage it was just moved to."""
+    if deal.stage == "closed_won":
+        deal.close_won()
+    elif deal.stage == "closed_lost":
+        deal.close_lost()
+    elif deal.status in ("won", "lost"):
+        deal.status = "open"
+        deal.closed_at = None
+        deal.actual_close_date = None
+
+
+def _loss_reason_from_form():
+    """Return the submitted loss reason or None; a text the column can't hold is cut, not refused."""
+    return request.form.get("loss_reason", "").strip()[:LOSS_REASON_MAX_LENGTH] or None
+
+
+def _update_loss_reason(deal):
+    """Take over the reason from the deal form, which shows the field for lost deals only.
+
+    Any other deal keeps what is stored, so reopening a deal does not erase why it was lost before.
+    """
+    if "loss_reason" in request.form and (deal.is_lost or deal.stage == "closed_lost"):
+        deal.loss_reason = _loss_reason_from_form()
+
+
+def _loss_reason_suggestions():
+    """Reasons used before in the lost deals the current user may see, as on the results page."""
+    query = Deal.query.filter(Deal.status == "lost", Deal.loss_reason.isnot(None))
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
+    return known_loss_reasons(query.order_by(Deal.id).all())
 
 
 @deals_bp.route("/deals")
@@ -165,14 +202,7 @@ def update_deal_stage(deal_id):
     if old_stage == new_stage:
         return jsonify({"ok": True, "deal": deal.to_dict()})
     deal.stage = new_stage
-    if new_stage == "closed_won":
-        deal.close_won()
-    elif new_stage == "closed_lost":
-        deal.close_lost()
-    elif deal.status in ("won", "lost") and new_stage not in ("closed_won", "closed_lost"):
-        deal.status = "open"
-        deal.closed_at = None
-        deal.actual_close_date = None
+    _sync_status_with_stage(deal)
     stage_snapshot = deal.stage
     status_snapshot = deal.status
     closed_at_snapshot = deal.closed_at
@@ -215,6 +245,34 @@ def deals_forecast():
         pipeline_stages=open_stages,
         open_count=len(deals),
     )
+
+
+def _results_period():
+    """Return the first and last day asked for; the last 30 days by default, as in the reports."""
+    # Deal dates are stored in the app timezone, so "today" is taken from there too.
+    today = local_now().date()
+    start_date = request.args.get("start_date")
+    end_date = request.args.get("end_date")
+    try:
+        end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+        start = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else end - timedelta(days=30)
+    except (ValueError, OverflowError):
+        flash(_("Invalid date format"), "error")
+        return today - timedelta(days=30), today
+    return start, end
+
+
+@deals_bp.route("/deals/results")
+@login_required
+@module_enabled("deals")
+def deals_results():
+    """Win rate, days to close and loss reasons of the deals closed in a period."""
+    start, end = _results_period()
+    query = Deal.query.filter(Deal.status.in_(["won", "lost"]))
+    if not current_user.is_admin:
+        query = query.filter_by(owner_id=current_user.id)
+    results = summarize_closed_deals(query.order_by(Deal.id).all(), start, end)
+    return render_template("deals/results.html", results=results, start_date=start, end_date=end)
 
 
 @deals_bp.route("/deals/create", methods=["GET", "POST"])
@@ -272,6 +330,8 @@ def create_deal():
                 notes=request.form.get("notes", "").strip() or None,
                 owner_id=_resolve_owner_id(request.form.get("owner_id")),
             )
+            _sync_status_with_stage(deal)
+            _update_loss_reason(deal)
 
             db.session.add(deal)
 
@@ -288,7 +348,14 @@ def create_deal():
     leads = Lead.query.filter(~Lead.status.in_(["converted", "lost"])).order_by(Lead.created_at.desc()).all()
 
     return render_template(
-        "deals/form.html", deal=None, clients=clients, quotes=quotes, leads=leads, pipeline_stages=PIPELINE_STAGES
+        "deals/form.html",
+        deal=None,
+        clients=clients,
+        quotes=quotes,
+        leads=leads,
+        pipeline_stages=PIPELINE_STAGES,
+        loss_reasons=_loss_reason_suggestions(),
+        loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
     )
 
 
@@ -364,19 +431,27 @@ def edit_deal(deal_id):
             deal.client_id = next_client_id
             deal.contact_id = int(request.form.get("contact_id")) if request.form.get("contact_id") else None
             deal.description = request.form.get("description", "").strip() or None
-            deal.stage = request.form.get("stage", "prospecting").strip()
+            new_stage = request.form.get("stage", "prospecting").strip()
+            if new_stage != deal.stage:
+                deal.stage = new_stage
+                _sync_status_with_stage(deal)
+            _update_loss_reason(deal)
             deal.value = value
             deal.currency_code = request.form.get("currency_code", "EUR").strip()
             deal.probability = int(request.form.get("probability", 50))
             deal.expected_close_date = expected_close_date
-            deal.related_quote_id = (
-                int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
-            )
-            deal.related_project_id = (
-                int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
-            )
+            # The form has no project or owner field, and no quote field when there is no quote to choose
+            if "related_quote_id" in request.form:
+                deal.related_quote_id = (
+                    int(request.form.get("related_quote_id")) if request.form.get("related_quote_id") else None
+                )
+            if "related_project_id" in request.form:
+                deal.related_project_id = (
+                    int(request.form.get("related_project_id")) if request.form.get("related_project_id") else None
+                )
             deal.notes = request.form.get("notes", "").strip() or None
-            deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
+            if "owner_id" in request.form:
+                deal.owner_id = _resolve_owner_id(request.form.get("owner_id"))
             deal.updated_at = datetime.utcnow()
 
             if safe_commit():
@@ -386,13 +461,28 @@ def edit_deal(deal_id):
             db.session.rollback()
             flash(_("Error updating deal: %(error)s", error=str(e)), "error")
 
-    # Get data for form
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
-    contacts = Contact.query.filter_by(client_id=deal.client_id, is_active=True).all() if deal.client_id else []
-    quotes = Quote.query.filter_by(status="sent").order_by(Quote.created_at.desc()).all()
+    # Get data for form, with the deal's own client, contact and quote even when they are no longer offered
+    clients = (
+        Client.query.filter(or_(Client.status == "active", Client.id == deal.client_id)).order_by(Client.name).all()
+    )
+    contacts = Contact.query.filter(
+        or_(and_(Contact.client_id == deal.client_id, Contact.is_active.is_(True)), Contact.id == deal.contact_id)
+    ).all()
+    quotes = (
+        Quote.query.filter(or_(Quote.status == "sent", Quote.id == deal.related_quote_id))
+        .order_by(Quote.created_at.desc())
+        .all()
+    )
 
     return render_template(
-        "deals/form.html", deal=deal, clients=clients, contacts=contacts, quotes=quotes, pipeline_stages=PIPELINE_STAGES
+        "deals/form.html",
+        deal=deal,
+        clients=clients,
+        contacts=contacts,
+        quotes=quotes,
+        pipeline_stages=PIPELINE_STAGES,
+        loss_reasons=_loss_reason_suggestions(),
+        loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
     )
 
 
@@ -437,7 +527,7 @@ def close_lost(deal_id):
         return denied
 
     try:
-        reason = request.form.get("loss_reason", "").strip() or None
+        reason = _loss_reason_from_form()
 
         close_date_str = request.form.get("close_date", "").strip()
         close_date = None

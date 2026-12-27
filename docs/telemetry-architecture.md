@@ -39,7 +39,7 @@ Before the opt-in census, `telemetry_enabled: false` only meant “no detailed a
 - **Sink:** Baked-in `CENSUS_URL` at release build → `{CENSUS_URL}/v1/ping`.
 - **Client:** [`app/telemetry/service.py`](../app/telemetry/service.py) — gated by sharing preference; logs exact payload; 5s timeout; fail-open (dim helpers return `unknown` on error; feature checks omit on failure).
 - **Receiver:** project-hosted census service — upsert one row per install, 60-day idle TTL, auth-gated aggregates.
-- **No PII:** No emails, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, or project/time content. Country (if any) is derived server-side from edge headers; raw IP is not stored on the install record.
+- **No PII:** No emails, hostnames, URLs, OIDC issuer URLs, LDAP hosts, exact user counts, or project/time content. The receiver looks up a country code from the IP address of the ping, on the server itself; the IP address is not stored.
 
 ### Release order
 

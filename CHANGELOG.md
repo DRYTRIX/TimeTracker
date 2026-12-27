@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Loss reason for deals** — The deal form asks for an optional loss reason when the stage is Closed Lost, and suggests the reasons already used in the lost deals the user may see. After a deal is dragged to Closed Lost on the pipeline board, the notification links to that field; the board itself asks nothing. A lost deal's page shows its reason, or "No reason given", with a link to add or change it. Until now a reason could only be sent through the API.
+
+- **Deal results page** — CRM → Deal Results (`/deals/results`) shows, for the deals won or lost in a chosen period, the win rate (won out of won and lost; open deals are not counted), the median days from creation to close for won deals, and the loss reasons with "No reason given" as its own row. The win rate by value and the lost amounts are kept per currency. Admins see all deals, other users their own, as on the Deal Forecast page.
+
 - **Receivables aging report** — Reports → Receivables Aging (`/reports/receivables-aging`) shows what each client still owes, per currency, split into not due, 1-30, 31-60, 61-90 and over 90 days past due, with CSV export. Amounts are net of payments and credits and include late fees; different currencies are never added together. Admins see all invoices, other users the ones they created.
 
 - **Quote to invoice comparison** — Accepted quotes show the gross total of linked issued invoices, with invoice links and the difference from the quote when all amounts use its currency.
@@ -33,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bank reconciliation took money out for money received** — A supplier payment of -500.00 was suggested for a customer's open invoice of 500.00, and Confirm recorded it as received and marked the invoice paid. A line of USD 500 did the same for a EUR 500 invoice. Now only money received, in the invoice's currency, is suggested and can be confirmed; other lines stay in the queue and can be ignored. A CAMT.053 receipt with a bank charge in its details is no longer read as money out, and lines from a file without a currency get the currency from Settings instead of EUR. Payments already recorded are not changed: look under Matched for negative amounts and other currencies and compare them with the bank statement, since a CAMT.053 receipt with a charge was stored as negative too. Refund Payment on a wrong payment reopens its invoice.
+- **Calendar opened a day early west of UTC** — The calendar page read its start date as midnight UTC. In the Americas the day view showed yesterday, the month view opened on the previous month on the 1st, and a click on a day in the month view started a new event on the day before. The date is now read in the browser's time zone.
+- **Editing a deal changed fields nobody touched** — Saving the deal form unchanged turned a deal in CHF, or any currency but EUR, USD and GBP, into EUR, wrote "None" into an empty description or notes, cleared a value of 0, and removed the project, an accepted or expired quote and an inactive client or contact. An admin who edited a colleague's deal became its owner. The form now keeps these values and still offers the deal's own currency, stage, client, contact and quote when the lists no longer do. Every field can still be changed or cleared on purpose.
+- **Deals closed in the form stayed open** — Setting a deal to Closed Won or Closed Lost in the create or edit form changed only its stage: the deal stayed open without a close date, was still counted on the Deal Forecast page and was missing under the Won or Lost filter. The form now closes the deal, and reopens it when it moves back to an open stage, as dragging it on the pipeline board does. `POST /api/v1/deals` with a closed stage now closes the deal too.
 - **Budget used now includes project costs** — The budget used on the project list, project page, budget pages and budget alerts counted hours only, although the burn rate next to it and the docs include project costs. A EUR 10,000 project with EUR 6,000 of time and a EUR 5,000 subcontractor showed 60% used and raised no alert; it now shows 110%. Billable costs in the default currency count; costs in other currencies are listed on the project's budget page instead of being added, also in the burn rate and cost trend.
 - **Overdue banner with several currencies** — The dashboard banner added the outstanding amount of every overdue invoice into one number and labelled it with the default currency, so EUR 2,500 and USD 4,000 overdue read as 6,500 euros. It now shows one amount per currency (`EUR 2,500.00 + USD 4,000.00`), each with its currency code.
 - **Invoice totals with several currencies** — The cards above the invoice list (Total Invoiced, Total Paid, Outstanding, Overdue) and the client portal report, with its CSV export, added invoices in different currencies into one number, and the report labelled it with one of them. They now show one amount per currency, for example "EUR 3000.00" and "USD 5000.00". With a single currency nothing changes.
@@ -60,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Usage statistics: country** — The census receiver now looks up a country from the IP address of the ping, on the server itself, and stores only the country, never the address. The Usage statistics page and the privacy pages say so.
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
 
 ## [5.25.0] - 2026-12-18
