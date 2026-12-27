@@ -15,13 +15,14 @@ The Open Graph image should include:
 
 1. **TimeTracker Logo** - Prominently displayed
 2. **Tagline** - "Professional Time Tracking" or similar
-3. **Key Visual Elements** - Clock icon, gradient background matching brand
+3. **Key Visual Elements** - The block T on a plain steel blue background
 4. **Readable Text** - Ensure text is readable at small sizes
-5. **Brand Colors** - Use primary blue (#4F46E5) to secondary cyan (#50E3C2) gradient
+5. **Brand Colors** - Steel blue (#1B4D89), white and orange (#F97316)
 
 ## Creation Tools
 
 You can create this image using:
+- `node scripts/generate-icons.js`, which draws the current image
 - Design tools: Figma, Adobe Illustrator, Canva
 - Online tools: Canva, Bannerbear
 - Code: Generate programmatically using libraries like `sharp` or `canvas`

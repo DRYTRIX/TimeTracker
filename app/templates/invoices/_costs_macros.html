@@ -3,7 +3,7 @@
 {% for status in statuses %}
 {% if status == 'pending' %}<span class="px-1.5 py-0.5 rounded text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" data-status="pending">{{ _('waiting for approval') }}</span>
 {% elif status == 'non_billable' %}<span class="px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200" data-status="non_billable">{{ _('was non-billable') }}</span>
-{% elif status == 'recurring' %}<span class="px-1.5 py-0.5 rounded text-xs bg-indigo-50 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-100" data-status="recurring">{{ _('recurring · fixed') }}</span>
+{% elif status == 'recurring' %}<span class="px-1.5 py-0.5 rounded text-xs bg-primary-50 text-primary-800 dark:bg-primary-900/30 dark:text-primary-100" data-status="recurring">{{ _('recurring · fixed') }}</span>
 {% elif status == 'logged' %}<span class="px-1.5 py-0.5 rounded text-xs text-text-muted-light dark:text-text-muted-dark" data-status="logged">{{ _('logged') }}</span>
 {% endif %}
 {% endfor %}

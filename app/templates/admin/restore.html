@@ -15,7 +15,7 @@
             </div>
             <p class="text-gray-600 dark:text-gray-400">Restore your database from a backup file</p>
         </div>
-        <a href="{{ url_for('admin.backups_management') }}" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200">
+        <a href="{{ url_for('admin.backups_management') }}" class="text-primary hover:text-primary-dark dark:text-primary-300 dark:hover:text-primary-200">
             <i class="fas fa-arrow-left mr-2"></i>Back to Backups
         </a>
     </div>
@@ -133,7 +133,7 @@
                                 <div class="space-y-1 text-center">
                                     <i class="fas fa-file-archive text-gray-400 text-5xl mb-3"></i>
                                     <div class="flex text-sm text-gray-600 dark:text-gray-400">
-                                        <label for="backup_file" class="relative cursor-pointer rounded-md font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400">
+                                        <label for="backup_file" class="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary-dark dark:text-primary-300">
                                             <span>Upload a file</span>
                                             <input id="backup_file" name="backup_file" type="file" accept=".zip" required class="sr-only" onchange="updateFileName(this)">
                                         </label>

@@ -666,7 +666,7 @@
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">
             {{ _('Supporter status is configured instance-wide by administrators in Admin → Settings.') }}
             {{ _('Anyone can become a Supporter:') }}
-            <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _('Support TimeTracker') }}</a>.
+            <a href="{{ support_purchase_url }}" target="_blank" rel="noopener noreferrer" class="text-primary dark:text-primary-300 hover:underline">{{ _('Support TimeTracker') }}</a>.
         </p>
 
         <!-- Save Button - Sticky on mobile -->
@@ -675,7 +675,7 @@
                 <a href="{{ url_for('main.dashboard') }}" class="px-6 py-2.5 border border-gray-300 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition text-center">
                     {{ _('Cancel') }}
                 </a>
-                <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition">
+                <button type="submit" class="px-6 py-2.5 bg-primary hover:bg-primary-dark text-white rounded-md transition">
                     <i class="fas fa-save mr-2"></i>{{ _('Save Settings') }}
                 </button>
             </div>

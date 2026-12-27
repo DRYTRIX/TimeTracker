@@ -8,7 +8,7 @@
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
                 <!-- Avatar -->
-                <div class="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-3xl font-bold">
+                <div class="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-primary-700 flex items-center justify-center text-white text-3xl font-bold">
                     {{ user.display_name[0].upper() }}
                 </div>
 
@@ -27,7 +27,7 @@
             </div>
 
             <div>
-                <a href="{{ url_for('user.settings') }}" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition">
+                <a href="{{ url_for('user.settings') }}" class="inline-flex items-center px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-md transition">
                     <i class="fas fa-cog mr-2"></i>{{ _('Settings') }}
                 </a>
             </div>
@@ -116,7 +116,7 @@
                 </div>
 
                 <div class="mt-4">
-                    <a href="{{ url_for('timer.log_time') }}" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 text-sm">
+                    <a href="{{ url_for('timer.log_time') }}" class="text-primary hover:text-primary-dark dark:text-primary-300 text-sm">
                         {{ _('View all time entries') }} →
                     </a>
                 </div>

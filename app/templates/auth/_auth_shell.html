@@ -6,7 +6,7 @@
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <meta name="theme-color" content="#1B4D89">
     <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/timetracker-logo.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
     <link rel="alternate icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='images/apple-touch-icon.png') }}">
@@ -41,7 +41,7 @@
             <div class="flex items-center gap-3 mb-4">
                 <img src="{{ url_for('static', filename='images/timetracker-logo-light.svg') }}" alt="{{ app_name }} Logo" class="w-10 h-10 dark:hidden">
                 <img src="{{ url_for('static', filename='images/timetracker-logo-dark.svg') }}" alt="{{ app_name }} Logo" class="w-10 h-10 hidden dark:block">
-                <span class="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">{{ app_name or 'TimeTracker' }}</span>
+                <span class="text-xl font-bold text-primary dark:text-text-dark">{{ app_name or 'TimeTracker' }}</span>
             </div>
             {% endblock %}
             {% block content %}{% endblock %}

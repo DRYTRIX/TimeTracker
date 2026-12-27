@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/config/app_config.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/api/api_client.dart';
 import '../../domain/usecases/sync_usecase.dart';
 
@@ -73,20 +74,20 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
                 width: 88,
                 height: 88,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary,
-                  shape: BoxShape.circle,
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                      color: AppColors.primary.withValues(alpha: 0.4),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(4),
                   child: Image.asset(
-                    'assets/icon/app_icon.png',
+                    'assets/icon/app_icon_foreground.png',
                     fit: BoxFit.contain,
                     semanticLabel: 'TimeTracker logo',
                   ),

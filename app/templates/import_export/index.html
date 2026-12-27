@@ -30,11 +30,11 @@
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">{{ _('Import time entries from a CSV file') }}</p>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <label for="csv-file" class="cursor-pointer bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+                        <label for="csv-file" class="cursor-pointer bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark transition">
                             <i class="fas fa-upload mr-2"></i>{{ _('Choose CSV File') }}
                         </label>
                         <input type="file" id="csv-file" accept=".csv" class="hidden" onchange="handleCsvUpload(this)">
-                        <a href="/api/import/template/csv" class="text-blue-600 hover:underline text-sm">
+                        <a href="/api/import/template/csv" class="text-primary hover:underline text-sm">
                             <i class="fas fa-download mr-1"></i>{{ _('Download Template') }}
                         </a>
                     </div>
@@ -49,11 +49,11 @@
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">{{ _('Import clients with custom fields and multiple contacts from a CSV file') }}</p>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <label for="csv-clients-file" class="cursor-pointer bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition">
+                        <label for="csv-clients-file" class="cursor-pointer bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark transition">
                             <i class="fas fa-upload mr-2"></i>{{ _('Choose CSV File') }}
                         </label>
                         <input type="file" id="csv-clients-file" accept=".csv" class="hidden" onchange="handleCsvClientsUpload(this)">
-                        <a href="/api/import/template/csv/clients" class="text-indigo-600 hover:underline text-sm">
+                        <a href="/api/import/template/csv/clients" class="text-primary hover:underline text-sm">
                             <i class="fas fa-download mr-1"></i>{{ _('Download Template') }}
                         </a>
                     </div>
@@ -172,7 +172,7 @@
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">{{ _('Filtered Export') }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">{{ _('Export specific data with filters') }}</p>
 
-                    <button onclick="showFilteredExportForm()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+                    <button onclick="showFilteredExportForm()" class="bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark transition">
                         <i class="fas fa-filter mr-2"></i>{{ _('Export with Filters') }}
                     </button>
                 </div>
@@ -184,7 +184,7 @@
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">{{ _('Export Clients') }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">{{ _('Export all clients with custom fields and contacts to CSV') }}</p>
 
-                    <a href="/clients/export" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition">
+                    <a href="/clients/export" class="inline-block bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark transition">
                         <i class="fas fa-download mr-2"></i>{{ _('Export Clients to CSV') }}
                     </a>
                 </div>
@@ -197,7 +197,7 @@
                     <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">{{ _('Create Backup') }}</h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">{{ _('Create a full database backup') }}</p>
 
-                    <button onclick="createBackup()" class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 transition">
+                    <button onclick="createBackup()" class="bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark transition">
                         <i class="fas fa-database mr-2"></i>{{ _('Create Backup') }}
                     </button>
                     <div id="backup-create-status" class="mt-2 text-sm"></div>
@@ -662,7 +662,7 @@ async function loadExportHistory() {
                 </div>
                 ${exp.status === 'completed' && !exp.is_expired ? `
                 <div class="mt-2">
-                    <a href="/api/export/download/${exp.id}" class="text-blue-600 hover:underline text-sm">
+                    <a href="/api/export/download/${exp.id}" class="text-primary hover:underline text-sm">
                         <i class="fas fa-download mr-1"></i>Download
                     </a>
                 </div>

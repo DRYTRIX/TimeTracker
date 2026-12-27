@@ -4,8 +4,8 @@
   --text: #0f172a;
   --muted: #64748b;
   --border: #e2e8f0;
-  --accent: #0f766e;
-  --accent-hover: #0d9488;
+  --accent: #1b4d89;
+  --accent-hover: #163a66;
   --danger: #dc2626;
   --danger-hover: #b91c1c;
   --radius: 8px;
@@ -21,8 +21,8 @@
   --paused-badge-bg: #fef3c7;
   --paused-badge-border: #fcd34d;
   --paused-badge-text: #92400e;
-  --picker-hover: #f0fdfa;
-  --picker-selected: #ccfbf1;
+  --picker-hover: #eef4fb;
+  --picker-selected: #d9e6f5;
   --shadow: rgba(15, 23, 42, 0.12);
 }
 
@@ -33,8 +33,9 @@
     --text: #f1f5f9;
     --muted: #94a3b8;
     --border: #334155;
-    --accent: #2dd4bf;
-    --accent-hover: #5eead4;
+    --accent: #7eabd9;
+    --accent-hover: #b3cdeb;
+    --on-accent: #0f172a;
     --field-bg: #0f172a;
     --btn-secondary-bg: #1e293b;
     --btn-secondary-hover: #334155;
@@ -46,8 +47,8 @@
     --paused-badge-bg: #422006;
     --paused-badge-border: #854d0e;
     --paused-badge-text: #fcd34d;
-    --picker-hover: #134e4a;
-    --picker-selected: #115e59;
+    --picker-hover: #163a66;
+    --picker-selected: #1b4d89;
     --shadow: rgba(0, 0, 0, 0.45);
   }
 }
@@ -58,8 +59,9 @@
   --text: #f1f5f9;
   --muted: #94a3b8;
   --border: #334155;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
+  --accent: #7eabd9;
+  --accent-hover: #b3cdeb;
+  --on-accent: #0f172a;
   --field-bg: #0f172a;
   --btn-secondary-bg: #1e293b;
   --btn-secondary-hover: #334155;
@@ -71,8 +73,8 @@
   --paused-badge-bg: #422006;
   --paused-badge-border: #854d0e;
   --paused-badge-text: #fcd34d;
-  --picker-hover: #134e4a;
-  --picker-selected: #115e59;
+  --picker-hover: #163a66;
+  --picker-selected: #1b4d89;
   --shadow: rgba(0, 0, 0, 0.45);
 }
 
@@ -82,8 +84,8 @@
   --text: #0f172a;
   --muted: #64748b;
   --border: #e2e8f0;
-  --accent: #0f766e;
-  --accent-hover: #0d9488;
+  --accent: #1b4d89;
+  --accent-hover: #163a66;
   --field-bg: #fff;
   --btn-secondary-bg: #fff;
   --btn-secondary-hover: #f1f5f9;
@@ -95,8 +97,8 @@
   --paused-badge-bg: #fef3c7;
   --paused-badge-border: #fcd34d;
   --paused-badge-text: #92400e;
-  --picker-hover: #f0fdfa;
-  --picker-selected: #ccfbf1;
+  --picker-hover: #eef4fb;
+  --picker-selected: #d9e6f5;
   --shadow: rgba(15, 23, 42, 0.12);
 }
 
@@ -295,7 +297,7 @@ body {
 
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent, #fff);
 }
 
 .btn-primary:hover:not(:disabled) {

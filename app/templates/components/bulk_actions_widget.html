@@ -1,7 +1,7 @@
 <!-- Bulk Actions Widget for Tasks -->
 <!-- Usage: Include this in task list pages -->
 
-<div id="bulkActionsBar" class="hidden fixed bottom-0 left-0 right-0 bg-blue-600 text-white shadow-lg z-40 transition-all">
+<div id="bulkActionsBar" class="hidden fixed bottom-0 left-0 right-0 bg-primary text-white shadow-lg z-40 transition-all">
     <div class="container mx-auto px-4 py-3">
         <div class="flex items-center justify-between">
             <!-- Selection Info -->
@@ -17,7 +17,7 @@
                 <!-- Status Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('statusDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
+                            class="bg-white text-primary px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-tasks mr-2"></i>
                         {{ _('Change Status') }}
                         <i class="fas fa-chevron-down ml-2"></i>
@@ -41,7 +41,7 @@
                 <!-- Priority Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('priorityDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
+                            class="bg-white text-primary px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-flag mr-2"></i>
                         {{ _('Change Priority') }}
                         <i class="fas fa-chevron-down ml-2"></i>
@@ -65,7 +65,7 @@
                 <!-- Assign Dropdown -->
                 <div class="relative inline-block">
                     <button onclick="toggleBulkDropdown('assignDropdown')"
-                            class="bg-white text-blue-600 px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
+                            class="bg-white text-primary px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 inline-flex items-center">
                         <i class="fas fa-user mr-2"></i>
                         {{ _('Assign To') }}
                         <i class="fas fa-chevron-down ml-2"></i>
