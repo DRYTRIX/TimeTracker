@@ -12,3 +12,9 @@ PYSEC-2026-1805
 # (>=1.100.4) need boto3, whose botocore caps python-dateutil<3 while we pin
 # python-dateutil==4.0.0. Clear by bumping litellm once botocore allows dateutil 4.
 CVE-2026-114612
+#
+# CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (pillow): ImageMath integer divide and
+# modulo can crash on a crafted mode-I image. TimeTracker and its dependencies
+# never use ImageMath. 13.0.0 is the latest release and no fixed version exists
+# yet. Clear by bumping Pillow once a release above 13.0.0 is out.
+CVE-2026-137940
