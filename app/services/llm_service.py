@@ -98,7 +98,7 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         "default_model": "deepseek/deepseek-v4.1-flash",
         "suggested_models": [
             "deepseek/deepseek-v4.1-flash",
-            "anthropic/claude-sonnet-5.5",
+            "deepseek/deepseek-v4-pro",
             "z-ai/glm-5.3",
             "google/gemini-3-6-flash",
         ],

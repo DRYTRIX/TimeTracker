@@ -49,6 +49,8 @@
                             <li>{{ s.invoice_number }} — {{ s.currency }} {{ '%.2f'|format(s.outstanding_amount) }} <span class="text-gray-500">(score {{ s.score }})</span></li>
                             {% endfor %}
                         </ul>
+                        {% elif txn.amount < 0 %}
+                        <span class="text-gray-500">{{ _('Money out') }}</span>
                         {% else %}
                         <span class="text-gray-500">{{ _('No matches') }}</span>
                         {% endif %}
@@ -60,6 +62,7 @@
                 </td>
                 <td class="px-4 py-3">
                     {% if txn.match_status == 'pending' %}
+                    {% if txn.amount >= 0 %}
                     <form method="POST" action="{{ url_for('bank_reconciliation.reconciliation_confirm', txn_id=txn.id) }}" class="flex flex-col gap-2 mb-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                         <select name="invoice_id" class="form-input text-sm" required>
@@ -70,6 +73,7 @@
                         </select>
                         <button type="submit" class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm">{{ _('Confirm') }}</button>
                     </form>
+                    {% endif %}
                     <form method="POST" action="{{ url_for('bank_reconciliation.reconciliation_ignore', txn_id=txn.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                         <button type="submit" class="text-sm text-gray-600 hover:underline">{{ _('Ignore') }}</button>

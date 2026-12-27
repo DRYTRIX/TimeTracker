@@ -113,6 +113,11 @@ def create_deal():
         related_quote_id=data.get("related_quote_id"),
         related_project_id=data.get("related_project_id"),
     )
+    # A closed stage decides the status, as in update_deal
+    if deal.stage == "closed_won":
+        deal.close_won()
+    elif deal.stage == "closed_lost":
+        deal.close_lost()
     db.session.add(deal)
     db.session.commit()
     return jsonify({"message": "Deal created successfully", "deal": deal.to_dict()}), 201

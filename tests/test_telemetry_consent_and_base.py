@@ -727,3 +727,12 @@ class TestCensusConsentPromptVisibility:
         response = admin_authenticated_client.get("/")
         assert response.status_code == 200
         assert b"censusConsentRoot" not in response.data
+
+
+def test_locale_is_the_app_language_not_the_container_lang(app, monkeypatch):
+    from app.telemetry.service import _normalize_locale
+
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    with app.app_context():
+        monkeypatch.setitem(app.config, "BABEL_DEFAULT_LOCALE", "nl")
+        assert _normalize_locale() == "nl"
