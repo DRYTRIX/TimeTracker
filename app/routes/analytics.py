@@ -798,9 +798,7 @@ def summary_with_comparison():
     ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date, Payment.status == "completed")
 
     if not current_user.is_admin:
-        payment_query = (
-            payment_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id)
-        )
+        payment_query = payment_query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     payment_result = payment_query.first()
     total_payments = float(payment_result.total_payments or 0)
@@ -1135,9 +1133,7 @@ def payments_over_time():
     ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date)
 
     if not current_user.is_admin:
-        query = (
-            query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id).distinct()
-        )
+        query = query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     results = query.group_by(func.date(Payment.payment_date)).all()
 
@@ -1191,9 +1187,7 @@ def payments_by_status():
     ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date)
 
     if not current_user.is_admin:
-        query = (
-            query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id).distinct()
-        )
+        query = query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     results = query.group_by(Payment.status).all()
 
@@ -1232,9 +1226,7 @@ def payments_by_method():
     ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date, Payment.method.isnot(None))
 
     if not current_user.is_admin:
-        query = (
-            query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id).distinct()
-        )
+        query = query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     results = query.group_by(Payment.method).order_by(func.sum(Payment.amount).desc()).all()
 
@@ -1294,10 +1286,8 @@ def payment_summary():
     ).filter(Payment.payment_date >= prev_start_date, Payment.payment_date <= prev_end_date)
 
     if not current_user.is_admin:
-        current_query = (
-            current_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id)
-        )
-        prev_query = prev_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id)
+        current_query = current_query.join(Invoice).filter(Invoice.created_by == current_user.id)
+        prev_query = prev_query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     current_result = current_query.first()
     prev_result = prev_query.first()
@@ -1319,9 +1309,7 @@ def payment_summary():
     )
 
     if not current_user.is_admin:
-        status_query = (
-            status_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id)
-        )
+        status_query = status_query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     status_results = status_query.group_by(Payment.status).all()
 
@@ -1392,9 +1380,7 @@ def revenue_vs_payments():
     )
 
     if not current_user.is_admin:
-        payment_query = (
-            payment_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == current_user.id)
-        )
+        payment_query = payment_query.join(Invoice).filter(Invoice.created_by == current_user.id)
 
     actual_payments = payment_query.scalar() or 0
     actual_payments = float(actual_payments)

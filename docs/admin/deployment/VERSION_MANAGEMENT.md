@@ -98,7 +98,7 @@ git push origin --delete v1.2.3
 
 ### Release build not triggered after Finalize
 
-- Prefer `RELEASE_PAT` or a GitHub App so the tag push can trigger `cd-release.yml` (`GITHUB_TOKEN` alone often will not)
+- Check the **Start release build** step of Finalize Release. To start it by hand: `gh workflow run cd-release.yml --ref vX.Y.Z -f version=vX.Y.Z -f skip_tests=true`
 - Confirm the tag matches `v*.*.*` and the commit is on `main`
 - Check that `setup.py` version matches the tag (without `v`)
 
