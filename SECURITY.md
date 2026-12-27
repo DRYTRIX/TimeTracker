@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 5.11.x  | :white_check_mark: |
-| < 5.11  | :x:                |
+| 5.25.x  | :white_check_mark: |
+| < 5.25  | :x:                |
 
 Security fixes are released on the latest stable line. Older major/minor versions are not backported unless a fix is specifically announced.
 
