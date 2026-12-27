@@ -3103,6 +3103,8 @@ def reports_movement_history():
 @admin_or_permission_required("view_inventory_reports")
 def reports_turnover():
     """Inventory turnover analysis"""
+    from app.services.inventory_report_service import InventoryReportService
+
     date_from = request.args.get("date_from")
     date_to = request.args.get("date_to")
 
@@ -3132,11 +3134,13 @@ def reports_turnover():
         .all()
     )
 
+    average_stock = InventoryReportService().get_average_stock(
+        [item.id for item, _total in items_with_sales], date_from_obj, date_to_obj
+    )
+
     turnover_data = []
     for item, total_sold in items_with_sales:
-        avg_stock = (
-            db.session.query(func.avg(WarehouseStock.quantity_on_hand)).filter_by(stock_item_id=item.id).scalar() or 0
-        )
+        avg_stock = average_stock[item.id]
 
         days_in_period = (date_to_obj - date_from_obj).days
         turnover_rate = 0
