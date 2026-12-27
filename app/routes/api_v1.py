@@ -614,7 +614,14 @@ def update_per_diem(pd_id):
         return forbidden_response("Access denied")
 
     data = request.get_json() or {}
-    for field in ("trip_purpose", "description", "country", "city", "currency_code", "status", "notes"):
+    # Approving is a decision about the claim, so owners cannot set it on their own claim.
+    if "status" in data and data["status"] != pd.status:
+        if not g.api_user.is_admin:
+            return forbidden_response("Only administrators can change the status")
+        if data["status"] not in ("pending", "approved", "rejected", "reimbursed"):
+            return validation_error_response({"status": ["Invalid value."]}, message="Invalid status")
+        pd.status = data["status"]
+    for field in ("trip_purpose", "description", "country", "city", "currency_code", "notes"):
         if field in data:
             setattr(pd, field, data[field])
     for numfield in ("full_days", "half_days", "breakfast_provided", "lunch_provided", "dinner_provided"):
@@ -818,6 +825,10 @@ def acknowledge_budget_alert(alert_id):
 
     alert = BudgetAlert.query.options(joinedload(BudgetAlert.project)).filter_by(id=alert_id).first_or_404()
 
+    from app.utils.scope_filter import user_can_access_project
+
+    if not user_can_access_project(g.api_user, alert.project_id):
+        return forbidden_response("Access denied")
     alert.acknowledge(g.api_user.id)
     return jsonify({"message": "Alert acknowledged"})
 

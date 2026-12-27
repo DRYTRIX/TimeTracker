@@ -172,12 +172,15 @@ def _try_client_portal_login(username: str, password: str):
     )
 
 
-def _finalize_login_after_verification(user: User, *, log_auth_method: str, next_page: str | None = None):
-    """After successful local, LDAP, or SSO verification: 2FA gate or establish session and redirect."""
+def _finalize_login_after_verification(
+    user: User, *, log_auth_method: str, next_page: str | None = None, remember: bool = True
+):
+    """After successful local, LDAP, SSO, or kiosk verification: 2FA gate or establish session and redirect."""
     if next_page is None:
         next_page = request.args.get("next")
     if getattr(user, "two_factor_enabled", False):
         session["pre_2fa_user_id"] = user.id
+        session["pre_2fa_remember"] = bool(remember)
         if next_page and is_safe_next_url(next_page):
             session["pre_2fa_next"] = next_page
         else:
@@ -187,7 +190,7 @@ def _finalize_login_after_verification(user: User, *, log_auth_method: str, next
     from app.telemetry.otel_setup import business_span
 
     with business_span("auth.login", user_id=user.id, auth_method=log_auth_method):
-        login_user(user, remember=True)
+        login_user(user, remember=remember)
 
         if not user.roles and user.role:
             from app.utils.role_migration import migrate_single_user
@@ -213,7 +216,8 @@ def _finalize_login_after_verification(user: User, *, log_auth_method: str, next
 
     threading.Thread(target=track_login_async, daemon=True).start()
 
-    if user.password_change_required:
+    # SSO users may have no local password, so there is nothing for them to change.
+    if user.password_change_required and log_auth_method not in ("oidc", "saml"):
         flash(_("You must change your password before continuing."), "warning")
         return redirect(url_for("auth.change_password"))
 
@@ -756,7 +760,7 @@ def two_factor():
         # Success: finalize login
         session.pop("pre_2fa_user_id", None)
         next_page = session.pop("pre_2fa_next", None)
-        login_user(user, remember=True)
+        login_user(user, remember=bool(session.pop("pre_2fa_remember", True)))
         log_event("auth.login_2fa", user_id=user.id)
 
         return redirect(_resolve_post_login_url(user, next_page))

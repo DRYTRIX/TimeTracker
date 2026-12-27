@@ -24,14 +24,12 @@ export const COMMON_EMOJIS = [
 const DRAFT_PREFIX = 'tt-chat-draft:';
 
 export function escapeHtml(text) {
-  if (text == null) return '';
-  const div = document.createElement('div');
-  div.textContent = String(text);
-  return div.innerHTML;
+  // Quotes too: the result is also used inside attributes.
+  return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 export function escapeAttr(text) {
-  return escapeHtml(text).replace(/"/g, '&quot;');
+  return escapeHtml(text);
 }
 
 export function formatTime(iso, { dateStyle = false } = {}) {

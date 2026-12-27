@@ -956,6 +956,12 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("expenses.list_expenses"))
 
+    # Same rule as the single-item approve / reject / reimburse routes: owning a record
+    # does not include deciding on it.
+    if not _can_approve_expenses(current_user):
+        flash(_("Only administrators can change the status of expenses"), "error")
+        return redirect(url_for("expenses.list_expenses"))
+
     updated_count = 0
     skipped_count = 0
     update_errors = []
@@ -966,11 +972,6 @@ def bulk_update_status():
             expense = Expense.query.get(expense_id)
 
             if not expense:
-                continue
-
-            # Check permissions - non-admin users can only update their own expenses
-            if not current_user.is_admin and expense.user_id != current_user.id:
-                skipped_count += 1
                 continue
 
             # An expense an issued invoice bills is not rejected: it would stay on the invoice
@@ -1607,6 +1608,15 @@ def create_expense_from_scan():
 
         # Create expense with OCR data
         from app.utils.client_lock import enforce_locked_client_id
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        project_id = request.form.get("project_id", type=int)
+        client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        if deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        ):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.create_expense_from_scan"))
 
         expense = Expense(
             user_id=current_user.id,
@@ -1617,8 +1627,8 @@ def create_expense_from_scan():
             description=description,
             currency_code=currency_code,
             tax_amount=tax_amount_decimal,
-            project_id=request.form.get("project_id", type=int),
-            client_id=enforce_locked_client_id(request.form.get("client_id", type=int)),
+            project_id=project_id,
+            client_id=client_id,
             payment_method=request.form.get("payment_method", "").strip(),
             vendor=request.form.get("vendor", "").strip(),
             receipt_number=request.form.get("receipt_number", "").strip(),

@@ -631,7 +631,7 @@ function renderPreview(reportData) {
     const summary = reportData.summary || {};
 
     let html = '';
-    const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+    const esc = window.escapeHtml;
 
     // Render summary
     if (Object.keys(summary).length > 0) {

@@ -374,7 +374,8 @@ function updateOverviewStats() {
 }
 
 function escapeHtml(str) {
-    var d = document.createElement('div'); d.textContent = str; return d.innerHTML;
+    // Quotes too: the result is also used inside attributes.
+    return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 var recordingId = null;

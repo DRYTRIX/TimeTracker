@@ -3887,7 +3887,7 @@ async function initializePDFEditor() {
         // Element type
         html += '<div class="property-group">';
         html += '<div class="property-label">Element Type</div>';
-        html += `<input type="text" value="${attrs.name || className}" disabled class="property-input bg-gray-100">`;
+        html += `<input type="text" value="${window.escapeHtml(attrs.name || className)}" disabled class="property-input bg-gray-100">`;
         html += '</div>';
 
         // Position
@@ -4173,7 +4173,7 @@ async function initializePDFEditor() {
                 html += '</div>';
             } catch (error) {
                 console.error('Error processing table group:', error);
-                html += '<div class="property-group"><p class="text-sm text-red-500">Error loading table properties: ' + error.message + '</p></div>';
+                html += '<div class="property-group"><p class="text-sm text-red-500">Error loading table properties: ' + window.escapeHtml(error.message) + '</p></div>';
             }
         } else if (isGroup) {
             // Fallback for Groups that aren't recognized as tables
@@ -4182,7 +4182,7 @@ async function initializePDFEditor() {
             html += '<div class="property-label" style="font-weight: bold; color: #667eea;">Group Information</div>';
             html += '<div class="property-group">';
             html += '<div class="property-label">Group Name</div>';
-            html += `<input type="text" value="${attrs.name || 'Unnamed Group'}" disabled class="property-input bg-gray-100">`;
+            html += `<input type="text" value="${window.escapeHtml(attrs.name || 'Unnamed Group')}" disabled class="property-input bg-gray-100">`;
             html += '</div>';
             html += '<div class="property-group">';
             html += '<div class="property-label">Children Count</div>';

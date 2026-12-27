@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import csv
+import re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Iterable
 
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+# "-12.50", "+3", "1.234,56" and a lone "-" placeholder cannot be formulas. Exports format
+# many amounts as strings, and those have to stay numbers in the spreadsheet.
+_PLAIN_NUMBER = re.compile(r"[+-]?\d[\d.,]*%?|-", re.ASCII)
 
 
 def sanitize_spreadsheet_value(value: Any) -> Any:
@@ -15,9 +19,9 @@ def sanitize_spreadsheet_value(value: Any) -> Any:
     if value is None or isinstance(value, (bool, int, float, Decimal, datetime, date)):
         return value
     text = value if isinstance(value, str) else str(value)
-    if text[:1] in _FORMULA_PREFIXES:
+    if text[:1] in _FORMULA_PREFIXES and not _PLAIN_NUMBER.fullmatch(text):
         return "'" + text
-    return text if not isinstance(value, str) else value
+    return text
 
 
 def sanitize_csv_row(row: Iterable[Any]) -> list:
@@ -78,11 +82,11 @@ def apply_excel_text_safety(cell) -> None:
     if not isinstance(value, str):
         value = str(value)
         cell.value = value
-    if value[:1] in _FORMULA_PREFIXES:
-        cell.value = "'" + value
-        cell.data_type = "s"
-    elif cell.data_type != "s" and isinstance(cell.value, str):
-        cell.data_type = "s"
+    # openpyxl turns text starting with "=" into a formula cell. Store it as a string, and set
+    # Excel's own "quote prefix" so it stays text when somebody edits the cell.
+    cell.data_type = "s"
+    if value[:1] in _FORMULA_PREFIXES and not _PLAIN_NUMBER.fullmatch(value):
+        cell.quotePrefix = True
 
 
 def sanitize_workbook(workbook) -> None:

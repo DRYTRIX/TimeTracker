@@ -173,7 +173,13 @@ def test_workflow_cannot_update_foreign_project(app):
     rule = WorkflowRule(
         name="Steal project",
         trigger_type="manual",
-        actions=[{"type": "update_project", "project_id": project.id, "updates": {"name": "Hacked", "created_by": attacker.id}}],
+        actions=[
+            {
+                "type": "update_project",
+                "project_id": project.id,
+                "updates": {"name": "Hacked", "created_by": attacker.id},
+            }
+        ],
         user_id=attacker.id,
         created_by=attacker.id,
         enabled=True,
@@ -383,7 +389,11 @@ def test_kanban_columns_require_project_access(client, app):
 
 def test_spreadsheet_formula_injection_is_neutralized():
     assert sanitize_spreadsheet_value("=CMD()") == "'=CMD()"
-    assert sanitize_spreadsheet_value("+1234") == "'+1234"
+    assert sanitize_spreadsheet_value("+1234+cmd|' /C calc'!A0").startswith("'+")
+    assert sanitize_spreadsheet_value("-2+3") == "'-2+3"
+    assert sanitize_spreadsheet_value("\n=1+1").startswith("'")
+    # Amounts exported as text stay numbers.
+    assert sanitize_spreadsheet_value("-12.50") == "-12.50"
     assert sanitize_spreadsheet_value("-2+3") == "'-2+3"
     assert sanitize_spreadsheet_value("@SUM(A1)") == "'@SUM(A1)"
     assert sanitize_spreadsheet_value(12.5) == 12.5
@@ -402,11 +412,15 @@ def test_spreadsheet_formula_injection_is_neutralized():
     ws["A1"] = "=2+2"
     ws["A2"] = 9
     sanitize_workbook(wb)
-    assert ws["A1"].value == "'=2+2"
     assert ws["A1"].data_type == "s"
     assert ws["A2"].value == 9
     out = BytesIO()
     wb.save(out)
+    out.seek(0)
+    from openpyxl import load_workbook
+
+    cell = load_workbook(out).active["A1"]
+    assert (cell.value, cell.data_type, cell.quotePrefix) == ("=2+2", "s", True)
 
 
 def test_xss_templates_keep_untrusted_values_as_text():
@@ -421,3 +435,171 @@ def test_xss_templates_keep_untrusted_values_as_text():
     assert "textContent" in chips
     helper = (root / "app/static/js/escape-html.js").read_text(encoding="utf-8")
     assert "escapeHtml" in helper
+
+
+def _saved_view(owner, scope="private"):
+    from app.models import SavedReportView
+
+    view = SavedReportView(
+        name="Report", owner_id=owner.id, scope=scope, config_json='{"data_source": "time_entries", "filters": {}}'
+    )
+    db.session.add(view)
+    db.session.commit()
+    return view
+
+
+def test_kiosk_login_does_not_skip_two_factor(client, app):
+    settings = Settings.get_settings()
+    settings.kiosk_mode_enabled = True
+    db.session.add(settings)
+    db.session.commit()
+    _enable_modules("kiosk")
+    user = _make_user("kiosk_2fa")
+    user.two_factor_enabled = True
+    db.session.commit()
+
+    resp = client.post("/kiosk/login", data={"username": "kiosk_2fa", "password": "password123"})
+    assert resp.status_code == 302
+    assert "/login/2fa" in resp.headers["Location"]
+    with client.session_transaction() as sess:
+        assert "_user_id" not in sess
+        assert sess["pre_2fa_user_id"] == user.id
+        assert sess["pre_2fa_remember"] is False
+
+
+def test_schedule_cannot_use_another_users_private_view(app):
+    from app.services.scheduled_report_service import ScheduledReportService
+
+    owner, other = _make_user("view_owner"), _make_user("view_other")
+    view = _saved_view(owner)
+    service = ScheduledReportService()
+    args = dict(saved_view_id=view.id, recipients="x@example.com", cadence="daily")
+
+    assert not service.create_schedule(created_by=other.id, **args)["success"]
+    assert service.create_schedule(created_by=owner.id, **args)["success"]
+    assert not service.create_schedule(created_by=owner.id, **{**args, "cadence": "hourly"})["success"]
+
+
+def test_scheduled_run_uses_the_creators_rights_and_rechecks_access(app):
+    from app.models import ReportEmailSchedule
+    from app.services.scheduled_report_service import ScheduledReportService
+
+    owner, other = _make_user("run_owner", admin=True), _make_user("run_other")
+    view = _saved_view(owner, scope="public")
+    service = ScheduledReportService()
+    created = service.create_schedule(
+        saved_view_id=view.id, recipients="x@example.com", cadence="daily", created_by=other.id
+    )
+    assert created["success"]
+    schedule = ReportEmailSchedule.query.filter_by(created_by=other.id).one()
+
+    with patch("app.routes.custom_reports.generate_report_data", return_value={"data": []}) as generate, patch(
+        "app.services.scheduled_report_service.send_email"
+    ):
+        service.generate_and_send_report(schedule.id)
+        assert generate.call_args.args[1] == other.id
+
+        view.scope = "private"
+        db.session.commit()
+        generate.reset_mock()
+        assert not service.generate_and_send_report(schedule.id)["success"]
+        generate.assert_not_called()
+    assert schedule.active is False
+
+
+@pytest.mark.parametrize("kind", ["expenses", "mileage", "per-diem"])
+def test_owner_cannot_bulk_approve_own_records(client, app, kind):
+    from app.models import Expense, Mileage, PerDiem
+
+    _enable_modules("expenses", "mileage", "per_diem")
+    user = _make_user("self_approver")
+    today = date.today()
+    if kind == "expenses":
+        row = Expense(user_id=user.id, title="Taxi", category="travel", amount=10, expense_date=today)
+        field = "expense_ids[]"
+    elif kind == "mileage":
+        row = Mileage(
+            user_id=user.id,
+            trip_date=today,
+            purpose="Visit",
+            start_location="A",
+            end_location="B",
+            distance_km=10,
+            rate_per_km=1,
+        )
+        field = "mileage_ids[]"
+    else:
+        row = PerDiem(
+            user_id=user.id,
+            trip_purpose="Visit",
+            start_date=today,
+            end_date=today,
+            country="DE",
+            full_day_rate=28,
+            half_day_rate=14,
+        )
+        field = "per_diem_ids[]"
+    db.session.add(row)
+    db.session.commit()
+    _login(client, user)
+
+    resp = client.post(f"/{kind}/bulk-status", data={field: [row.id], "status": "approved"})
+    assert resp.status_code == 302
+    db.session.refresh(row)
+    assert row.status == "pending"
+
+
+def test_api_owner_cannot_set_claim_status(client, app):
+    from app.models import Mileage, PerDiem
+
+    user = _make_user("api_self_approver")
+    today = date.today()
+    trip = Mileage(
+        user_id=user.id,
+        trip_date=today,
+        purpose="Visit",
+        start_location="A",
+        end_location="B",
+        distance_km=10,
+        rate_per_km=1,
+    )
+    claim = PerDiem(
+        user_id=user.id,
+        trip_purpose="Visit",
+        start_date=today,
+        end_date=today,
+        country="DE",
+        full_day_rate=28,
+        half_day_rate=14,
+    )
+    db.session.add_all([trip, claim])
+    db.session.commit()
+    headers = _auth(_token(user, "write:mileage,write:per_diem"))
+    for url, row in ((f"/api/v1/mileage/{trip.id}", trip), (f"/api/v1/per-diems/{claim.id}", claim)):
+        assert client.patch(url, headers=headers, json={"status": "approved"}).status_code == 403
+        assert client.patch(url, headers=headers, json={"notes": "ok"}).status_code == 200
+        db.session.refresh(row)
+        assert row.status == "pending"
+
+
+def test_chat_never_serves_svg_inline():
+    from app.routes.team_chat import _safe_attachment_name, _safe_serve_mimetype
+
+    assert _safe_attachment_name("x.svg", "uploads/chat_attachments/a.png") == "a.png"
+    assert _safe_attachment_name("../../photo.png", "uploads/chat_attachments/a.png") == "photo.png"
+    assert "svg" not in str(_safe_serve_mimetype("x.svg", "image/svg+xml"))
+
+
+def test_comment_text_is_escaped(app):
+    rendered = app.jinja_env.from_string("{{ c | nl2br }}").render(c="<img src=x onerror=alert(1)>\nnext")
+    assert rendered == "&lt;img src=x onerror=alert(1)&gt;<br>next"
+
+
+def test_portal_only_account_has_no_inventory_permission(app):
+    from app.utils.api_permissions import api_user_has_permission
+
+    user = _make_user("portal_only", role="manager")
+    assert api_user_has_permission(user, "view_inventory")
+    user.portal_only = True
+    db.session.commit()
+    assert not api_user_has_permission(user, "view_inventory")

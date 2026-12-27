@@ -323,10 +323,10 @@ async function handleCsvUpload(input) {
             statusEl.innerHTML = `<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Import successful: ${data.summary.successful} records imported</span>`;
             loadImportHistory();
         } else {
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${data.error}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(data.error)}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${error.message}</span>`;
+        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(error.message)}</span>`;
     }
 
     input.value = '';
@@ -334,9 +334,8 @@ async function handleCsvUpload(input) {
 
 // Helper function to escape HTML
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    // Quotes too: the result is also used inside attributes.
+    return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 // CSV Upload - Clients
@@ -389,7 +388,7 @@ async function handleCsvClientsUpload(input) {
         } catch (e) {
             // If it's not JSON, show the text response with more details
             const contentType = response.headers.get('content-type') || 'unknown';
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: Server returned non-JSON response. Status: ${response.status} ${response.statusText}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: Server returned non-JSON response. Status: ${response.status} ${window.escapeHtml(response.statusText)}</span>`;
             statusEl.innerHTML += `<br><span class="text-xs text-gray-600 dark:text-gray-400">Content-Type: ${contentType}</span>`;
             statusEl.innerHTML += `<br><span class="text-xs text-gray-600 dark:text-gray-400">Response length: ${text.length} characters</span>`;
 
@@ -424,7 +423,7 @@ async function handleCsvClientsUpload(input) {
             statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${errorMsg}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${error.message}</span>`;
+        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(error.message)}</span>`;
         console.error('Client import error:', error);
     }
 
@@ -534,13 +533,13 @@ async function exportGdpr(format) {
         const data = await response.json();
 
         if (response.ok) {
-            statusEl.innerHTML = `<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Export ready! <a href="${data.download_url}" class="underline">Download</a></span>`;
+            statusEl.innerHTML = `<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Export ready! <a href="${window.escapeHtml(data.download_url)}" class="underline">Download</a></span>`;
             loadExportHistory();
         } else {
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${data.error}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(data.error)}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${error.message}</span>`;
+        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(error.message)}</span>`;
     }
 }
 
@@ -558,13 +557,13 @@ async function createBackup() {
         const data = await response.json();
 
         if (response.ok) {
-            statusEl.innerHTML = `<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Backup ready! <a href="${data.download_url}" class="underline">Download</a></span>`;
+            statusEl.innerHTML = `<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Backup ready! <a href="${window.escapeHtml(data.download_url)}" class="underline">Download</a></span>`;
             loadExportHistory();
         } else {
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${data.error}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(data.error)}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${error.message}</span>`;
+        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(error.message)}</span>`;
     }
 }
 
@@ -596,10 +595,10 @@ async function handleBackupRestore(input) {
             statusEl.innerHTML = '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>Restore successful</span>';
             loadImportHistory();
         } else {
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${data.error}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(data.error)}</span>`;
         }
     } catch (error) {
-        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${error.message}</span>`;
+        statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(error.message)}</span>`;
     }
 
     input.value = '';
@@ -622,8 +621,8 @@ async function loadImportHistory() {
             <div class="border border-gray-200 dark:border-gray-700 rounded p-3">
                 <div class="flex justify-between items-start">
                     <div>
-                        <span class="font-medium text-gray-900 dark:text-white">${imp.import_type.toUpperCase()}</span>
-                        <span class="ml-2 px-2 py-1 text-xs rounded ${getStatusClass(imp.status)}">${imp.status}</span>
+                        <span class="font-medium text-gray-900 dark:text-white">${window.escapeHtml(imp.import_type.toUpperCase())}</span>
+                        <span class="ml-2 px-2 py-1 text-xs rounded ${getStatusClass(imp.status)}">${window.escapeHtml(imp.status)}</span>
                     </div>
                     <span class="text-xs text-gray-500">${window.formatUserDateTime ? window.formatUserDateTime(new Date(imp.started_at)) : new Date(imp.started_at).toLocaleString()}</span>
                 </div>
@@ -656,8 +655,8 @@ async function loadExportHistory() {
             <div class="border border-gray-200 dark:border-gray-700 rounded p-3">
                 <div class="flex justify-between items-start">
                     <div>
-                        <span class="font-medium text-gray-900 dark:text-white">${exp.export_type.toUpperCase()}</span>
-                        <span class="ml-2 px-2 py-1 text-xs rounded ${getStatusClass(exp.status)}">${exp.status}</span>
+                        <span class="font-medium text-gray-900 dark:text-white">${window.escapeHtml(exp.export_type.toUpperCase())}</span>
+                        <span class="ml-2 px-2 py-1 text-xs rounded ${getStatusClass(exp.status)}">${window.escapeHtml(exp.status)}</span>
                     </div>
                     <span class="text-xs text-gray-500">${window.formatUserDateTime ? window.formatUserDateTime(new Date(exp.created_at)) : new Date(exp.created_at).toLocaleString()}</span>
                 </div>
@@ -718,7 +717,7 @@ async function eraseAccountGdpr() {
             statusEl.innerHTML = '<span class="text-green-600"><i class="fas fa-check-circle mr-1"></i>{{ _("Account anonymized. Redirecting…") }}</span>';
             window.location.href = {{ url_for('auth.login')|tojson }};
         } else {
-            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${data.error || data.message || response.status}</span>`;
+            statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${window.escapeHtml(data.error || data.message || response.status)}</span>`;
         }
     } catch (err) {
         statusEl.innerHTML = `<span class="text-red-600"><i class="fas fa-exclamation-circle mr-1"></i>Error: ${err}</span>`;

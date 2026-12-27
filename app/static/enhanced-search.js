@@ -284,9 +284,11 @@
         }
 
         highlightMatch(text, query) {
-            const safe = this.escapeHTML(text || '');
+            // Split the raw text, then escape every piece, so a query like "amp" cannot hit an entity.
             const regex = new RegExp(`(${this.escapeRegex(query)})`, 'gi');
-            return safe.replace(regex, '<mark>$1</mark>');
+            return String(text || '').split(regex)
+                .map((part, i) => i % 2 ? `<mark>${this.escapeHTML(part)}</mark>` : this.escapeHTML(part))
+                .join('');
         }
 
         highlightQuery(query) {
@@ -443,9 +445,8 @@
         }
 
         escapeHTML(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+            // Quotes too: the result is also used inside attributes.
+            return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         }
 
         escapeRegex(str) {

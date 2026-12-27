@@ -326,7 +326,7 @@ class LiveSearch {
         if (results.length === 0) {
             this.resultsDropdown.innerHTML = '<div class="p-4 text-center text-gray-500">No results found</div>';
         } else {
-            const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+            const esc = window.escapeHtml;
             this.resultsDropdown.innerHTML = results.map(result => `
                 <a href="${esc(result.url)}" class="search-result-item block">
                     <div class="font-medium text-gray-900 dark:text-gray-100">${esc(result.title)}</div>
@@ -836,7 +836,7 @@ class ToastManager {
                 <i class="fas ${icons[type]}"></i>
             </div>
             <div class="flex-1">
-                <p class="font-medium text-gray-900 dark:text-gray-100">${message}</p>
+                <p class="font-medium text-gray-900 dark:text-gray-100">${window.escapeHtml(message)}</p>
             </div>
             <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
                 <i class="fas fa-times"></i>

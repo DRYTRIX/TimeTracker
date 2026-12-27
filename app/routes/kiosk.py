@@ -1,14 +1,15 @@
 """Kiosk Mode Routes - Inventory and Barcode Scanning"""
 
+import os
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_babel import gettext as _
-from flask_login import current_user, login_required, login_user, logout_user
+from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func, or_
 
-from app import db, log_event
+from app import db, limiter, log_event
 from app.models import Project, Settings, StockItem, StockMovement, Task, TimeEntry, User, Warehouse, WarehouseStock
 from app.services.time_tracking_service import TimeTrackingService
 from app.utils.db import safe_commit
@@ -97,6 +98,7 @@ def kiosk_dashboard():
 
 
 @kiosk_bp.route("/kiosk/login", methods=["GET", "POST"])
+@limiter.limit(os.getenv("LOGIN_RATE_LIMIT", "5 per minute"), methods=["POST"])
 def kiosk_login():
     """Quick login for kiosk mode"""
     # Check if kiosk mode is enabled (handle missing columns gracefully)
@@ -162,9 +164,16 @@ def kiosk_login():
             flash(_("Administrator accounts require a password before kiosk login."), "error")
             return redirect(url_for("kiosk.kiosk_login"))
 
-        login_user(user, remember=False)  # Don't remember in kiosk mode
-        log_event("auth.kiosk_login", user_id=user.id)
-        return redirect(url_for("kiosk.kiosk_dashboard"))
+        # Same gates as /login: 2FA, forced password change, mandatory admin 2FA. A kiosk
+        # session is a full session, so none of them may be skipped here.
+        from app.routes.auth import _finalize_login_after_verification
+
+        return _finalize_login_after_verification(
+            user,
+            log_auth_method="kiosk",
+            next_page=url_for("kiosk.kiosk_dashboard"),
+            remember=False,  # Don't remember in kiosk mode
+        )
 
     # Get list of active users for quick selection (use repository if available)
     from app.repositories import UserRepository

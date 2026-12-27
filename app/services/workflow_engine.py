@@ -266,8 +266,13 @@ class WorkflowEngine:
         end_time = datetime.utcnow()
         start_time = end_time - timedelta(hours=float(duration) if duration else 0)
 
+        # Only an administrator's rule may book time for somebody else (the user of the event).
+        target_user_id = rule.user_id
+        if owner.is_admin and context.get("user_id"):
+            target_user_id = int(context["user_id"])
+
         result = service.create_manual_entry(
-            user_id=rule.user_id,
+            user_id=target_user_id,
             project_id=int(project_id),
             start_time=start_time,
             end_time=end_time,
@@ -415,8 +420,15 @@ class WorkflowEngine:
         WorkflowEngine._require_owner_can_use_context(owner, context)
         to = WorkflowEngine._resolve_template(action.get("to"), context)
         subject = WorkflowEngine._resolve_template(action.get("subject"), context)
-        template = action.get("template")
+        template = str(action.get("template") or "")
         data = action.get("data", {})
+
+        if not template.startswith("email/") or ".." in template:
+            raise ValueError("Workflow emails can only use templates from the email folder")
+        # The mail goes out under the company's sender address, so an ordinary user's rule
+        # may only write to that user.
+        if not owner.is_admin and (to or "").strip().lower() != (owner.email or "").strip().lower():
+            raise ValueError("Workflow owner can only send email to their own address")
 
         # Resolve template variables in data
         resolved_data = {k: WorkflowEngine._resolve_template(v, context) for k, v in data.items()}

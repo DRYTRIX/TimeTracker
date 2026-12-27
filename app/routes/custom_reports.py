@@ -497,6 +497,9 @@ def generate_report_data(config, user_id=None):
         from app.utils.scope_filter import apply_project_scope
 
         requesting_user = User.query.get(user_id) if user_id else None
+        if not requesting_user:
+            # Without a user apply_project_scope would not filter anything
+            return {"success": False, "message": f"User {user_id} not found", "data": []}
         query = apply_project_scope(Project, Project.query, requesting_user)
 
         if filters.get("status"):

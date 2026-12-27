@@ -49,7 +49,7 @@
     </div>
 
     <div class="comment-content" id="comment-content-{{ comment.id }}">
-        <div class="comment-text">{{ comment.content | nl2br | safe }}</div>
+        <div class="comment-text">{{ comment.content | nl2br }}</div>
 
         <!-- Attachments -->
         {% if comment.attachments and comment.attachments|length > 0 %}

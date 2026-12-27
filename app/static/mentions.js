@@ -107,7 +107,7 @@ class MentionsInput {
         const rect = this.textarea.getBoundingClientRect();
         const position = this.getCaretPosition();
 
-        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+        const esc = window.escapeHtml;
         this.mentionsList.innerHTML = users.map((user, index) => {
             const isSelected = index === this.selectedIndex ? 'selected' : '';
             const display = user.display_name || user.username || '';
@@ -234,12 +234,13 @@ class MentionsInput {
     }
 
     highlightMatch(text, query) {
-        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
-        const safe = esc(text || '');
-        if (!query) return safe;
+        const esc = window.escapeHtml;
+        const raw = String(text || '');
+        if (!query) return esc(raw);
         const escapedQuery = String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(`(${escapedQuery})`, 'gi');
-        return safe.replace(regex, '<strong>$1</strong>');
+        return raw.split(new RegExp(`(${escapedQuery})`, 'gi'))
+            .map((part, i) => i % 2 ? `<strong>${esc(part)}</strong>` : esc(part))
+            .join('');
     }
 }
 

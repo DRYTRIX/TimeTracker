@@ -651,6 +651,12 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("mileage.list_mileage"))
 
+    # Same rule as the single-item approve / reject / reimburse routes: owning a record
+    # does not include deciding on it.
+    if not current_user.is_admin:
+        flash(_("Only administrators can change the status of mileage entries"), "error")
+        return redirect(url_for("mileage.list_mileage"))
+
     updated_count = 0
     skipped_count = 0
 
@@ -660,11 +666,6 @@ def bulk_update_status():
             mileage = Mileage.query.get(mileage_id)
 
             if not mileage:
-                continue
-
-            # Check permissions - non-admin users can only update their own entries
-            if not current_user.is_admin and mileage.user_id != current_user.id:
-                skipped_count += 1
                 continue
 
             mileage.status = new_status

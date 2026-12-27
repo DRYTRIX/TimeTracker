@@ -720,7 +720,7 @@ class Calendar {
 
             this.events = eventsForDisplay.map(e => ({
                 ...e,
-                color: e.color != null ? e.color : typeColors.event,
+                color: this.safeColor(e.color, typeColors.event),
                 extendedProps: { ...(e.extendedProps || {}), ...e, item_type: (e.extendedProps && e.extendedProps.item_type) || 'event' }
             }));
             this.tasks = tasksForDisplay.map(t => {
@@ -731,23 +731,23 @@ class Calendar {
                     title: t.title,
                     start: start,
                     end: end,
-                    color: t.color != null ? t.color : typeColors.task,
+                    color: this.safeColor(t.color, typeColors.task),
                     extendedProps: { ...(t.extendedProps || {}), ...t, item_type: 'task' }
                 };
             });
             this.timeEntries = timeEntriesForDisplay.map(e => ({
                 ...e,
-                color: e.color != null ? e.color : typeColors.time_entry,
+                color: this.safeColor(e.color, typeColors.time_entry),
                 extendedProps: { ...(e.extendedProps || {}), ...e, item_type: (e.extendedProps && e.extendedProps.item_type) || 'time_entry' }
             }));
             this.holidays = (data.holidays?.length ? data.holidays : holidaysFromMerged).map(h => ({
                 ...h,
-                color: h.color || typeColors.holiday || '#9333ea',
+                color: this.safeColor(h.color, typeColors.holiday || '#9333ea'),
                 extendedProps: { ...(h.extendedProps || {}), ...h, item_type: 'holiday' }
             }));
             this.timeOff = (data.time_off?.length ? data.time_off : timeOffFromMerged).map(t => ({
                 ...t,
-                color: t.color || typeColors.time_off || '#ec4899',
+                color: this.safeColor(t.color, typeColors.time_off || '#ec4899'),
                 extendedProps: { ...(t.extendedProps || {}), ...t, item_type: 'time_off' }
             }));
 
@@ -1099,7 +1099,7 @@ class Calendar {
                     <div class="event-card task" data-id="${task.id}" data-type="task" style="border-left-color: ${taskColor};" onclick="window.calendar.showEventDetails(${task.id}, 'task', event)">
                         ${priorityIcon} <strong>${taskTitle}</strong>
                         <br><small>Due: ${task.start}</small>
-                        <br><small class="text-xs">Status: ${task.extendedProps?.status || 'Unknown'}</small>
+                        <br><small class="text-xs">Status: ${this.escapeHtml(task.extendedProps?.status || 'Unknown')}</small>
                     </div>
                 `;
             });
@@ -1521,6 +1521,11 @@ class Calendar {
             contentEl.style.left = left + 'px';
             contentEl.style.top = top + 'px';
         });
+    }
+
+    /** Colours come from users and are written into style attributes. */
+    safeColor(color, fallback) {
+        return /^#[0-9a-f]{3,8}$/i.test(String(color ?? '')) ? color : fallback;
     }
 
     escapeHtml(text) {

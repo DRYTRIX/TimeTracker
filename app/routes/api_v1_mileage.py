@@ -151,11 +151,17 @@ def update_mileage(entry_id):
         "vehicle_description",
         "license_plate",
         "currency_code",
-        "status",
         "notes",
     ):
         if field in data:
             setattr(entry, field, data[field])
+    # Approving is a decision about the claim, so owners cannot set it on their own entry.
+    if "status" in data and data["status"] != entry.status:
+        if not g.api_user.is_admin:
+            return forbidden_response("Only administrators can change the status")
+        if data["status"] not in ("pending", "approved", "rejected", "reimbursed"):
+            return validation_error_response({"status": ["Invalid value."]}, message="Invalid status")
+        entry.status = data["status"]
     if "trip_date" in data:
         parsed = _parse_date(data["trip_date"])
         if parsed:

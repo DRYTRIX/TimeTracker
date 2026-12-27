@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function buildStockItemsHtml() {
         let html = '<option value="">{{ _("Select Item") }}</option>';
         stockItems.forEach(item => {
-            const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+            const esc = window.escapeHtml;
             html += '<option value="' + esc(item.id) + '" data-name="' + esc(item.name || '') + '" data-unit="' + esc(item.unit || '') + '">' + esc(item.sku) + ' - ' + esc(item.name) + '</option>';
         });
         return html;
@@ -156,7 +156,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function buildWarehousesHtml() {
         let html = '<option value="">{{ _("Select Warehouse") }}</option>';
         warehouses.forEach(wh => {
-            const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+            const esc = window.escapeHtml;
             html += '<option value="' + esc(wh.id) + '">' + esc(wh.code) + ' - ' + esc(wh.name) + '</option>';
         });
         return html;
@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const row = document.createElement('div');
         row.className = 'grid grid-cols-1 md:grid-cols-12 gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 po-item-row';
 
-        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+        const esc = window.escapeHtml;
         row.innerHTML =
             '<input type="hidden" name="item_supplier_stock_item_id[]" value="' + esc(item && item.supplier_stock_item_id ? item.supplier_stock_item_id : '') + '">' +
             '<select name="item_stock_item_id[]" class="md:col-span-3 form-input text-sm item-stock-select">' + buildStockItemsHtml() + '</select>' +

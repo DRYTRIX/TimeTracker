@@ -39,6 +39,10 @@ def api_user_has_permission(user, *permissions: str) -> bool:
         return False
     if getattr(user, "is_admin", False):
         return True
+    # Client portal accounts are customers. They never reach the staff pages these
+    # permissions guard, whatever role they carry.
+    if getattr(user, "portal_only", False):
+        return False
     checker = getattr(user, "has_permission", None)
     if not callable(checker):
         return False

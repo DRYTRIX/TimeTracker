@@ -178,17 +178,20 @@ def delete_scheduled(schedule_id):
 def api_create_scheduled():
     """Create scheduled report via API"""
     service = ScheduledReportService()
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
-    saved_view_id = data.get("saved_view_id", type=int)
-    recipients = data.get("recipients", "").strip()
-    cadence = data.get("cadence", "").strip()
-    cron = data.get("cron", "").strip() or None
-    timezone = data.get("timezone", "").strip() or None
+    try:
+        saved_view_id = int(data.get("saved_view_id") or 0)
+    except (TypeError, ValueError):
+        saved_view_id = 0
+    recipients = str(data.get("recipients") or "").strip()
+    cadence = str(data.get("cadence") or "").strip()
+    cron = str(data.get("cron") or "").strip() or None
+    timezone = str(data.get("timezone") or "").strip() or None
     split_by_custom_field = data.get("split_by_custom_field", False)
-    custom_field_name = data.get("custom_field_name", "").strip() or None
-    email_distribution_mode = data.get("email_distribution_mode", "").strip() or None
-    recipient_email_template = data.get("recipient_email_template", "").strip() or None
+    custom_field_name = str(data.get("custom_field_name") or "").strip() or None
+    email_distribution_mode = str(data.get("email_distribution_mode") or "").strip() or None
+    recipient_email_template = str(data.get("recipient_email_template") or "").strip() or None
     use_last_month_dates = data.get("use_last_month_dates", False)
 
     if not saved_view_id or not recipients or not cadence:

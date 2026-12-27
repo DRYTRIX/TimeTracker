@@ -251,3 +251,25 @@ def test_oidc_sso_honors_two_factor(client, app, user):
             resp = client.get("/auth/oidc/callback", follow_redirects=False)
     assert resp.status_code == 302
     assert "/login/2fa" in (resp.headers.get("Location") or "")
+
+
+def test_saml_login_cookie_survives_cross_site_post_and_is_single_use(app):
+    """The session cookie is SameSite=Lax, so the ACS POST only carries the login cookie."""
+    from flask import make_response
+
+    from app.routes.auth_saml import _LOGIN_COOKIE, _pop_login_request, _set_login_cookie
+
+    with app.test_request_context("/auth/saml/login", base_url="https://tt.example"):
+        resp = make_response("")
+        _set_login_cookie(resp, "req-cookie", "/projects")
+        header = resp.headers["Set-Cookie"]
+    assert "SameSite=None" in header and "Secure" in header and "HttpOnly" in header
+    value = header.split(";", 1)[0].split("=", 1)[1]
+
+    def acs(cookie):
+        with app.test_request_context("/auth/saml/acs", method="POST", headers={"Cookie": f"{_LOGIN_COOKIE}={cookie}"}):
+            return _pop_login_request()
+
+    assert acs(value + "x") == (None, None)
+    assert acs(value) == ("req-cookie", "/projects")
+    assert acs(value) == (None, None)

@@ -50,7 +50,7 @@
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium mobile-actions" data-label="Actions">
                         <a href="{{ url_for('admin.view_email_template', template_id=template.id) }}" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 mr-3">View</a>
                         <a href="{{ url_for('admin.edit_email_template', template_id=template.id) }}" class="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 mr-3">Edit</a>
-                        <button type="button" onclick="showDeleteModal('{{ template.id }}', '{{ template.name }}')" class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300">Delete</button>
+                        <button type="button" onclick="showDeleteModal('{{ template.id }}', {{ template.name | tojson | forceescape }})" class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300">Delete</button>
                     </td>
                 </tr>
                 {% endfor %}

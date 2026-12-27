@@ -5,8 +5,9 @@ See docs/design/SAML_SCIM.md. Uses python3-saml (onelogin.saml2) when installed.
 
 from __future__ import annotations
 
-from flask import Blueprint, current_app, flash, redirect, request, session, url_for
+from flask import Blueprint, after_this_request, current_app, flash, redirect, request, session, url_for
 from flask_babel import gettext as _
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from app import csrf
 from app.config import Config
@@ -15,6 +16,53 @@ from app.utils.auth_method import auth_includes_saml
 from app.utils.cache import get_cache
 
 auth_saml_bp = Blueprint("auth_saml", __name__)
+
+_LOGIN_COOKIE = "tt_saml_login"
+_LOGIN_COOKIE_MAX_AGE = 600
+
+
+def _login_cookie_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.secret_key, salt="saml-login-request")
+
+
+def _set_login_cookie(response, request_id: str, next_page: str | None) -> None:
+    """Bind the AuthnRequest to this browser.
+
+    The IdP answers with a cross-site POST. The session cookie is SameSite=Lax and is not
+    sent with it, so the request ID needs its own SameSite=None cookie. Browsers accept
+    that only together with Secure; on plain HTTP the attribute is left out.
+    """
+    secure = bool(current_app.config.get("SESSION_COOKIE_SECURE")) or request.is_secure
+    response.set_cookie(
+        _LOGIN_COOKIE,
+        _login_cookie_serializer().dumps({"id": request_id, "next": next_page}),
+        max_age=_LOGIN_COOKIE_MAX_AGE,
+        path="/auth/saml",
+        httponly=True,
+        secure=secure,
+        samesite="None" if secure else None,
+    )
+
+
+def _pop_login_request() -> tuple[str | None, str | None]:
+    """Return (request ID, next page) of the login this browser started, once."""
+    session_id = session.pop("saml_authn_request_id", None)
+    session_next = session.pop("saml_next", None)
+    request_id, next_page = session_id, session_next
+    raw = request.cookies.get(_LOGIN_COOKIE)
+    if raw:
+        try:
+            data = _login_cookie_serializer().loads(raw, max_age=_LOGIN_COOKIE_MAX_AGE)
+            request_id, next_page = data.get("id"), data.get("next")
+        except BadSignature:
+            current_app.logger.warning("SAML ACS: invalid or expired login cookie")
+    if request_id:
+        cache = get_cache()
+        used_key = f"saml:request:{request_id}"
+        if cache.get(used_key):
+            return None, None
+        cache.set(used_key, True, ttl=_LOGIN_COOKIE_MAX_AGE)
+    return request_id, next_page
 
 
 def _saml_enabled() -> bool:
@@ -109,12 +157,12 @@ def saml_login():
         request_id = auth.get_last_request_id()
     except Exception:
         request_id = None
+    response = redirect(redirect_url)
     if request_id:
         session["saml_authn_request_id"] = request_id
-        session["AuthNRequestID"] = request_id
-    if return_to:
         session["saml_next"] = return_to
-    return redirect(redirect_url)
+        _set_login_cookie(response, request_id, return_to)
+    return response
 
 
 @auth_saml_bp.route("/auth/saml/acs", methods=["POST"])
@@ -132,7 +180,13 @@ def saml_acs():
 
     req = _prepare_saml_request()
     auth = OneLogin_Saml2_Auth(req, _saml_settings())
-    request_id = session.pop("saml_authn_request_id", None) or session.pop("AuthNRequestID", None)
+    request_id, next_page = _pop_login_request()
+
+    @after_this_request
+    def _clear_login_cookie(response):
+        response.delete_cookie(_LOGIN_COOKIE, path="/auth/saml")
+        return response
+
     allow_idp_initiated = bool(
         current_app.config.get("SAML_ALLOW_IDP_INITIATED", getattr(Config, "SAML_ALLOW_IDP_INITIATED", False))
     )
@@ -245,7 +299,7 @@ def saml_acs():
     session["auth_provider"] = "saml"
     from app.routes.auth import _finalize_login_after_verification
 
-    next_page = session.pop("saml_next", None) or request.args.get("RelayState") or request.form.get("RelayState")
+    next_page = next_page or request.args.get("RelayState") or request.form.get("RelayState")
     return _finalize_login_after_verification(user, log_auth_method="saml", next_page=next_page)
 
 

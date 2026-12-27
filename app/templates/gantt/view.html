@@ -91,7 +91,7 @@ async function loadGanttChart() {
 
         // Collect custom hex colors for dynamic CSS (item.color is 6-char hex without #)
         const customColors = new Set();
-        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+        const esc = window.escapeHtml;
         const tasks = data.data.map(item => {
             const hex = (item.color && /^[0-9a-fA-F]{6}$/.test(item.color)) ? String(item.color).toLowerCase() : null;
             const customClass = hex

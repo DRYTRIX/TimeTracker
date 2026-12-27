@@ -162,8 +162,11 @@ def register_template_filters(app):
         if text is None:
             return ""
         # Handle different line break types (Windows \r\n, Mac \r, Unix \n)
-        text = text.replace("\r\n", "\n").replace("\r", "\n")
-        return text.replace("\n", "<br>")
+        from markupsafe import Markup, escape
+
+        # Callers print the result as HTML, so the text itself has to be escaped here.
+        escaped = str(escape(text)).replace("\r\n", "\n").replace("\r", "\n")
+        return Markup(escaped.replace("\n", "<br>"))
 
     @app.template_filter("markdown")
     def markdown_filter(text):
