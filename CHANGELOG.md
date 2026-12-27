@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **AI Helper** now offers Xindu (`xindu`) in the provider list, with a direct link to https://xindu.xyz, endpoint auto-fill (`https://xindu.xyz/v1`), suggested chat models, and the stored-key switch guard.
+
 ### Changed
 
 - New logo: a T built from time blocks, with the running one in copper. It replaces the old clock and check in the web app, favicons, browser extension, desktop and mobile apps, and link previews. The extension icon turns copper while a timer runs.
@@ -14,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **AI Helper** now deduplicates full `/chat/completions` base URLs, rejects non-HTTP(S) schemes and whitespace-only or `Bearer`-prefixed keys cleanly, surfaces HTTP-200 `{"error": ...}` gateway error envelopes and non-object JSON payloads instead of reporting false-positive connections, supports list-formatted content blocks and `reasoning_content` replies, and keeps named provider presets from inheriting `AI_BASE_URL` / `AI_MODEL` configured for a different `AI_PROVIDER` in `.env`.
 - Links, the active menu item and other blue text are readable in dark mode.
 - The sign-in card is centred in the window again.
 - iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.

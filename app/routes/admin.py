@@ -1858,7 +1858,7 @@ def settings():
         ai_api_key = (request.form.get("ai_api_key") or "").strip()
         if (
             ai_provider != previous_provider
-            and {"cheaperinference", "infer", "martllm", "anubisrouter", "gmicloud", "trustedrouter"}
+            and {"cheaperinference", "infer", "martllm", "anubisrouter", "gmicloud", "trustedrouter", "xindu"}
             & {previous_provider, ai_provider}
             and ai_config["api_key_set"]
         ):
@@ -2209,10 +2209,12 @@ def settings():
 
             settings_obj.ai_provider = ai_provider
             settings_obj.ai_base_url = (request.form.get("ai_base_url") or "").strip()
-            # If base URL left blank for a named preset, store the preset default so runtime is explicit.
+            # If base URL or model is left blank for a named preset, store the preset default so runtime is explicit.
             if not settings_obj.ai_base_url and PROVIDER_PRESETS.get(ai_provider, {}).get("base_url"):
                 settings_obj.ai_base_url = PROVIDER_PRESETS[ai_provider]["base_url"]
             settings_obj.ai_model = (request.form.get("ai_model") or "").strip()
+            if not settings_obj.ai_model and PROVIDER_PRESETS.get(ai_provider, {}).get("default_model"):
+                settings_obj.ai_model = PROVIDER_PRESETS[ai_provider]["default_model"]
             routing = (request.form.get("ai_routing_strategy") or "").strip().lower()
             settings_obj.ai_routing_strategy = routing if routing in ROUTING_STRATEGIES else ""
             if ai_clear_key:
