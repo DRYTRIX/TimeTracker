@@ -2745,7 +2745,11 @@ def send_invoice_sdi_route(invoice_id):
     from app.utils.sdi_send import invoice_already_sent_via_sdi, sdi_resend_requested
 
     payload = request.get_json(silent=True) or {}
-    if invoice_already_sent_via_sdi(invoice) and not sdi_resend_requested(payload, request.args) and request.form.get("resend") != "true":
+    if (
+        invoice_already_sent_via_sdi(invoice)
+        and not sdi_resend_requested(payload, request.args)
+        and request.form.get("resend") != "true"
+    ):
         return jsonify({"error": "Invoice was already sent via SDI", "error_code": "sdi_already_sent"}), 409
 
     try:

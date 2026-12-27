@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-SDI_SUCCESS_STATUSES = frozenset(
-    {"pending", "sent", "delivered", "not_delivered", "accepted", "refused", "expired"}
-)
+SDI_SUCCESS_STATUSES = frozenset({"pending", "sent", "delivered", "not_delivered", "accepted", "refused", "expired"})
 
 
 def invoice_already_sent_via_sdi(invoice) -> bool:

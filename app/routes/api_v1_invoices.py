@@ -282,8 +282,8 @@ def create_invoice_from_time_entries():
         return layout_error
     issue_dt = _parse_date(data.get("issue_date")) if data.get("issue_date") else None
     due_dt = _parse_date(data.get("due_date")) if data.get("due_date") else None
-    from app.utils.scope_filter import user_can_access_client, user_can_access_project
     from app.models import Project
+    from app.utils.scope_filter import user_can_access_client, user_can_access_project
 
     project = Project.query.get(int(project_id))
     if not project:
@@ -607,7 +607,6 @@ def send_invoice_sdi_api(invoice_id):
     """Token-auth SDI send — API twin of send_invoice_sdi_route."""
     from app.models import Invoice
     from app.services import SdiService
-
     from app.utils.sdi_send import invoice_already_sent_via_sdi, sdi_resend_requested
 
     invoice, err = _load_invoice_for_api(invoice_id)

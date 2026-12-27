@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from flask import current_app
+from flask import current_app, has_app_context
 
 from app import db
 from app.config import Config
@@ -45,14 +45,8 @@ def _truthy_claim(value: Any) -> bool:
 
 def sso_link_by_verified_email_enabled() -> bool:
     """Optional verified-email linking. Default off."""
-    try:
-        if current_app and "SSO_LINK_BY_VERIFIED_EMAIL" in current_app.config:
-            value = current_app.config.get("SSO_LINK_BY_VERIFIED_EMAIL")
-            if isinstance(value, str):
-                return value.strip().lower() in {"1", "true", "yes", "on"}
-            return bool(value)
-    except Exception:
-        pass
+    if has_app_context() and "SSO_LINK_BY_VERIFIED_EMAIL" in current_app.config:
+        return _truthy_claim(current_app.config["SSO_LINK_BY_VERIFIED_EMAIL"])
     return bool(getattr(Config, "SSO_LINK_BY_VERIFIED_EMAIL", False))
 
 

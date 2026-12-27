@@ -9,8 +9,8 @@ from werkzeug.utils import secure_filename
 from app import db, log_event, track_event
 from app.models import Comment, CommentAttachment, Project, Quote, Task
 from app.utils.db import safe_commit
-from app.utils.safe_redirect import safe_redirect, safe_redirect_target
 from app.utils.quote_access import user_can_access_quote_comments
+from app.utils.safe_redirect import safe_redirect, safe_redirect_target
 from app.utils.scope_filter import get_allowed_project_ids, user_can_access_project
 
 
