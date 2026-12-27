@@ -96,6 +96,12 @@ def create_recurring_invoice():
             flash(_("Selected project or client not found"), "error")
             return render_template("recurring_invoices/create.html")
 
+        from app.utils.scope_filter import user_can_access_client, user_can_access_project
+
+        if not user_can_access_project(current_user, project.id) or not user_can_access_client(current_user, client.id):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return render_template("recurring_invoices/create.html")
+
         locked_id = get_locked_client_id()
         if locked_id and getattr(project, "client_id", None) and int(project.client_id) != int(locked_id):
             flash(_("Selected project does not match the locked client."), "error")

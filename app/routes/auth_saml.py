@@ -5,16 +5,64 @@ See docs/design/SAML_SCIM.md. Uses python3-saml (onelogin.saml2) when installed.
 
 from __future__ import annotations
 
-from flask import Blueprint, current_app, flash, redirect, request, session, url_for
+from flask import Blueprint, after_this_request, current_app, flash, redirect, request, session, url_for
 from flask_babel import gettext as _
-from flask_login import login_user
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from app import csrf
 from app.config import Config
 from app.services.external_identity_service import provision_external_user
 from app.utils.auth_method import auth_includes_saml
+from app.utils.cache import get_cache
 
 auth_saml_bp = Blueprint("auth_saml", __name__)
+
+_LOGIN_COOKIE = "tt_saml_login"
+_LOGIN_COOKIE_MAX_AGE = 600
+
+
+def _login_cookie_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.secret_key, salt="saml-login-request")
+
+
+def _set_login_cookie(response, request_id: str, next_page: str | None) -> None:
+    """Bind the AuthnRequest to this browser.
+
+    The IdP answers with a cross-site POST. The session cookie is SameSite=Lax and is not
+    sent with it, so the request ID needs its own SameSite=None cookie. Browsers accept
+    that only together with Secure; on plain HTTP the attribute is left out.
+    """
+    secure = bool(current_app.config.get("SESSION_COOKIE_SECURE")) or request.is_secure
+    response.set_cookie(
+        _LOGIN_COOKIE,
+        _login_cookie_serializer().dumps({"id": request_id, "next": next_page}),
+        max_age=_LOGIN_COOKIE_MAX_AGE,
+        path="/auth/saml",
+        httponly=True,
+        secure=secure,
+        samesite="None" if secure else None,
+    )
+
+
+def _pop_login_request() -> tuple[str | None, str | None]:
+    """Return (request ID, next page) of the login this browser started, once."""
+    session_id = session.pop("saml_authn_request_id", None)
+    session_next = session.pop("saml_next", None)
+    request_id, next_page = session_id, session_next
+    raw = request.cookies.get(_LOGIN_COOKIE)
+    if raw:
+        try:
+            data = _login_cookie_serializer().loads(raw, max_age=_LOGIN_COOKIE_MAX_AGE)
+            request_id, next_page = data.get("id"), data.get("next")
+        except BadSignature:
+            current_app.logger.warning("SAML ACS: invalid or expired login cookie")
+    if request_id:
+        cache = get_cache()
+        used_key = f"saml:request:{request_id}"
+        if cache.get(used_key):
+            return None, None
+        cache.set(used_key, True, ttl=_LOGIN_COOKIE_MAX_AGE)
+    return request_id, next_page
 
 
 def _saml_enabled() -> bool:
@@ -103,7 +151,18 @@ def saml_login():
     req = _prepare_saml_request()
     auth = OneLogin_Saml2_Auth(req, _saml_settings())
     return_to = request.args.get("next") or url_for("main.dashboard", _external=True)
-    return redirect(auth.login(return_to=return_to))
+    redirect_url = auth.login(return_to=return_to)
+    request_id = None
+    try:
+        request_id = auth.get_last_request_id()
+    except Exception:
+        request_id = None
+    response = redirect(redirect_url)
+    if request_id:
+        session["saml_authn_request_id"] = request_id
+        session["saml_next"] = return_to
+        _set_login_cookie(response, request_id, return_to)
+    return response
 
 
 @auth_saml_bp.route("/auth/saml/acs", methods=["POST"])
@@ -121,7 +180,24 @@ def saml_acs():
 
     req = _prepare_saml_request()
     auth = OneLogin_Saml2_Auth(req, _saml_settings())
-    auth.process_response()
+    request_id, next_page = _pop_login_request()
+
+    @after_this_request
+    def _clear_login_cookie(response):
+        response.delete_cookie(_LOGIN_COOKIE, path="/auth/saml")
+        return response
+
+    allow_idp_initiated = bool(
+        current_app.config.get("SAML_ALLOW_IDP_INITIATED", getattr(Config, "SAML_ALLOW_IDP_INITIATED", False))
+    )
+    if request_id:
+        auth.process_response(request_id=request_id)
+    elif allow_idp_initiated:
+        auth.process_response()
+    else:
+        current_app.logger.warning("SAML ACS refused: missing AuthnRequest binding")
+        flash(_("SAML authentication failed."), "error")
+        return redirect(url_for("auth.login"))
     errors = auth.get_errors()
     if errors:
         current_app.logger.warning("SAML ACS errors: %s reason=%s", errors, auth.get_last_error_reason())
@@ -130,6 +206,21 @@ def saml_acs():
     if not auth.is_authenticated():
         flash(_("SAML authentication failed."), "error")
         return redirect(url_for("auth.login"))
+
+    assertion_id = None
+    try:
+        assertion_id = auth.get_last_assertion_id()
+    except Exception:
+        assertion_id = None
+    if assertion_id:
+        cache = get_cache()
+        replay_key = f"saml:assertion:{assertion_id}"
+        if cache.get(replay_key):
+            current_app.logger.warning("SAML ACS refused replayed assertion id=%s", assertion_id)
+            flash(_("SAML authentication failed."), "error")
+            return redirect(url_for("auth.login"))
+        ttl = 600 + int(current_app.config.get("SAML_CLOCK_SKEW_SECONDS") or 120)
+        cache.set(replay_key, True, ttl=ttl)
 
     attributes = auth.get_attributes() or {}
     nameid = auth.get_nameid() or ""
@@ -160,6 +251,14 @@ def saml_acs():
         or nameid
         or ""
     ).strip().lower() or None
+    email_verified_raw = _attr(
+        [
+            "emailVerified",
+            "email_verified",
+            "EmailVerified",
+            "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailverified",
+        ]
+    )
     given = _attr(["givenName", "firstName", "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname"]) or ""
     family = _attr(["sn", "surname", "lastName", "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname"]) or ""
     display = _attr(["displayName", "cn", "http://schemas.microsoft.com/identity/claims/displayname"]) or ""
@@ -183,6 +282,7 @@ def saml_acs():
         groups=groups,
         admin_emails=admin_emails,
         admin_groups=[admin_group] if admin_group else None,
+        email_verified=email_verified_raw,
     )
     if not provision.user:
         flash(_(provision.error_flash or "Could not provision user from SAML."), "error")
@@ -196,9 +296,11 @@ def saml_acs():
     if provision.created:
         flash(_("Welcome! Your account has been created."), "success")
 
-    login_user(user, remember=True)
     session["auth_provider"] = "saml"
-    return redirect(url_for("main.dashboard"))
+    from app.routes.auth import _finalize_login_after_verification
+
+    next_page = next_page or request.args.get("RelayState") or request.form.get("RelayState")
+    return _finalize_login_after_verification(user, log_auth_method="saml", next_page=next_page)
 
 
 @auth_saml_bp.route("/auth/saml/metadata", methods=["GET"])

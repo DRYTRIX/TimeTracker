@@ -3346,7 +3346,7 @@ async function initializePDFEditor() {
         // Element type
         html += '<div class="property-group">';
         html += '<div class="property-label">Element Type</div>';
-        html += `<input type="text" value="${attrs.name || className}" disabled class="property-input bg-gray-100">`;
+        html += `<input type="text" value="${window.escapeHtml(attrs.name || className)}" disabled class="property-input bg-gray-100">`;
         html += '</div>';
 
         // Position
@@ -3632,7 +3632,7 @@ async function initializePDFEditor() {
                 html += '</div>';
             } catch (error) {
                 console.error('Error processing table group:', error);
-                html += '<div class="property-group"><p class="text-sm text-red-500">Error loading table properties: ' + error.message + '</p></div>';
+                html += '<div class="property-group"><p class="text-sm text-red-500">Error loading table properties: ' + window.escapeHtml(error.message) + '</p></div>';
             }
         } else if (isGroup) {
             // Fallback for Groups that aren't recognized as tables
@@ -3641,7 +3641,7 @@ async function initializePDFEditor() {
             html += '<div class="property-label" style="font-weight: bold; color: #667eea;">Group Information</div>';
             html += '<div class="property-group">';
             html += '<div class="property-label">Group Name</div>';
-            html += `<input type="text" value="${attrs.name || 'Unnamed Group'}" disabled class="property-input bg-gray-100">`;
+            html += `<input type="text" value="${window.escapeHtml(attrs.name || 'Unnamed Group')}" disabled class="property-input bg-gray-100">`;
             html += '</div>';
             html += '<div class="property-group">';
             html += '<div class="property-label">Children Count</div>';
@@ -5788,7 +5788,7 @@ table tr:last-child td {
             const widthPx = dimensions.width;
             const heightPx = dimensions.height;
             return {
-                html: `<div class="quote-wrapper"><p style="color: red; padding: 20px;">Error generating template: ${error.message}</p></div>`,
+                html: `<div class="quote-wrapper"><p style="color: red; padding: 20px;">Error generating template: ${window.escapeHtml(error.message)}</p></div>`,
                 css: `@page { size: ${currentSize}; margin: 0; } html, body { margin: 0; padding: 0; width: ${widthPx}px; height: ${heightPx}px; } .quote-wrapper { width: ${widthPx}px; height: ${heightPx}px; background: white; padding: 0; }`,
                 json: JSON.stringify({ page: { size: currentSize, margin: { top: 20, right: 20, bottom: 20, left: 20 } }, elements: [], styles: {} }, null, 2)
             };

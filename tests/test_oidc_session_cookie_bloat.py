@@ -65,6 +65,11 @@ def test_oidc_callback_does_not_store_id_token_in_cookie_session(app, client):
         # before reaching the token-storage code this test is exercising.
         user = User(username="oidc_bloat_test", email="oidc_bloat_test@example.com")
         user.is_active = True
+        user.oidc_issuer = "https://idp.example.com"
+        user.oidc_sub = "sub-123"
+        user.external_issuer = "https://idp.example.com"
+        user.external_subject = "sub-123"
+        user.auth_provider = "oidc"
         db.session.add(user)
         db.session.commit()
 

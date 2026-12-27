@@ -45,20 +45,18 @@ def _quote_form_inventory_context():
     return {
         "stock_items": stock_items,
         "warehouses": warehouses,
-        "stock_items_json": json.dumps(
-            [
-                {
-                    "id": item.id,
-                    "sku": item.sku,
-                    "name": item.name,
-                    "default_price": float(item.default_price) if item.default_price else None,
-                    "unit": item.unit or "pcs",
-                    "description": item.name,
-                }
-                for item in stock_items
-            ]
-        ),
-        "warehouses_json": json.dumps([{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses]),
+        "stock_items_data": [
+            {
+                "id": item.id,
+                "sku": item.sku,
+                "name": item.name,
+                "default_price": float(item.default_price) if item.default_price else None,
+                "unit": item.unit or "pcs",
+                "description": item.name,
+            }
+            for item in stock_items
+        ],
+        "warehouses_data": [{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses],
     }
 
 
@@ -117,8 +115,9 @@ def list_quotes():
 def create_quote():
     """Create a new quote"""
     from app.utils.client_lock import get_locked_client_id
+    from app.utils.scope_filter import get_active_clients_for_user
 
-    clients = Client.get_active_clients()
+    clients = get_active_clients_for_user(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -172,6 +171,17 @@ def create_quote():
             client = Client.query.get(client_id)
             if not client:
                 flash(_("Selected client not found"), "error")
+                return render_template(
+                    "quotes/create.html",
+                    clients=clients,
+                    only_one_client=only_one_client,
+                    single_client=single_client,
+                    **_quote_form_inventory_context(),
+                )
+            from app.utils.scope_filter import user_can_access_client
+
+            if not user_can_access_client(current_user, client.id):
+                flash(_("You do not have access to this client."), "error")
                 return render_template(
                     "quotes/create.html",
                     clients=clients,

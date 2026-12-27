@@ -16,6 +16,7 @@ from app.services.deal_forecast_service import summarize_open_deals
 from app.services.deal_results_service import known_loss_reasons, summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import client_options
 from app.utils.timezone import parse_local_datetime_from_string
 
 
@@ -90,6 +91,16 @@ def _loss_reason_suggestions():
     if not current_user.is_admin:
         query = query.filter_by(owner_id=current_user.id)
     return known_loss_reasons(query.order_by(Deal.id).all())
+
+
+def _quote_options(include_id=None):
+    """Sent quotes to link a deal to: all for admins, others their own, plus the one already linked."""
+    offered = Quote.status == "sent"
+    if not current_user.is_admin:
+        offered = and_(offered, Quote.created_by == current_user.id)
+    if include_id:
+        offered = or_(offered, Quote.id == include_id)
+    return Quote.query.filter(offered).order_by(Quote.created_at.desc()).all()
 
 
 @deals_bp.route("/deals")
@@ -301,10 +312,18 @@ def create_deal():
                 except ValueError:
                     pass
 
+            deal_client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
+            if deal_client_id:
+                from app.utils.scope_filter import user_can_access_client
+
+                if not user_can_access_client(current_user, deal_client_id):
+                    flash(_("You do not have access to this client."), "error")
+                    return redirect(url_for("deals.create_deal"))
+
             deal = Deal(
                 name=request.form.get("name", "").strip(),
                 created_by=current_user.id,
-                client_id=int(request.form.get("client_id")) if request.form.get("client_id") else None,
+                client_id=deal_client_id,
                 contact_id=int(request.form.get("contact_id")) if request.form.get("contact_id") else None,
                 lead_id=int(request.form.get("lead_id")) if request.form.get("lead_id") else None,
                 description=request.form.get("description", "").strip() or None,
@@ -335,9 +354,12 @@ def create_deal():
             flash(_("Error creating deal: %(error)s", error=str(e)), "error")
 
     # Get data for form
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
-    quotes = Quote.query.filter_by(status="sent").order_by(Quote.created_at.desc()).all()
-    leads = Lead.query.filter(~Lead.status.in_(["converted", "lost"])).order_by(Lead.created_at.desc()).all()
+    clients = client_options(current_user)
+    quotes = _quote_options()
+    leads_query = Lead.query.filter(~Lead.status.in_(["converted", "lost"]))
+    if not current_user.is_admin:
+        leads_query = leads_query.filter(Lead.owner_id == current_user.id)
+    leads = leads_query.order_by(Lead.created_at.desc()).all()
 
     return render_template(
         "deals/form.html",
@@ -413,7 +435,14 @@ def edit_deal(deal_id):
                     pass
 
             deal.name = request.form.get("name", "").strip()
-            deal.client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
+            next_client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
+            if next_client_id and next_client_id != deal.client_id:
+                from app.utils.scope_filter import user_can_access_client
+
+                if not user_can_access_client(current_user, next_client_id):
+                    flash(_("You do not have access to this client."), "error")
+                    return redirect(url_for("deals.edit_deal", deal_id=deal_id))
+            deal.client_id = next_client_id
             deal.contact_id = int(request.form.get("contact_id")) if request.form.get("contact_id") else None
             deal.description = request.form.get("description", "").strip() or None
             new_stage = request.form.get("stage", "prospecting").strip()
@@ -447,17 +476,11 @@ def edit_deal(deal_id):
             flash(_("Error updating deal: %(error)s", error=str(e)), "error")
 
     # Get data for form, with the deal's own client, contact and quote even when they are no longer offered
-    clients = (
-        Client.query.filter(or_(Client.status == "active", Client.id == deal.client_id)).order_by(Client.name).all()
-    )
+    clients = client_options(current_user, include_id=deal.client_id)
     contacts = Contact.query.filter(
         or_(and_(Contact.client_id == deal.client_id, Contact.is_active.is_(True)), Contact.id == deal.contact_id)
     ).all()
-    quotes = (
-        Quote.query.filter(or_(Quote.status == "sent", Quote.id == deal.related_quote_id))
-        .order_by(Quote.created_at.desc())
-        .all()
-    )
+    quotes = _quote_options(include_id=deal.related_quote_id)
 
     return render_template(
         "deals/form.html",
@@ -596,6 +619,13 @@ def create_activity(deal_id):
 def get_deal_contacts(deal_id):
     """API endpoint to get contacts for a deal's client"""
     deal = Deal.query.get_or_404(deal_id)
+    if not current_user.is_admin and deal.owner_id != current_user.id:
+        return jsonify({"error": "Access denied"}), 403
+    if deal.client_id:
+        from app.utils.scope_filter import user_can_access_client
+
+        if not user_can_access_client(current_user, deal.client_id):
+            return jsonify({"error": "Access denied"}), 403
 
     if not deal.client_id:
         return jsonify({"contacts": []})

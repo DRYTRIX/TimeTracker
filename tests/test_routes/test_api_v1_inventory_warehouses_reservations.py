@@ -8,15 +8,23 @@ from decimal import Decimal
 
 from app import db
 from app.models import ApiToken, StockItem, StockReservation, Warehouse, WarehouseStock
+from tests.conftest import grant_permissions
 
 
 @pytest.fixture
 def api_token(db_session, test_user):
+    grant_permissions(
+        test_user,
+        "view_inventory",
+        "view_stock_levels",
+        "manage_warehouses",
+        "manage_stock_reservations",
+    )
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Inventory Warehouse Reservation Token",
         description="API tests",
-        scopes="read:projects,write:projects",
+        scopes="read:inventory,write:inventory",
     )
     db.session.add(token)
     db.session.commit()

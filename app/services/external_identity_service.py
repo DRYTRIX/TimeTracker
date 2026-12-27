@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from flask import current_app
+from flask import current_app, has_app_context
 
 from app import db
 from app.config import Config
@@ -31,6 +31,37 @@ def _normalize_username(username: str | None, email: str | None, subject: str) -
     if email and "@" in email:
         return email.split("@", 1)[0]
     return f"user-{(subject or 'unknown')[-8:]}"
+
+
+def _truthy_claim(value: Any) -> bool:
+    if value is True:
+        return True
+    if isinstance(value, (int, float)) and value == 1:
+        return True
+    if isinstance(value, str) and value.strip().lower() in {"true", "1", "yes"}:
+        return True
+    return False
+
+
+def sso_link_by_verified_email_enabled() -> bool:
+    """Optional verified-email linking. Default off."""
+    if has_app_context() and "SSO_LINK_BY_VERIFIED_EMAIL" in current_app.config:
+        return _truthy_claim(current_app.config["SSO_LINK_BY_VERIFIED_EMAIL"])
+    return bool(getattr(Config, "SSO_LINK_BY_VERIFIED_EMAIL", False))
+
+
+def _user_is_privileged(user: User) -> bool:
+    if getattr(user, "is_admin", False) or getattr(user, "is_super_admin", False):
+        return True
+    return (getattr(user, "role", None) or "") in {"admin", "super_admin"}
+
+
+def _identity_already_bound(user: User, issuer: str, subject: str) -> bool:
+    bound_issuer = (user.external_issuer or user.oidc_issuer or "").strip()
+    bound_subject = (user.external_subject or user.oidc_sub or "").strip()
+    if not bound_issuer and not bound_subject:
+        return False
+    return bound_issuer != issuer or bound_subject != subject
 
 
 def _apply_admin_mapping(
@@ -60,6 +91,19 @@ def _apply_admin_mapping(
     return admin_set
 
 
+def _unique_username(base: str, subject: str) -> str:
+    candidate = base
+    if not User.query.filter_by(username=candidate).first() and not is_username_reserved(candidate):
+        return candidate
+    suffix = (subject or "sso")[-8:]
+    candidate = f"{base}-{suffix}"
+    n = 1
+    while User.query.filter_by(username=candidate).first() or is_username_reserved(candidate):
+        n += 1
+        candidate = f"{base}-{suffix}-{n}"
+    return candidate
+
+
 def provision_external_user(
     provider: str,
     subject: str,
@@ -70,34 +114,58 @@ def provision_external_user(
     admin_emails: Iterable[str] | None = None,
     admin_groups: Iterable[str] | None = None,
     username: str | None = None,
+    email_verified: bool | Any = False,
 ) -> ProvisionResult:
     """Find or create a User linked to an external IdP subject.
 
-    For ``provider='oidc'`` also sets legacy ``oidc_sub`` / ``oidc_issuer``.
-    For ``provider='saml'`` sets ``auth_provider='saml'`` and external_* fields.
-
-    Returns a :class:`ProvisionResult`. On failure ``user`` is None and
-    ``error`` / ``error_flash`` explain why (caller decides redirect/flash).
+    Matching is issuer + subject only. Optional verified-email linking is behind
+    ``SSO_LINK_BY_VERIFIED_EMAIL`` (default off) and never auto-links admin accounts.
+    Username / NameID local-part matching is not used.
     """
     provider = (provider or "").strip().lower() or "oidc"
     subject = (subject or "").strip()
     issuer = (issuer or "").strip()
     email = (email or "").strip() or None
     full_name = (full_name or "").strip() or None
+    email_verified = _truthy_claim(email_verified)
 
     if not subject or not issuer:
         return ProvisionResult(user=None, error="missing_subject_or_issuer", error_flash="Invalid identity assertion.")
 
     username = _normalize_username(username, email, subject)
 
-    # Lookup order: external pair → oidc pair (legacy) → email → username
     user = User.query.filter_by(external_issuer=issuer, external_subject=subject).first()
     if not user and provider == "oidc":
         user = User.query.filter_by(oidc_issuer=issuer, oidc_sub=subject).first()
+
     if not user and email:
-        user = User.query.filter_by(email=email).first()
-    if not user:
-        user = User.query.filter_by(username=username).first()
+        existing_email_user = User.query.filter_by(email=email).first()
+        if existing_email_user:
+            if not sso_link_by_verified_email_enabled():
+                return ProvisionResult(
+                    user=None,
+                    error="email_linking_disabled",
+                    error_flash="No linked account was found for this identity. Ask an administrator to link SSO, or sign in with your existing account.",
+                )
+            if not email_verified:
+                return ProvisionResult(
+                    user=None,
+                    error="email_not_verified",
+                    error_flash="The identity provider did not confirm a verified email address.",
+                )
+            if _user_is_privileged(existing_email_user):
+                return ProvisionResult(
+                    user=None,
+                    error="admin_email_link_refused",
+                    error_flash="Administrator accounts cannot be linked automatically from SSO email.",
+                )
+            if _identity_already_bound(existing_email_user, issuer, subject):
+                return ProvisionResult(
+                    user=None,
+                    error="identity_already_bound",
+                    error_flash="This account is already linked to a different identity.",
+                )
+            user = existing_email_user
 
     created = False
     if not user:
@@ -114,6 +182,7 @@ def provision_external_user(
                 error="self_registration_disabled",
                 error_flash="User account does not exist and self-registration is disabled.",
             )
+        username = _unique_username(username, subject)
         if is_username_reserved(username):
             return ProvisionResult(
                 user=None,
@@ -177,9 +246,16 @@ def provision_external_user(
             user.oidc_issuer = issuer
             user.oidc_sub = subject
             changed = True
-        if email and user.email != email:
-            user.email = email
-            changed = True
+        # Never overwrite a linked user's email from an unverified or mismatched claim.
+        if email_verified and email:
+            if not user.email:
+                user.email = email
+                changed = True
+            elif user.email != email:
+                current_app.logger.info(
+                    "Skipping SSO email overwrite for user_id=%s (claim does not match stored email)",
+                    user.id,
+                )
         if full_name and user.full_name != full_name:
             user.full_name = full_name
             changed = True
@@ -187,7 +263,6 @@ def provision_external_user(
             if not safe_commit(f"{provider}_update_user", {"user_id": user.id}):
                 current_app.logger.warning("DB commit failed updating user from %s; continuing", provider)
 
-    # Admin role mapping
     try:
         if _apply_admin_mapping(
             user,

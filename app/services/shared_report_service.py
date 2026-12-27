@@ -55,7 +55,7 @@ class SharedReportService:
         from app.routes.custom_reports import generate_report_data
 
         config = link.get_config()
-        report_data = generate_report_data(config, link.created_by_id)
+        report_data = generate_report_data(config, link.saved_view.owner_id)
         link.record_access()
         db.session.commit()
         return report_data

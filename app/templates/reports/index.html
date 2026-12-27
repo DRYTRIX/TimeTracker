@@ -421,7 +421,7 @@ function loadScheduledReports() {
                                 <div class="flex-1">
                                     <h4 class="font-semibold">${escapeHtml(schedule.saved_view_name || 'Unknown Report')}</h4>
                                     <p class="text-sm text-text-muted-light dark:text-text-muted-dark">
-                                        <i class="fas fa-clock mr-1"></i>${schedule.cadence}
+                                        <i class="fas fa-clock mr-1"></i>${window.escapeHtml(schedule.cadence)}
                                         <span class="mx-2">•</span>
                                         <i class="fas fa-envelope mr-1"></i>${schedule.recipients.split(',').length} recipient(s)
                                     </p>
@@ -618,9 +618,8 @@ async function deleteSchedule(scheduleId) {
 }
 
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    // Quotes too: the result is also used inside attributes.
+    return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 // Initialize date inputs

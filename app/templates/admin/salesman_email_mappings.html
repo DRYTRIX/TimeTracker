@@ -200,14 +200,14 @@ function renderMappings() {
         <tr>
             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium mobile-card-header" data-label="{{ _('Salesman Initial') }}">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                    ${m.salesman_initial}
+                    ${window.escapeHtml(m.salesman_initial)}
                 </span>
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm" data-label="{{ _('Email Address') }}">
-                ${m.resolved_email || '<span class="text-gray-400">-</span>'}
+                ${m.resolved_email ? window.escapeHtml(m.resolved_email) : '<span class="text-gray-400">-</span>'}
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400" data-label="{{ _('Pattern/Domain') }}">
-                ${m.email_pattern || m.domain || m.email_address || '-'}
+                ${window.escapeHtml(m.email_pattern || m.domain || m.email_address || '-')}
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm" data-label="{{ _('Status') }}">
                 ${m.is_active

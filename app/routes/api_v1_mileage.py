@@ -103,6 +103,13 @@ def create_mileage():
             },
             message="Invalid distance_km or rate_per_km",
         )
+    from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+    denied = deny_if_cannot_assign_time_entry(
+        g.api_user.id, project_id=data.get("project_id"), client_id=data.get("client_id")
+    )
+    if denied:
+        return error_response("Permission denied", status_code=403)
     entry = Mileage(
         user_id=g.api_user.id,
         trip_date=trip_date,
@@ -144,11 +151,17 @@ def update_mileage(entry_id):
         "vehicle_description",
         "license_plate",
         "currency_code",
-        "status",
         "notes",
     ):
         if field in data:
             setattr(entry, field, data[field])
+    # Approving is a decision about the claim, so owners cannot set it on their own entry.
+    if "status" in data and data["status"] != entry.status:
+        if not g.api_user.is_admin:
+            return forbidden_response("Only administrators can change the status")
+        if data["status"] not in ("pending", "approved", "rejected", "reimbursed"):
+            return validation_error_response({"status": ["Invalid value."]}, message="Invalid status")
+        entry.status = data["status"]
     if "trip_date" in data:
         parsed = _parse_date(data["trip_date"])
         if parsed:

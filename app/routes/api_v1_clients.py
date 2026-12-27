@@ -67,6 +67,8 @@ def create_client():
     blocked = _require_module_enabled_for_api("clients")
     if blocked:
         return blocked
+    if not g.api_user.is_admin and not g.api_user.has_permission("create_clients"):
+        return forbidden_response("You do not have permission to create clients")
     from decimal import Decimal
 
     from app.services import ClientService
@@ -113,6 +115,17 @@ def _resolve_actor_for_invoice_unbilled():
                     {
                         "error": "Insufficient permissions",
                         "message": 'This endpoint requires scope "write:invoices"',
+                        "error_code": "forbidden",
+                    }
+                ),
+                403,
+            )
+        if not (user.is_admin or user.has_permission("create_invoices")):
+            return None, (
+                jsonify(
+                    {
+                        "error": "forbidden",
+                        "message": "You do not have permission to create invoices.",
                         "error_code": "forbidden",
                     }
                 ),

@@ -11,15 +11,17 @@ pytestmark = [pytest.mark.api, pytest.mark.integration]
 
 from app import db
 from app.models import ApiToken, Supplier
+from tests.conftest import grant_permissions
 
 
 @pytest.fixture
 def api_token(db_session, test_user):
+    grant_permissions(test_user, "view_inventory", "manage_purchase_orders", "manage_suppliers")
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Purchase Order API Test Token",
         description="For purchase order API tests",
-        scopes="read:projects,write:projects",
+        scopes="read:inventory,write:inventory",
     )
     db.session.add(token)
     db.session.commit()

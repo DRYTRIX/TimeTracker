@@ -31,8 +31,12 @@ class ProjectRepository(BaseRepository[Project]):
             # Only eagerly load client (time_entries is dynamic, can't be eagerly loaded)
             query = query.options(joinedload(Project.client_obj))
 
-        # If user_id provided, filter projects user has access to
-        # (This would need permission logic in a real implementation)
+        if user_id:
+            from app.models import User
+            from app.utils.scope_filter import apply_project_scope
+
+            user = User.query.get(user_id)
+            query = apply_project_scope(Project, query, user)
 
         return query.order_by(Project.last_used_at.desc().nullslast(), Project.name).all()
 

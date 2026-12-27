@@ -366,10 +366,10 @@ class EnhancedAnalyticsDashboard {
             container.innerHTML = data.insights.map(insight => `
                 <div class="bg-background-light dark:bg-background-dark/40 p-4 rounded border border-border-light dark:border-border-dark">
                     <div class="flex items-start gap-3">
-                        <i class="${insight.icon} text-xl"></i>
+                        <i class="${window.escapeHtml(insight.icon)} text-xl"></i>
                         <div>
-                            <div class="font-semibold mb-1">${insight.title}</div>
-                            <div class="text-sm text-text-muted-light dark:text-text-muted-dark">${insight.message}</div>
+                            <div class="font-semibold mb-1">${window.escapeHtml(insight.title)}</div>
+                            <div class="text-sm text-text-muted-light dark:text-text-muted-dark">${window.escapeHtml(insight.message)}</div>
                         </div>
                     </div>
                 </div>`).join('');

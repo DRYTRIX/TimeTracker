@@ -51,6 +51,11 @@ class ExpenseService:
             project = self.project_repo.get_by_id(project_id)
             if not project:
                 return {"success": False, "message": "Invalid project", "error": "invalid_project"}
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(created_by, project_id=project_id, client_id=client_id)
+        if denied:
+            return denied
 
         # Validate amount
         if amount <= 0:

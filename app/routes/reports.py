@@ -41,6 +41,7 @@ except ImportError:
 
 reports_bp = Blueprint("reports", __name__)
 from app.utils.module_helpers import module_enabled
+from app.utils.spreadsheet_safe import csv_writer, sanitize_workbook
 
 
 @reports_bp.route("/reports")
@@ -428,7 +429,7 @@ def export_csv():
 
         # Create CSV
         output = io.StringIO()
-        writer = csv.writer(output, delimiter=delimiter)
+        writer = csv_writer(output, delimiter=delimiter)
 
         # Write header with task column
         writer.writerow(
@@ -921,7 +922,13 @@ def time_entries_report():
     if scope_c is not None:
         clients_query = clients_query.filter(scope_c)
     clients = clients_query.all()
-    tasks = Task.query.order_by(Task.name).all()
+    from app.utils.scope_filter import get_allowed_project_ids
+
+    allowed_project_ids = get_allowed_project_ids(current_user)
+    tasks_query = Task.query
+    if allowed_project_ids is not None:
+        tasks_query = tasks_query.filter(Task.project_id.in_(allowed_project_ids or [-1]))
+    tasks = tasks_query.order_by(Task.name).all()
 
     base_query, start_dt, end_dt, start_date, end_date = _time_entries_report_query(
         request, require_dates=True, return_query=True
@@ -1056,7 +1063,7 @@ def time_entries_export_csv():
     settings = Settings.get_settings()
     delimiter = settings.export_delimiter
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
     headers = [
         _("Date"),
         _("Start"),
@@ -1441,6 +1448,7 @@ def export_user_excel():
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -1672,6 +1680,7 @@ def export_task_excel():
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -2066,6 +2075,7 @@ def export_unpaid_hours_excel():
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -2135,7 +2145,7 @@ def utilization_report():
         import io
 
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = csv_writer(output)
         writer.writerow(["Name", "Billable Hours", "Non-billable Hours", "Total Hours", "Utilization %"])
         for row in rows:
             writer.writerow(
@@ -2187,7 +2197,7 @@ def receivables_aging_report():
 
     if request.args.get("export") == "csv":
         output = io.StringIO()
-        writer = csv.writer(output)
+        writer = csv_writer(output)
         writer.writerow(
             ["Client", "Currency", "Invoices", "Not Due", "1-30", "31-60", "61-90", "Over 90", "Total", "As Of"]
         )

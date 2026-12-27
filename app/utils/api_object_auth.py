@@ -149,17 +149,30 @@ def default_app_login_scopes(user) -> str:
     if getattr(user, "portal_only", False) or getattr(user, "is_client_portal_user", False):
         return "read:invoices,read:payments,read:clients,read:projects"
     # Explicit resource scopes instead of read:*,write:* wildcards
-    return (
-        "read:projects,write:projects,"
-        "read:time_entries,write:time_entries,"
-        "read:invoices,write:invoices,"
-        "read:clients,write:clients,"
-        "read:tasks,write:tasks,"
-        "read:payments,write:payments,"
-        "read:contacts,write:contacts,"
-        "read:expenses,write:expenses,"
-        "read:reports"
-    )
+    scopes = [
+        "read:projects,write:projects",
+        "read:time_entries,write:time_entries",
+        "read:invoices,write:invoices",
+        "read:clients,write:clients",
+        "read:tasks,write:tasks",
+        "read:payments,write:payments",
+        "read:contacts,write:contacts",
+        "read:expenses,write:expenses",
+        "read:reports",
+    ]
+    has_perm = getattr(user, "has_permission", None)
+    if callable(has_perm) and (
+        has_perm("view_inventory")
+        or has_perm("view_stock_levels")
+        or has_perm("view_stock_history")
+        or has_perm("view_inventory_reports")
+    ):
+        scopes.append("read:inventory")
+    from app.utils.api_permissions import INVENTORY_WRITE_PERMISSIONS
+
+    if callable(has_perm) and any(has_perm(name) for name in INVENTORY_WRITE_PERMISSIONS):
+        scopes.append("write:inventory")
+    return ",".join(scopes)
 
 
 def cap_scopes_for_user(user, scopes: str) -> str:

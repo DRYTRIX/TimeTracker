@@ -27,6 +27,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_file_remove
 from app.utils.module_helpers import module_enabled
 from app.utils.ocr import get_suggested_expense_data, is_ocr_available, scan_receipt
+from app.utils.spreadsheet_safe import csv_writer
 
 expenses_bp = Blueprint("expenses", __name__)
 
@@ -366,6 +367,15 @@ def create_expense():
                 flash(_("Selected project does not match the locked client."), "error")
                 return redirect(url_for("expenses.create_expense"))
 
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.create_expense"))
+
         # Parse payment date if provided
         payment_date_obj = None
         if payment_date:
@@ -640,8 +650,22 @@ def edit_expense(expense_id):
         expense.expense_date = expense_date_obj
 
         # Optional fields
-        expense.project_id = request.form.get("project_id", type=int)
-        expense.client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        next_project_id = request.form.get("project_id", type=int)
+        next_client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id,
+            # Saving the record with the target it already has is always fine.
+            project_id=next_project_id if next_project_id != expense.project_id else None,
+            client_id=next_client_id if next_client_id != expense.client_id else None,
+            is_admin=current_user.is_admin,
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.edit_expense", expense_id=expense_id))
+        expense.project_id = next_project_id
+        expense.client_id = next_client_id
         expense.payment_method = request.form.get("payment_method", "").strip()
         expense.vendor = request.form.get("vendor", "").strip()
         expense.receipt_number = request.form.get("receipt_number", "").strip()
@@ -936,6 +960,12 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("expenses.list_expenses"))
 
+    # Same rule as the single-item approve / reject / reimburse routes: owning a record
+    # does not include deciding on it.
+    if not _can_approve_expenses(current_user):
+        flash(_("Only administrators can change the status of expenses"), "error")
+        return redirect(url_for("expenses.list_expenses"))
+
     updated_count = 0
     skipped_count = 0
     update_errors = []
@@ -946,11 +976,6 @@ def bulk_update_status():
             expense = Expense.query.get(expense_id)
 
             if not expense:
-                continue
-
-            # Check permissions - non-admin users can only update their own expenses
-            if not current_user.is_admin and expense.user_id != current_user.id:
-                skipped_count += 1
                 continue
 
             # An expense an issued invoice bills is not rejected: it would stay on the invoice
@@ -1168,7 +1193,7 @@ def export_expenses():
 
     # Create CSV
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
 
     # Write header
     writer.writerow(
@@ -1587,6 +1612,15 @@ def create_expense_from_scan():
 
         # Create expense with OCR data
         from app.utils.client_lock import enforce_locked_client_id
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        project_id = request.form.get("project_id", type=int)
+        client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        if deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        ):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.create_expense_from_scan"))
 
         expense = Expense(
             user_id=current_user.id,
@@ -1597,8 +1631,8 @@ def create_expense_from_scan():
             description=description,
             currency_code=currency_code,
             tax_amount=tax_amount_decimal,
-            project_id=request.form.get("project_id", type=int),
-            client_id=enforce_locked_client_id(request.form.get("client_id", type=int)),
+            project_id=project_id,
+            client_id=client_id,
             payment_method=request.form.get("payment_method", "").strip(),
             vendor=request.form.get("vendor", "").strip(),
             receipt_number=request.form.get("receipt_number", "").strip(),

@@ -1183,6 +1183,31 @@ def test_user(user):
     return user
 
 
+def grant_permissions(user, *permission_names):
+    """Attach extra permissions without mutating shared system roles."""
+    from sqlalchemy.orm import object_session
+
+    from app.models import Permission, Role
+
+    sess = object_session(user) or db.session
+    user = sess.merge(user) if object_session(user) is not sess else user
+    role = Role(name=f"test-grant-{user.id}-{uuid.uuid4().hex[:8]}", description="Test grant")
+    sess.add(role)
+    sess.flush()
+    for name in permission_names:
+        perm = sess.query(Permission).filter_by(name=name).first()
+        if perm is None:
+            perm = Permission(name=name, description=name, category="inventory")
+            sess.add(perm)
+            sess.flush()
+        if not role.has_permission(name):
+            role.permissions.append(perm)
+    user.roles.append(role)
+    sess.commit()
+    sess.refresh(user)
+    return user
+
+
 @pytest.fixture
 def auth_user(user):
     """Alias for user fixture"""

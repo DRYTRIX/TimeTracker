@@ -171,7 +171,7 @@ function loadSavedFilters() {
                     filterItem.className = 'w-full text-left px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded flex justify-between items-center';
                     filterItem.onclick = function() { applyFilter(filter.id); };
                     filterItem.innerHTML = `
-                        <span class="text-sm text-gray-900 dark:text-white">${filter.name}</span>
+                        <span class="text-sm text-gray-900 dark:text-white">${window.escapeHtml(filter.name)}</span>
                         <i class="fas fa-chevron-right text-xs text-gray-400"></i>
                     `;
                     filtersList.appendChild(filterItem);

@@ -290,7 +290,9 @@ def register_context_processors(app):
                         },
                     },
                     ensure_ascii=False,
-                )
+                ).replace(
+                    "<", "\\u003c"
+                )  # printed inside a <script> block
             except Exception:
                 support_ui_json = None
                 layout_support_prompt = None

@@ -102,7 +102,7 @@
                                     {% for user in users %}
                                         <button type="button"
                                                 class="bg-gray-50 dark:bg-gray-900/50 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 hover:border-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all hover:shadow-md min-h-[100px] flex flex-col items-center justify-center gap-3 group"
-                                                onclick="selectUser('{{ user.username }}')">
+                                                onclick="selectUser({{ user.username | tojson | forceescape }})">
                                             <div class="w-12 h-12 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
                                                 <i class="fas fa-user text-primary text-lg group-hover:scale-110 transition-transform"></i>
                                             </div>

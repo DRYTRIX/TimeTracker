@@ -1,6 +1,6 @@
 {# Delete and Cancel for a draft, as on the full invoice page #}
 <div class="flex flex-wrap gap-2 items-center" id="draftDeleteCancel">
-    <button type="button" onclick="showDeleteModal('{{ invoice.id }}', '{{ invoice.invoice_number }}')"
+    <button type="button" onclick="showDeleteModal('{{ invoice.id }}', {{ invoice.invoice_number | tojson | forceescape }})"
             class="btn border border-rose-300 text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-900/20" id="deleteDraft">
         <i class="fas fa-trash mr-1"></i>{{ _('Delete draft') }}
     </button>

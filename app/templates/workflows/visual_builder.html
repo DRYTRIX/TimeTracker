@@ -116,8 +116,8 @@
             (colors[kind] || '') +
             '" data-id="' + id + '" style="left:' + pos.x + 'px;top:' + pos.y + 'px;">' +
             '<div class="text-xs uppercase font-semibold opacity-70 mb-1">' + kind + '</div>' +
-            '<div class="font-medium text-sm truncate">' + title + '</div>' +
-            (subtitle ? '<div class="text-xs mt-1 opacity-70 truncate">' + subtitle + '</div>' : '') +
+            '<div class="font-medium text-sm truncate">' + window.escapeHtml(title) + '</div>' +
+            (subtitle ? '<div class="text-xs mt-1 opacity-70 truncate">' + window.escapeHtml(subtitle) + '</div>' : '') +
             '<button type="button" class="wb-remove absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-500 text-white text-xs" data-remove="' +
             id +
             '" title="Remove">&times;</button>' +

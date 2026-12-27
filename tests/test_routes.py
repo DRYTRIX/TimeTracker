@@ -236,8 +236,11 @@ def test_project_detail_page(authenticated_client, project, app):
 @pytest.mark.integration
 @pytest.mark.routes
 @pytest.mark.api
-def test_create_project_api(client_with_token, test_client, app):
+def test_create_project_api(client_with_token, test_client, app, user):
     """Test creating a project via API v1 (Bearer token)."""
+    from tests.conftest import grant_permissions
+
+    grant_permissions(user, "create_projects")
     response = client_with_token.post(
         "/api/v1/projects",
         json={

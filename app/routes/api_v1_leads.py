@@ -267,6 +267,8 @@ def api_convert_lead_to_client(lead_id):
     lead = Lead.query.filter_by(id=lead_id).first_or_404()
     if not g.api_user.is_admin and lead.owner_id != g.api_user.id:
         return forbidden_response("Access denied")
+    if not g.api_user.is_admin and not g.api_user.has_permission("create_clients"):
+        return forbidden_response("Permission denied")
     if lead.is_converted:
         return error_response("Lead has already been converted", status_code=400)
 

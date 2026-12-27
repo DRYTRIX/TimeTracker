@@ -347,7 +347,7 @@ def api_post_message(channel_id):
             attachments.append(
                 {
                     "storage_path": path,
-                    "filename": item.get("filename") or "file",
+                    "filename": _safe_attachment_name(item.get("filename"), path),
                     "size": item.get("size"),
                     "mime_type": item.get("mime_type"),
                     "width": item.get("width"),
@@ -366,7 +366,9 @@ def api_post_message(channel_id):
             reply_to_id=data.get("reply_to_id"),
             thread_root_id=data.get("thread_root_id"),
             attachment_url=attachment_url,
-            attachment_filename=data.get("attachment_filename"),
+            attachment_filename=(
+                _safe_attachment_name(data.get("attachment_filename"), attachment_url) if attachment_url else None
+            ),
             attachment_size=attachment_size,
             attachments=attachments,
             meta=data.get("meta"),
@@ -673,18 +675,38 @@ def download_attachment(channel_id, message_id):
     return send_file(file_path, as_attachment=True, download_name=message.attachment_filename)
 
 
-_INLINE_SAFE_MIME_PREFIXES = ("image/", "application/pdf")
+# Exact types only. SVG (and any other XML image type) can carry script, so it is never inline.
+_INLINE_SAFE_MIME_TYPES = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/bmp",
+        "image/avif",
+        "application/pdf",
+    }
+)
+
+
+def _safe_attachment_name(name, storage_path: str) -> str:
+    """The client names the file, but the name may not carry a type uploads do not allow."""
+    name = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext in ALLOWED_EXTENSIONS:
+        return name
+    return os.path.basename(storage_path)
 
 
 def _safe_serve_mimetype(filename, stored_mime=None):
     """Return a safe mimetype derived from the filename extension only.
 
     The client-supplied mime_type is ignored to prevent XSS via crafted
-    Content-Type headers. Only image/* and application/pdf are served inline;
+    Content-Type headers. Only raster images and application/pdf are served inline;
     everything else becomes application/octet-stream so browsers download it.
     """
     guessed = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    if any(guessed.startswith(p) for p in _INLINE_SAFE_MIME_PREFIXES):
+    if guessed.lower() in _INLINE_SAFE_MIME_TYPES:
         return guessed
     return "application/octet-stream"
 
@@ -707,9 +729,13 @@ def _serve_attachment(channel_id, attachment_id, *, as_attachment: bool):
     safe_mime = _safe_serve_mimetype(att.filename, att.mime_type)
     # For non-safe types, force download regardless of caller preference
     force_download = as_attachment or safe_mime == "application/octet-stream"
-    return send_file(
+    response = send_file(
         file_path,
         as_attachment=force_download,
         download_name=att.filename,
         mimetype=safe_mime,
     )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if safe_mime != "application/pdf":  # a sandboxed PDF does not open in the browser viewer
+        response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; sandbox"
+    return response

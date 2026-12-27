@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.25.1] - 2026-12-25
+
+### Security
+
+- Closed open authorization and IDOR reports: invoice SDI send, inventory API role checks, workflow actions, time-entry reassignment, invoicing from time entries, deal contacts, Peppol inbox, API comments, kiosk project lists, lead conversion, report builder lists, invoice pay, and quote comments.
+- Hardened the same class of gaps on invoice approval, invoice-unbilled, API project/client create, recurring invoices, expenses, mileage, quotes, kanban reads, report dropdowns, and kiosk inventory reads.
+- Quote, filter-chip, Gantt, search, mention, report, kiosk, purchase-order, and client-message XSS sinks now keep untrusted values as text.
+- CSV and Excel exports neutralize formula injection through shared helpers. Text that starts with `=`, `+`, `-`, `@`, tab, or a line break is stored as text; plain numbers are kept.
+- SSO account matching is issuer + subject only. Optional verified-email linking is behind `SSO_LINK_BY_VERIFIED_EMAIL` (default off) and never auto-links admin accounts.
+- SAML SP-initiated login binds ACS responses to the AuthnRequest ID. IdP-initiated login requires `SAML_ALLOW_IDP_INITIATED=true`. Consumed assertion IDs are tracked to block replay.
+- Kiosk login goes through the same 2FA, forced password change and rate limit as the normal login.
+- Scheduled reports can only use report views their creator may open, are generated with the creator's rights, and check this again at every run. Shared report links use the rights of the report's owner.
+- Only approvers can change the status of expenses, mileage and per diem claims, in bulk and through the API. Until now owners could approve their own.
+- Team chat shows only raster images and PDF files inline; SVG files are downloaded.
+- Comments, inline button handlers, notifications, calendar colours and several admin pages now escape user text.
+- Workflow rules of non-admins can only email their owner, and webhook actions need an admin rule.
+- Client-portal-only accounts have no inventory API access.
+- OIDC login requires a verified ID token, nonce on the fallback parse path, and matching `userinfo.sub`. SAML and OIDC logins use the same 2FA gate as local login.
+
 ### Added
 
 - **Loss reason for deals** — The deal form asks for an optional loss reason when the stage is Closed Lost, and suggests the reasons already used in the lost deals the user may see. After a deal is dragged to Closed Lost on the pipeline board, the notification links to that field; the board itself asks nothing. A lost deal's page shows its reason, or "No reason given", with a link to add or change it. Until now a reason could only be sent through the API.

@@ -99,6 +99,8 @@ def get_project(project_id):
 @require_api_token("write:projects")
 def create_project():
     """Create a new project."""
+    if not g.api_user.is_admin and not g.api_user.has_permission("create_projects"):
+        return error_response("You do not have permission to create projects", status_code=403)
     from app.schemas import ProjectCreateSchema
     from app.services import ProjectService
 

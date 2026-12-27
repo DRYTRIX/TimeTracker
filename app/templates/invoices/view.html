@@ -104,7 +104,7 @@
 </button>
 {% endif %}
 <a href="{{ url_for('payments.create_payment', invoice_id=invoice.id) }}" class="btn bg-green-500 text-white hover:bg-green-600">{{ _('Record Payment') }}</a>
-<button type="button" onclick="showDeleteModal('{{ invoice.id }}', '{{ invoice.invoice_number }}')" class="btn btn-danger">
+<button type="button" onclick="showDeleteModal('{{ invoice.id }}', {{ invoice.invoice_number | tojson | forceescape }})" class="btn btn-danger">
     <i class="fas fa-trash mr-1"></i>Delete
 </button>
 </div>
@@ -548,7 +548,7 @@
                     </td>
                     <td class="p-2 text-sm">{{ email.subject }}</td>
                     <td class="p-2 text-sm">
-                        <button onclick="resendInvoiceEmail({{ invoice.id }}, {{ email.id }}, '{{ email.recipient_email }}')"
+                        <button onclick="resendInvoiceEmail({{ invoice.id }}, {{ email.id }}, {{ email.recipient_email | tojson | forceescape }})"
                                 class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm font-medium">
                             <i class="fas fa-redo mr-1"></i>Resend
                         </button>

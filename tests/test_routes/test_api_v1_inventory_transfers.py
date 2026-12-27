@@ -10,16 +10,26 @@ from decimal import Decimal
 
 from app import db
 from app.models import ApiToken, StockItem, StockMovement, User, Warehouse, WarehouseStock
+from tests.conftest import grant_permissions
 
 
 @pytest.fixture
 def api_token(db_session, test_user):
-    """Create an API token with read and write projects (inventory uses these scopes)."""
+    """Create an API token with inventory read/write scopes and transfer permissions."""
+    grant_permissions(
+        test_user,
+        "view_inventory",
+        "view_stock_history",
+        "transfer_stock",
+        "manage_stock_movements",
+        "manage_warehouses",
+        "manage_stock_items",
+    )
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Inventory Transfer Test Token",
         description="For inventory transfer API tests",
-        scopes="read:projects,write:projects",
+        scopes="read:inventory,write:inventory",
     )
     db.session.add(token)
     db.session.commit()
@@ -28,12 +38,13 @@ def api_token(db_session, test_user):
 
 @pytest.fixture
 def token_read_only(db_session, test_user):
-    """Token with read-only scope (no write:projects)."""
+    """Token with read-only inventory scope."""
+    grant_permissions(test_user, "view_inventory", "view_stock_history")
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Read Only Token",
         description="Read only",
-        scopes="read:projects",
+        scopes="read:inventory",
     )
     db.session.add(token)
     db.session.commit()

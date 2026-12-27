@@ -310,7 +310,7 @@
         overlay.innerHTML = `
             <div class="loading-overlay-content">
                 <div class="loading-spinner loading-spinner-lg loading-overlay-spinner"></div>
-                <div class="mt-3">${text}</div>
+                <div class="mt-3">${window.escapeHtml(text)}</div>
             </div>
         `;
         return overlay;
@@ -327,7 +327,7 @@
         toast.setAttribute('role', 'alert');
         toast.innerHTML = `
             <div class="d-flex">
-                <div class="toast-body">${message}</div>
+                <div class="toast-body">${window.escapeHtml(message)}</div>
                 <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
             </div>
         `;

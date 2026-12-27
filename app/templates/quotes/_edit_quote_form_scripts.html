@@ -7,8 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const addExpBtn = document.getElementById('add-quote-expense');
     const addGoodBtn = document.getElementById('add-quote-good');
 
-    const stockItems = {{ stock_items_json | safe if stock_items_json else '[]' }};
-    const warehouses = {{ warehouses_json | safe if warehouses_json else '[]' }};
+    const stockItems = {{ stock_items_data | tojson if stock_items_data else '[]' }};
+    const warehouses = {{ warehouses_data | tojson if warehouses_data else '[]' }};
 
     function reorderButtonsHtml() {
         return (
@@ -58,26 +58,42 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    function stockOptionsHtml(selectedId) {
-        let h = '<option value="">{{ _("None") }}</option>';
+    function fillStockSelect(select, selectedId) {
+        if (!select) return;
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = '{{ _("None") }}';
+        select.appendChild(none);
         if (stockItems && Array.isArray(stockItems)) {
             stockItems.forEach(function(si) {
-                const sel = String(si.id) === String(selectedId || '') ? ' selected' : '';
-                const desc = String(si.description || si.name || '').replace(/"/g, '&quot;');
-                h += '<option value="' + si.id + '" data-price="' + (si.default_price || 0) + '" data-unit="' + (si.unit || '') + '" data-description="' + desc + '"' + sel + '>' + si.sku + ' - ' + si.name + '</option>';
+                const opt = document.createElement('option');
+                opt.value = String(si.id);
+                opt.dataset.price = String(si.default_price || 0);
+                opt.dataset.unit = si.unit || '';
+                opt.dataset.description = si.description || si.name || '';
+                opt.textContent = (si.sku || '') + ' - ' + (si.name || '');
+                if (String(si.id) === String(selectedId || '')) opt.selected = true;
+                select.appendChild(opt);
             });
         }
-        return h;
     }
-    function warehouseOptionsHtml(selectedId) {
-        let h = '<option value="">{{ _("None") }}</option>';
+    function fillWarehouseSelect(select, selectedId) {
+        if (!select) return;
+        select.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '';
+        none.textContent = '{{ _("None") }}';
+        select.appendChild(none);
         if (warehouses && Array.isArray(warehouses)) {
             warehouses.forEach(function(wh) {
-                const sel = String(wh.id) === String(selectedId || '') ? ' selected' : '';
-                h += '<option value="' + wh.id + '"' + sel + '>' + wh.code + ' - ' + wh.name + '</option>';
+                const opt = document.createElement('option');
+                opt.value = String(wh.id);
+                opt.textContent = (wh.code || '') + ' - ' + (wh.name || '');
+                if (String(wh.id) === String(selectedId || '')) opt.selected = true;
+                select.appendChild(opt);
             });
         }
-        return h;
     }
 
     function applyItemRowLayout(row) {
@@ -166,8 +182,8 @@ document.addEventListener('DOMContentLoaded', function() {
             '<option value="manual" selected>{{ _("Manual entry") }}</option>' +
             '<option value="stock">{{ _("From stock") }}</option></select></div>' +
             '<div class="item-stock-cols md:col-span-3 min-w-0 hidden grid grid-cols-1 md:grid-cols-2 gap-3">' +
-            '<select class="form-input item-stock-select text-sm">' + stockOptionsHtml() + '</select>' +
-            '<select class="form-input item-warehouse-select text-sm">' + warehouseOptionsHtml() + '</select></div>' +
+            '<select class="form-input item-stock-select text-sm"></select>' +
+            '<select class="form-input item-warehouse-select text-sm"></select></div>' +
             '<div class="item-desc-wrap md:col-span-5 min-w-0">' +
             '<input type="text" name="item_description[]" class="w-full form-input item-description" placeholder="{{ _("Item description") }}" data-calc-trigger></div>' +
             '<input type="number" name="item_quantity[]" value="1" step="0.01" min="0" class="md:col-span-1 min-w-0 form-input item-quantity" data-calc-trigger>' +
@@ -177,6 +193,8 @@ document.addEventListener('DOMContentLoaded', function() {
             '<span class="font-medium item-total">0.00</span>' +
             '<button type="button" class="remove-item shrink-0 bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300 px-3 py-2 rounded hover:bg-rose-200" title="{{ _("Remove item") }}"><i class="fas fa-trash"></i></button></div>';
         itemsContainer.appendChild(row);
+        fillStockSelect(row.querySelector('.item-stock-select'));
+        fillWarehouseSelect(row.querySelector('.item-warehouse-select'));
         wireItemRow(row);
         calculateTotals();
     }

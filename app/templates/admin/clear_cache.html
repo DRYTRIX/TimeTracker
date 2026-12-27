@@ -88,7 +88,7 @@ async function checkSWStatus() {
             </div>
         `;
     } catch (error) {
-        statusDiv.innerHTML = `<p class="text-red-600">Error checking ServiceWorker: ${error.message}</p>`;
+        statusDiv.innerHTML = `<p class="text-red-600">Error checking ServiceWorker: ${window.escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -119,7 +119,7 @@ async function clearAllCaches() {
         }
     } catch (error) {
         statusDiv.className = 'mt-4 p-3 rounded bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200';
-        statusDiv.textContent = `Error clearing caches: ${error.message}`;
+        statusDiv.textContent = `Error clearing caches: ${window.escapeHtml(error.message)}`;
     }
 }
 
@@ -157,7 +157,7 @@ async function unregisterSW() {
         }
     } catch (error) {
         statusDiv.className = 'mt-4 p-3 rounded bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200';
-        statusDiv.textContent = `Error: ${error.message}`;
+        statusDiv.textContent = `Error: ${window.escapeHtml(error.message)}`;
     }
 }
 
@@ -190,7 +190,7 @@ async function updateSW() {
         setTimeout(() => checkSWStatus(), 1000);
     } catch (error) {
         statusDiv.className = 'mt-4 p-3 rounded bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200';
-        statusDiv.textContent = `Error: ${error.message}`;
+        statusDiv.textContent = `Error: ${window.escapeHtml(error.message)}`;
     }
 }
 
