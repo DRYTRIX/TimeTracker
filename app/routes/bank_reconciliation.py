@@ -4,8 +4,10 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
+from app.models import Settings
 from app.models.bank_transaction import BankTransaction
 from app.services.bank_reconciliation_service import BankReconciliationService
+from app.utils.invoice_currency import settings_currency
 from app.utils.module_helpers import module_enabled
 
 bank_reconciliation_bp = Blueprint("bank_reconciliation", __name__)
@@ -16,6 +18,38 @@ def _require_admin():
         flash(_("Access denied"), "error")
         return False
     return True
+
+
+def _flash_csv_notes(notes):
+    """Say which lines of the file were left out, and which values it leaves open."""
+
+    def shown(values, separator=", "):
+        # Flash messages travel in the session cookie, so keep them short
+        return separator.join([str(value) for value in values[:10]] + ["…"] * (len(values) > 10))
+
+    if notes["skipped"]:
+        message = _(
+            "Not imported, date or amount not readable: %(count)s (line %(lines)s)",
+            count=len(notes["skipped"]),
+            lines=shown(notes["skipped"]),
+        )
+        flash(message, "warning")
+    if notes["amounts"]:
+        message = _(
+            "Please check these amounts, the file leaves a doubt: %(amounts)s (line %(lines)s)",
+            amounts=shown([f"{written[:20]} = {read:.2f}" for _line, written, read in notes["amounts"]], "; "),
+            lines=shown([line for line, _written, _read in notes["amounts"]]),
+        )
+        flash(message, "warning")
+    if notes["dates"]:
+        written, read = notes["dates"][0]
+        message = _(
+            "%(date)s can mean day/month or month/day, and nothing in the file settles it. "
+            "The day was read first: %(read)s",
+            date=written[:10],
+            read=read,
+        )
+        flash(message, "warning")
 
 
 @bank_reconciliation_bp.route("/payments/reconciliation", methods=["GET"])
@@ -61,7 +95,7 @@ def reconciliation_upload():
     try:
         content = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        content = raw.decode("latin-1")
+        content = raw.decode("cp1252", errors="replace")  # latin-1 has no euro sign
 
     service = BankReconciliationService()
     filename = (upload.filename or "").lower()
@@ -69,7 +103,9 @@ def reconciliation_upload():
         if filename.endswith(".xml") or content.lstrip().startswith("<?xml") or "<Document" in content[:500]:
             parsed = service.parse_camt053(content, account_label=account_label)
         else:
-            parsed = service.parse_csv(content, account_label=account_label)
+            currency = settings_currency(Settings.get_settings())
+            parsed, notes = service.read_csv(content, account_label=account_label, default_currency=currency)
+            _flash_csv_notes(notes)
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("bank_reconciliation.reconciliation_upload"))
