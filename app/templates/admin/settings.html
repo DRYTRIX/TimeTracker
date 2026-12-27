@@ -427,6 +427,11 @@
                         <input type="text" name="company_bic" id="company_bic" value="{{ getattr(settings, 'company_bic', '') or '' }}" class="form-input" placeholder="BKAUATWW">
                     </div>
                     <div class="md:col-span-2">
+                        <label for="company_nano_address" class="form-label">{{ _('Nano (XNO) address (optional)') }}</label>
+                        <input type="text" name="company_nano_address" id="company_nano_address" value="{{ getattr(settings, 'company_nano_address', '') or '' }}" class="form-input" maxlength="65" spellcheck="false" autocomplete="off" placeholder="nano_1...">
+                        <p class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Used by a PDF layout QR code element with mode "nano": a nano: payment link with the amount filled in for XNO invoices.') }}</p>
+                    </div>
+                    <div class="md:col-span-2">
                         <label for="company_bank_info" class="form-label">Bank Information (optional, free text)</label>
                         <textarea name="company_bank_info" id="company_bank_info" rows="3" class="form-input">{{ settings.company_bank_info }}</textarea>
                     </div>
@@ -864,6 +869,7 @@
                             <option value="cheaperinference" {% if ai_config.provider == 'cheaperinference' %}selected{% endif %}>Cheaper Inference</option>
                             <option value="infer" {% if ai_config.provider == 'infer' %}selected{% endif %}>Infer</option>
                             <option value="martllm" {% if ai_config.provider == 'martllm' %}selected{% endif %}>MartLLM</option>
+                            <option value="anubisrouter" {% if ai_config.provider == 'anubisrouter' %}selected{% endif %}>Anubis Router</option>
                             <option value="litellm" {% if ai_config.provider == 'litellm' %}selected{% endif %}>LiteLLM</option>
                             <option value="openai_compatible" {% if ai_config.provider == 'openai_compatible' %}selected{% endif %}>{{ _('Custom OpenAI-compatible') }}</option>
                         </select>
@@ -1293,6 +1299,7 @@ document.addEventListener('DOMContentLoaded', function() {
         cheaperinference: { base_url: 'https://api.cheaperinference.com', models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o-mini'], default_model: 'gpt-4.1-mini' },
         infer: { base_url: 'https://infer.flow7.org', models: ['infer/claude-opus-5-5:low-cost', 'infer/gpt-6.3-astra:low-cost', 'infer/grok-4.7:low-cost'], default_model: 'infer/claude-opus-5-5:low-cost' },
         martllm: { base_url: 'https://api.martllm.com', models: ['deepseek/deepseek-v4.1-flash', 'deepseek/deepseek-v4-pro', 'z-ai/glm-5.3', 'google/gemini-3-6-flash'], default_model: 'deepseek/deepseek-v4.1-flash' },
+        anubisrouter: { base_url: 'https://api.anubisrouter.com', models: ['deepseek/deepseek-v4.1-flash', 'z-ai/glm-5.3-flash', 'x-ai/grok-4.7', 'deepseek/deepseek-v4.1-flash-1017-abliterated'], default_model: 'deepseek/deepseek-v4.1-flash' },
         litellm: { base_url: '', models: ['openai/gpt-4o-mini', 'anthropic/claude-sonnet-4-5', 'gemini/gemini-2.0-flash', 'bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0', 'ollama/llama3.1'], default_model: '', sdk: true },
         openai_compatible: { base_url: '', models: [], default_model: '' }
     };
