@@ -3,6 +3,7 @@
 from typing import Set, Tuple
 
 from flask_login import current_user
+from sqlalchemy import and_, or_
 
 
 def get_allowed_client_ids(user=None):
@@ -107,6 +108,33 @@ def get_active_projects_for_user(user, *, status="active"):
     if scope is not None:
         query = query.filter(scope)
     return query.all()
+
+
+def client_options(user, include_id=None):
+    """Clients to offer in a form: active ones the user may see, by name.
+
+    *include_id* is the client the edited record already has. It stays in the list even when it is
+    archived or out of reach, so that saving the form does not clear it.
+    """
+    from app.models import Client
+
+    return _options(Client, apply_client_scope_to_model(Client, user), include_id)
+
+
+def project_options(user, include_id=None):
+    """Projects to offer in a form; see :func:`client_options`."""
+    from app.models import Project
+
+    return _options(Project, apply_project_scope_to_model(Project, user), include_id)
+
+
+def _options(model, scope, include_id):
+    offered = model.status == "active"
+    if scope is not None:
+        offered = and_(offered, scope)
+    if include_id:
+        offered = or_(offered, model.id == include_id)
+    return model.query.filter(offered).order_by(model.name).all()
 
 
 def get_accessible_project_and_client_ids_for_user(user_id: int) -> Tuple[Set[int], Set[int]]:

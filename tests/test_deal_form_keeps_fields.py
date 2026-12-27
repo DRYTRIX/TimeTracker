@@ -246,7 +246,7 @@ def test_values_missing_from_the_lists_are_marked_and_offered_for_this_deal_only
     quote_id = _quote(client_id, user, status="accepted")
     fields = dict(client_id=client_id, contact_id=contact_id, related_quote_id=quote_id)
     deal_id = _deal(user, value=0, currency_code="CHF", stage="demo_booked", **fields)
-    active_id = _client("Active Shop")
+    active_id = _client("Active Shop", created_by=user.id)
     sent_id = _quote(active_id, user, "Q-2")
     other_id = _deal(user, client_id=active_id, contact_id=_contact(active_id, user, "Bo"), related_quote_id=sent_id)
 
@@ -302,7 +302,7 @@ def test_fields_can_be_cleared_on_purpose(editor, user):
 
 def test_fields_can_be_changed_on_purpose(editor, user):
     deal_id = _deal_with_old_values(user)
-    client_id = _client("New Shop")
+    client_id = _client("New Shop", created_by=user.id)
     quote_id = _quote(client_id, user, "Q-2")
     before = _stored(deal_id)
 
@@ -352,3 +352,17 @@ def test_new_deal_starts_as_before(authenticated_client, user):
         created_by=user.id,
         owner_id=user.id,
     )
+
+
+def test_owner_cannot_move_a_deal_to_a_client_they_may_not_see(client, user):
+    deal_id = _deal(user)
+    before = _stored(deal_id)
+    foreign_id = _client("Foreign Secret")
+    _login(client, user)
+    assert b"Foreign Secret" not in client.get(f"/deals/{deal_id}/edit").data
+    assert b"Foreign Secret" not in client.get("/deals/create").data
+
+    response = client.post(f"/deals/{deal_id}/edit", data={"name": "Shop", "client_id": foreign_id})
+
+    assert response.headers["Location"].endswith(f"/deals/{deal_id}/edit")
+    assert _stored(deal_id) == before
