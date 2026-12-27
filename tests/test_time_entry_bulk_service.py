@@ -209,6 +209,7 @@ def test_bulk_set_project_and_task(app, user, project, task, test_client):
         name="Other Bulk Project",
         client_id=test_client.id,
         description="bulk move target",
+        created_by=user.id,
         billable=True,
     )
     db.session.add(other)
@@ -248,7 +249,9 @@ def test_bulk_set_project_and_task(app, user, project, task, test_client):
 def test_bulk_set_project_skips_invoiced(app, user, project, test_client):
     from app.models import Project
 
-    other = Project(name="Paid Skip Project", client_id=test_client.id, description="x", billable=True)
+    other = Project(
+        name="Paid Skip Project", client_id=test_client.id, description="x", billable=True, created_by=user.id
+    )
     db.session.add(other)
     db.session.commit()
     paid_entry = _completed_entry(user, project, paid=True)

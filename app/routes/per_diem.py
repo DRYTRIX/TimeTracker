@@ -492,7 +492,11 @@ def edit_per_diem(per_diem_id):
         from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
 
         if deny_if_cannot_assign_time_entry(
-            current_user.id, project_id=next_project_id, client_id=next_client_id, is_admin=current_user.is_admin
+            current_user.id,
+            # Saving the record with the target it already has is always fine.
+            project_id=next_project_id if next_project_id != per_diem.project_id else None,
+            client_id=next_client_id if next_client_id != per_diem.client_id else None,
+            is_admin=current_user.is_admin,
         ):
             flash(_("You do not have access to the selected project or client."), "error")
             return redirect(url_for("per_diem.edit_per_diem", per_diem_id=per_diem_id))

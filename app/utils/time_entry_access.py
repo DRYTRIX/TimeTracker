@@ -34,23 +34,21 @@ def deny_if_cannot_assign_time_entry(
 
 
 def filter_time_entries_for_invoicing(user, entries):
-    """Keep only time entries the invoice caller is allowed to bill."""
+    """Keep only time entries the invoice caller is allowed to bill.
+
+    Access to the project decides, as in the web flow: whoever may invoice a project bills
+    everybody's hours on it. Leaving a colleague's hours out would under-bill without a word.
+    """
     from app.utils.scope_filter import user_can_access_client, user_can_access_project
 
     if not user:
         return []
-    can_view_all = bool(
-        getattr(user, "is_admin", False)
-        or (callable(getattr(user, "has_permission", None)) and user.has_permission("view_all_time_entries"))
-    )
     visible = []
     for entry in entries:
         if entry.project_id and not user_can_access_project(user, entry.project_id):
             continue
         client_id = getattr(entry, "client_id", None)
         if not entry.project_id and client_id and not user_can_access_client(user, client_id):
-            continue
-        if not can_view_all and entry.user_id != user.id:
             continue
         visible.append(entry)
     return visible

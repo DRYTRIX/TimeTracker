@@ -47,11 +47,17 @@ def test_get_accessible_project_and_client_ids_for_user_via_time_entries(db_sess
     client = Client(name="Acme")
     db_session.add(client)
     db_session.commit()
-    project = Project(name="P1", client_id=client.id, status="active")
-    db_session.add(project)
+    from tests.conftest import _assign_role_to_user
+
+    _assign_role_to_user(user, "user")
+    project = Project(name="P1", client_id=client.id, status="active", created_by=user.id)
+    foreign = Project(name="P2", client_id=client.id, status="active")
+    db_session.add_all([project, foreign])
     db_session.commit()
 
     repo = TimeEntryRepository()
+    # Time on a project the user may not see does not open it (GHSA-9h49-q9gg-6vmm)
+    repo.create_manual_entry(user_id=user.id, project_id=foreign.id, start_time=datetime.now(), end_time=datetime.now())
     repo.create_manual_entry(
         user_id=user.id,
         project_id=project.id,

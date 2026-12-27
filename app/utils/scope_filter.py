@@ -131,13 +131,15 @@ def get_accessible_project_and_client_ids_for_user(user_id: int) -> Tuple[Set[in
         .all()
     )
     task_project_ids = {r[0] for r in task_project_rows}
-    all_accessible_project_ids = user_project_ids | task_project_ids
-    # Time entries alone are not proof of access: keep only projects the user may already see.
+    # A user's own time entries are not proof of access, so those count only for projects the
+    # user may see. A task assignment is, except for users limited to their clients.
     user = User.query.get(user_id)
     allowed = get_allowed_project_ids(user) if user else []
     if allowed is not None:
-        allowed_set = set(allowed)
-        all_accessible_project_ids &= allowed_set
+        user_project_ids &= set(allowed)
+        if user is None or user.is_scope_restricted or user.is_client_portal_user:
+            task_project_ids &= set(allowed)
+    all_accessible_project_ids = user_project_ids | task_project_ids
     if not all_accessible_project_ids:
         return set(), set()
     client_rows = (

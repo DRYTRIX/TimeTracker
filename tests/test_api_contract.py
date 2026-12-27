@@ -24,6 +24,9 @@ def contract_user_id(app):
         user.is_active = True
         db.session.add(user)
         db.session.commit()
+        from tests.conftest import grant_permissions
+
+        grant_permissions(user, "create_projects")
         return int(user.id)
 
 

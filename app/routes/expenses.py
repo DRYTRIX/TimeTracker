@@ -655,7 +655,11 @@ def edit_expense(expense_id):
         from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
 
         denied = deny_if_cannot_assign_time_entry(
-            current_user.id, project_id=next_project_id, client_id=next_client_id, is_admin=current_user.is_admin
+            current_user.id,
+            # Saving the record with the target it already has is always fine.
+            project_id=next_project_id if next_project_id != expense.project_id else None,
+            client_id=next_client_id if next_client_id != expense.client_id else None,
+            is_admin=current_user.is_admin,
         )
         if denied:
             flash(_("You do not have access to the selected project or client."), "error")

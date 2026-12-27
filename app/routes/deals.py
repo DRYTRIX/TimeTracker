@@ -422,7 +422,7 @@ def edit_deal(deal_id):
 
             deal.name = request.form.get("name", "").strip()
             next_client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
-            if next_client_id:
+            if next_client_id and next_client_id != deal.client_id:
                 from app.utils.scope_filter import user_can_access_client
 
                 if not user_can_access_client(current_user, next_client_id):

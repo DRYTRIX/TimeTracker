@@ -283,14 +283,12 @@ def create_invoice_from_time_entries():
     issue_dt = _parse_date(data.get("issue_date")) if data.get("issue_date") else None
     due_dt = _parse_date(data.get("due_date")) if data.get("due_date") else None
     from app.models import Project
-    from app.utils.scope_filter import user_can_access_client, user_can_access_project
+    from app.utils.scope_filter import user_can_access_project
 
     project = Project.query.get(int(project_id))
     if not project:
         return error_response("Invalid project", status_code=400)
     if not user_can_access_project(g.api_user, project.id):
-        return error_response("Permission denied", status_code=403)
-    if project.client_id and not user_can_access_client(g.api_user, project.client_id):
         return error_response("Permission denied", status_code=403)
     result = _invoice_service().create_invoice_from_time_entries(
         project_id=int(project_id),

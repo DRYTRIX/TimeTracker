@@ -847,7 +847,8 @@ class TimeTrackingService:
                 return {"success": False, "message": "Invalid project", "error": "invalid_project"}
             from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
 
-            denied = deny_if_cannot_assign_time_entry(user_id, project_id=project_id, is_admin=is_admin)
+            changed_project_id = project_id if project_id != entry.project_id else None
+            denied = deny_if_cannot_assign_time_entry(user_id, project_id=changed_project_id, is_admin=is_admin)
             if denied:
                 return denied
             entry.project_id = project_id
@@ -864,7 +865,8 @@ class TimeTrackingService:
                 return {"success": False, "message": "Invalid client", "error": "invalid_client"}
             from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
 
-            denied = deny_if_cannot_assign_time_entry(user_id, client_id=client_id, is_admin=is_admin)
+            changed_client_id = client_id if client_id != entry.client_id else None
+            denied = deny_if_cannot_assign_time_entry(user_id, client_id=changed_client_id, is_admin=is_admin)
             if denied:
                 return denied
             entry.client_id = client_id

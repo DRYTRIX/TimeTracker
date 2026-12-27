@@ -52,7 +52,7 @@ def acme(app, user, admin_user):
     beta = Client(name="Beta")
     db.session.add_all([acme, beta])
     db.session.flush()
-    site = Project(name="Site", client_id=acme.id, hourly_rate=100)
+    site = Project(name="Site", client_id=acme.id, hourly_rate=100, created_by=user.id)
     other = Project(name="App", client_id=beta.id, hourly_rate=100)
     db.session.add_all([site, other])
     db.session.commit()

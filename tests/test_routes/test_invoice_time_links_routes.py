@@ -611,7 +611,7 @@ def test_moving_a_task_keeps_its_invoiced_entries_on_the_old_project(client, use
     db.session.commit()
     inv = _invoice(billing, user, "INV-LINK-TASK")
     InvoiceService().add_time_entries_to_invoice(inv.id, user.id, [billed.id], replace_existing=True)
-    new_project = ProjectFactory(name="New Home", client_id=billing["client"].id)
+    new_project = ProjectFactory(name="New Home", client_id=billing["client"].id, created_by=user.id)
     db.session.commit()
 
     _login(client, user)
