@@ -1,0 +1,9 @@
+{# Stays on the page; the toasts with the same messages close by themselves #}
+{% set notes = get_flashed_messages(category_filter=['warning']) %}
+{% if notes %}
+<ul id="import-notes" role="status" class="mb-4 p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200 text-sm space-y-1">
+    {% for note in notes %}
+    <li>{{ note }}</li>
+    {% endfor %}
+</ul>
+{% endif %}

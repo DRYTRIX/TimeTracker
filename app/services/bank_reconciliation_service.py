@@ -7,9 +7,10 @@ import io
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import defusedxml.ElementTree as ET
+from babel.numbers import get_currency_precision, get_currency_symbol
 
 from app import db
 from app.models import Invoice, Settings
@@ -25,32 +26,63 @@ _CAMT_DATE_TAGS = ("BookgDt", "ValDt")
 _CAMT_REF_TAGS = ("EndToEndId", "AcctSvcrRef", "TxId", "MndtId", "Ref")
 _CAMT_NAME_TAGS = ("Nm",)
 
+_CSV_DELIMITERS = ",;\t"
+_DAY_MONTH_YEAR = re.compile(r"(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?!\d)")
+# What stands around the number: a sign, a currency sign or code
+_CSV_AMOUNT = re.compile(r"([^\d.,]*)([\d.,]+(?:[eE][+-]?\d+)?)([^\d.,]*)")
+_AMOUNT_SIGNS = {"": 1, "+": 1, "-": -1, "()": -1}
+
 
 class BankReconciliationService:
     """Import CAMT.053 / CSV bank lines and reconcile to invoices."""
 
-    def parse_csv(
+    def parse_csv(self, content: str, *, account_label: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Parse CSV with date, amount, reference, counterparty columns (flexible headers)."""
+        return self.read_csv(content, account_label=account_label)[0]
+
+    def read_csv(
         self,
         content: str,
         *,
         account_label: Optional[str] = None,
-        delimiter: str = ",",
-    ) -> List[Dict[str, Any]]:
-        """Parse CSV with date, amount, reference, counterparty columns (flexible headers)."""
-        reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
-        if not reader.fieldnames:
-            return []
+        default_currency: Optional[str] = None,
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, List[Any]]]:
+        """Return the rows of a CSV statement and what the user should know about them.
 
-        field_map = self._map_csv_headers(reader.fieldnames)
+        ``skipped``: numbers of the lines without a readable date or amount. ``amounts`` (line, written,
+        read) and ``dates`` (written, read): values that nothing in the file settles.
+        """
+        notes: Dict[str, List[Any]] = {"skipped": [], "amounts": [], "dates": []}
+        for delimiter in _CSV_DELIMITERS:
+            reader = csv.DictReader(io.StringIO(content), delimiter=delimiter)
+            field_map = self._map_csv_headers(reader.fieldnames or [])
+            if "date" in field_map and "amount" in field_map:
+                break
+        else:
+            return [], notes
+
+        lines = [(reader.line_num, raw) for raw in reader if any(raw.values())]
+        # Clear values settle the unclear ones: 14/03/2026 the date 03/04/2026, 20.50 the amount 1,500
+        date_readings = [self._date_readings(raw[field_map["date"]]) for _, raw in lines]
+        orders = {next(iter(readings)) for readings in date_readings if len(readings) == 1}
+        decimal_signs = {self._decimal_sign(raw[field_map["amount"]]) for _, raw in lines} - {None}
+
         rows: List[Dict[str, Any]] = []
-        for raw in reader:
-            booking = self._parse_date(raw.get(field_map.get("date") or "") if field_map.get("date") else None)
-            amount = self._parse_amount(raw.get(field_map.get("amount") or "") if field_map.get("amount") else None)
+        for (line, raw), readings in zip(lines, date_readings):
+            written_date, written_amount = raw[field_map["date"]], raw[field_map["amount"]]
+            currency = normalize_currency_code(raw.get(field_map["currency"])) if field_map.get("currency") else None
+            booking = self._parse_date(written_date, day_first=orders != {False})
+            amount, settled = self._read_amount(written_amount, decimal_signs, currency or default_currency)
             if booking is None or amount is None:
+                notes["skipped"].append(line)
                 continue
+            # More fields than headings: perhaps 1,500 without quotes
+            if not settled or any(raw.get(None) or []):
+                notes["amounts"].append((line, written_amount.strip(), amount))
+            if len(orders) != 1 and len(set(readings.values())) > 1:
+                notes["dates"].append((written_date.strip(), booking))
             reference = (raw.get(field_map["reference"]) or "").strip() if field_map.get("reference") else ""
             counterparty = (raw.get(field_map["counterparty"]) or "").strip() if field_map.get("counterparty") else ""
-            currency = normalize_currency_code(raw.get(field_map["currency"])) if field_map.get("currency") else None
             rows.append(
                 {
                     "account_label": account_label,
@@ -62,7 +94,7 @@ class BankReconciliationService:
                     "raw_payload": dict(raw),
                 }
             )
-        return rows
+        return rows, notes
 
     def parse_camt053(
         self,
@@ -321,11 +353,31 @@ class BankReconciliationService:
         return mapping
 
     @staticmethod
-    def _parse_date(value: Optional[str]) -> Optional[date]:
+    def _date_readings(value: Optional[str]) -> Dict[bool, date]:
+        """The possible readings of 03/04/2026: {True: day first, False: month first}."""
+        match = _DAY_MONTH_YEAR.match((value or "").strip())
+        if not match:
+            return {}
+        first, separator, second, year = match.groups()
+        readings = {}
+        for day_first, day, month in ((True, first, second), (False, second, first)):
+            try:
+                readings[day_first] = date(int(year), int(month), int(day))
+            except ValueError:
+                continue
+        if separator == "." and True in readings:  # 03.04.2026 always has the day first
+            return {True: readings[True]}
+        return readings
+
+    @classmethod
+    def _parse_date(cls, value: Optional[str], day_first: bool = True) -> Optional[date]:
         if not value:
             return None
+        readings = cls._date_readings(value)
+        if readings:
+            return readings.get(day_first) or readings[not day_first]
         text = str(value).strip()
-        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%m/%d/%Y", "%Y%m%d"):
+        for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d", "%Y%m%d"):
             try:
                 return datetime.strptime(text[:10] if len(text) >= 8 else text, fmt).date()
             except ValueError:
@@ -336,14 +388,56 @@ class BankReconciliationService:
             return None
 
     @staticmethod
-    def _parse_amount(value: Optional[str]) -> Optional[Decimal]:
-        if value is None or str(value).strip() == "":
+    def _split_amount(value: Optional[str]) -> Tuple[str, str, str]:
+        """Split "-€1'250.00" into sign, number and currency ("-", "1250.00", "€"); no number if it is unclear."""
+        # split() also knows the no-break spaces
+        text = re.sub("['\u2019]", "", "".join((value or "").split())).replace("\u2212", "-")
+        match = _CSV_AMOUNT.fullmatch(text)
+        if not match:
+            return "", "", ""
+        around = match[1] + match[3]
+        return re.sub(r"[^()+-]", "", around), match[2], re.sub(r"[()+-]", "", around).upper()
+
+    @classmethod
+    def _decimal_sign(cls, value: Optional[str]) -> Optional[str]:
+        """The decimal sign of an amount that shows it by itself: "." for 20.50 and 1,234,567, None for 1,500."""
+        number = cls._split_amount(value)[1]
+        last = max(number.rfind("."), number.rfind(","))
+        if last < 0:
             return None
-        text = str(value).strip().replace(" ", "").replace(",", ".")
-        # Handle European "1.234,56" already partially normalized; strip extra dots
-        if text.count(".") > 1:
-            text = text.replace(".", "", text.count(".") - 1)
+        head, sign, tail = number[:last], number[last], number[last + 1 :]
+        other = "," if sign == "." else "."
+        if other in head or not re.fullmatch(r"\d{3}", tail):
+            return sign
+        if sign in head:
+            return other
+        return None if 1 <= len(head) <= 3 and not head.startswith("0") else sign
+
+    @classmethod
+    def _read_amount(
+        cls, value: Optional[str], decimal_signs: Set[str], currency: Optional[str]
+    ) -> Tuple[Optional[Decimal], bool]:
+        """The amount, or None, and whether the file settles it. ``decimal_signs``: those seen in the file."""
+        sign, number, mark = cls._split_amount(value)
+        if mark and mark != currency:
+            symbol = get_currency_symbol(currency, "en") if currency else ""
+            if mark not in (symbol, re.sub(r"\w", "", symbol)):  # "CA$" or "$" for CAD
+                return None, True
+        decimal_sign, settled = cls._decimal_sign(value), True
+        if decimal_sign is None and re.search("[.,]", number):
+            # Three digits after the only sign. If the file does not settle it: 1,500 thousands, 1.500 decimals
+            separator, other = (",", ".") if "," in number else (".", ",")
+            three_decimals = bool(currency) and get_currency_precision(currency) == 3
+            decimals = decimal_signs == {separator} or (
+                decimal_signs != {other} and (separator == "." or three_decimals)
+            )
+            decimal_sign = separator if decimals else other
+            settled = decimal_signs == {other} or (three_decimals and decimal_signs == {separator})
+        whole, cents = number, ""
+        if decimal_sign and decimal_sign in number:
+            whole, _, cents = number.rpartition(decimal_sign)
         try:
-            return Decimal(text)
-        except (InvalidOperation, ValueError):
-            return None
+            amount = Decimal(re.sub("[.,]", "", whole) + ("." + cents if cents else ""))
+            return _AMOUNT_SIGNS[sign] * amount, settled
+        except (InvalidOperation, KeyError):
+            return None, True

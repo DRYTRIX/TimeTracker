@@ -103,6 +103,7 @@ class Settings(db.Model):
     company_country = db.Column(db.String(2), default="", nullable=True)  # ISO 3166-1 alpha-2
     company_iban = db.Column(db.String(34), default="", nullable=True)
     company_bic = db.Column(db.String(11), default="", nullable=True)
+    company_nano_address = db.Column(db.String(65), default="", nullable=True)  # Nano (XNO) payment address
     # Italian FatturaPA / SDI company fields
     company_codice_fiscale = db.Column(db.String(16), default="", nullable=True)
     company_regime_fiscale = db.Column(db.String(4), default="RF01", nullable=True)
@@ -335,6 +336,7 @@ class Settings(db.Model):
         self.company_country = kwargs.get("company_country", "")
         self.company_iban = kwargs.get("company_iban", "")
         self.company_bic = kwargs.get("company_bic", "")
+        self.company_nano_address = kwargs.get("company_nano_address", "")
         self.company_codice_fiscale = kwargs.get("company_codice_fiscale", "")
         self.company_regime_fiscale = kwargs.get("company_regime_fiscale", "RF01")
         self.company_provincia = kwargs.get("company_provincia", "")
@@ -705,6 +707,7 @@ class Settings(db.Model):
             "company_country": getattr(self, "company_country", "") or "",
             "company_iban": getattr(self, "company_iban", "") or "",
             "company_bic": getattr(self, "company_bic", "") or "",
+            "company_nano_address": getattr(self, "company_nano_address", "") or "",
             "company_codice_fiscale": getattr(self, "company_codice_fiscale", "") or "",
             "company_regime_fiscale": getattr(self, "company_regime_fiscale", "") or "RF01",
             "company_provincia": getattr(self, "company_provincia", "") or "",

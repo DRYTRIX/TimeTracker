@@ -38340,3 +38340,26 @@ msgstr "Money out"
 #: app/templates/payments/reconciliation_upload.html:29
 msgid "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."
 msgstr "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."
+
+#: app/routes/bank_reconciliation.py:32
+#, python-format
+msgid "Not imported, date or amount not readable: %(count)s (line %(lines)s)"
+msgstr "Not imported, date or amount not readable: %(count)s (line %(lines)s)"
+
+#: app/routes/bank_reconciliation.py:39
+#, python-format
+msgid ""
+"Please check these amounts, the file leaves a doubt: %(amounts)s (line "
+"%(lines)s)"
+msgstr ""
+"Please check these amounts, the file leaves a doubt: %(amounts)s (line "
+"%(lines)s)"
+
+#: app/routes/bank_reconciliation.py:47
+#, python-format
+msgid ""
+"%(date)s can mean day/month or month/day, and nothing in the file settles"
+" it. The day was read first: %(read)s"
+msgstr ""
+"%(date)s can mean day/month or month/day, and nothing in the file settles"
+" it. The day was read first: %(read)s"
