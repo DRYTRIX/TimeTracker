@@ -1,5 +1,11 @@
 # Internationalization Audit Report
 
+> **Historical audit — not a current backlog.** The findings, counts, and line
+> numbers below reflect an earlier code snapshot and have not been revalidated.
+> For example, the listed `admin.py` flash messages now use the `_()` translation
+> wrapper. Check the current source before treating any entry as an open issue.
+> See [Contributing translations](../CONTRIBUTING_TRANSLATIONS.md) for current guidance.
+
 Total issues found: 387
 
 ## Files with Issues: 54

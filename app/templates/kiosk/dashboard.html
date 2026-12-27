@@ -361,7 +361,7 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
             {% for item in recent_items %}
-                <button class="bg-gray-50 dark:bg-gray-900/50 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 text-left hover:border-primary hover:shadow-md transition-all group" onclick="lookupItem({{ item.id }}, '{{ item.barcode or item.sku }}')">
+                <button class="bg-gray-50 dark:bg-gray-900/50 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 text-left hover:border-primary hover:shadow-md transition-all group" onclick="lookupItem({{ item.id }}, {{ (item.barcode or item.sku) | tojson | forceescape }})">
                     <div class="font-semibold text-gray-900 dark:text-white mb-1.5 truncate group-hover:text-primary transition-colors text-sm">{{ item.name }}</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">{{ item.sku }}</div>
                 </button>

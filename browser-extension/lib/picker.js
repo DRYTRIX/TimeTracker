@@ -3,6 +3,8 @@
  * Mirrors app/static/searchable-select.js behaviour without depending on the web app.
  */
 
+import { messages } from './messages.js';
+
 /**
  * @param {HTMLSelectElement} select
  * @param {{
@@ -25,7 +27,6 @@ export function enhanceSelect(select, options = {}) {
     options.canCreate != null
       ? options.canCreate
       : select.getAttribute('data-can-create') === '1';
-  const createLabels = { client: 'Create client', project: 'Create project', task: 'Create task' };
 
   select.dataset.pickerEnhanced = '1';
   select.classList.add('sr-only');
@@ -41,7 +42,7 @@ export function enhanceSelect(select, options = {}) {
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-expanded', 'false');
-  input.placeholder = options.placeholder || select.getAttribute('data-search-placeholder') || 'Type to search…';
+  input.placeholder = options.placeholder || select.getAttribute('data-search-placeholder') || messages.search;
 
   const list = document.createElement('ul');
   list.className = 'tt-picker-list hidden';
@@ -95,7 +96,7 @@ export function enhanceSelect(select, options = {}) {
     if (!filtered.length && !(canCreate && q)) {
       const empty = document.createElement('li');
       empty.className = 'tt-picker-empty';
-      empty.textContent = 'No matches';
+      empty.textContent = messages.noMatches;
       list.appendChild(empty);
     }
 
@@ -103,7 +104,7 @@ export function enhanceSelect(select, options = {}) {
       const li = document.createElement('li');
       li.className = 'tt-picker-option';
       li.setAttribute('role', 'option');
-      li.textContent = o.label || '(empty)';
+      li.textContent = o.label || messages.empty;
       if (o.value === select.value) li.classList.add('is-selected');
       li.addEventListener('mousedown', (e) => {
         e.preventDefault();
@@ -120,13 +121,13 @@ export function enhanceSelect(select, options = {}) {
         if (!guardOk) {
           const hint = document.createElement('li');
           hint.className = 'tt-picker-hint';
-          hint.textContent = options.canCreateGuardHint || 'Not available';
+          hint.textContent = options.canCreateGuardHint || messages.unavailable;
           list.appendChild(hint);
         } else {
           const createLi = document.createElement('li');
           createLi.className = 'tt-picker-create';
           createLi.setAttribute('role', 'option');
-          createLi.textContent = `${createLabels[kind] || 'Create'} “${query.trim()}”`;
+          createLi.textContent = messages.create(kind, query.trim());
           createLi.addEventListener('mousedown', (e) => {
             e.preventDefault();
             closeList();

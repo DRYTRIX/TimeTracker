@@ -3,10 +3,10 @@ Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
 Flask-Migrate==4.1.0
 Flask-Login==0.6.3
-Flask-SocketIO==5.7.2
+Flask-SocketIO==5.7.3
 
 # OAuth / OIDC
-Authlib==1.9.11
+Authlib==1.9.12
 PyJWT==2.15.1
 
 # SAML 2.0 SSO (requires xmlsec system libs — see Dockerfile / docs/design/SAML_SCIM.md)
@@ -52,7 +52,7 @@ WeasyPrint==70.0
 pydyf==0.13.0
 Pillow==13.0.0
 reportlab==5.1.3
-pikepdf>=10.18.4
+pikepdf>=10.18.5
 
 # Background tasks
 APScheduler==3.11.3
@@ -77,16 +77,16 @@ pyotp==2.12.5
 # Analytics and Monitoring
 python-json-logger==4.2.0
 sentry-sdk==3.1.0
-prometheus-client==0.26.0
+prometheus-client==0.27.0
 
 # OpenTelemetry (OTLP traces + metrics; aligns instrumentation 0.66b1 with SDK 1.45)
-opentelemetry-api==1.46.1
-opentelemetry-sdk==1.46.1
-opentelemetry-exporter-otlp-proto-http==1.46.1
-opentelemetry-instrumentation==0.67b1
-opentelemetry-instrumentation-flask==0.67b1
-opentelemetry-instrumentation-sqlalchemy==0.67b1
-opentelemetry-semantic-conventions==0.67b1
+opentelemetry-api==1.46.2
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
+opentelemetry-instrumentation==0.67b2
+opentelemetry-instrumentation-flask==0.67b2
+opentelemetry-instrumentation-sqlalchemy==0.67b2
+opentelemetry-semantic-conventions==0.67b2
 
 # API Documentation
 flask-swagger-ui==5.36.0
@@ -97,18 +97,18 @@ marshmallow==4.4.0
 pytesseract==0.3.13
 
 # Payment Gateway Integration
-stripe==17.1.0
+stripe==17.2.0
 
 # Calendar Integration
 google-api-python-client==2.204.1
 google-auth-httplib2==0.4.4
-google-auth-oauthlib==1.5.0
+google-auth-oauthlib==1.6.0
 icalendar==7.3.3
 
 # Redis for caching
-redis==8.2.0
+redis==8.2.1
 hiredis==3.5.0
 
 # LiteLLM SDK for the AI helper's "litellm" provider (Bedrock, Vertex, Azure, ... by model string)
 # litellm>=1.98 needs boto3, whose botocore caps python-dateutil<3, so 1.97.x is the line that resolves here.
-litellm>=1.97.0,<1.98.0
+litellm>=1.114.1,<1.115.0

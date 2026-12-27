@@ -1,0 +1,10 @@
+<svg width="512" height="512" viewBox="80 80 352 352" xmlns="http://www.w3.org/2000/svg">
+  <title>TimeTracker</title>
+  <g fill="#1B4D89">
+    <rect x="96" y="104" width="96" height="88" rx="22"/>
+    <rect x="208" y="104" width="96" height="88" rx="22"/>
+    <rect x="320" y="104" width="96" height="88" rx="22"/>
+    <rect x="208" y="208" width="96" height="88" rx="22"/>
+  </g>
+  <rect x="208" y="312" width="96" height="96" rx="22" fill="#C2410C"/>
+</svg>

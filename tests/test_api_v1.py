@@ -88,6 +88,9 @@ def test_user(app):
     if user_role:
         user.roles.append(user_role)
     db.session.commit()
+    from tests.conftest import grant_permissions
+
+    grant_permissions(user, "create_projects", "create_clients")
     # Re-query to avoid relying on possibly expired instance state
     uid = db.session.query(User.id).filter_by(username="testuser").scalar()
     return int(uid)

@@ -22,7 +22,7 @@
 <!-- Budget Status Cards -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
     <!-- Total Budget -->
-    <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-6 rounded-lg shadow-lg animated-card text-white">
+    <div class="bg-gradient-to-br from-primary-500 to-primary-700 p-6 rounded-lg shadow-lg animated-card text-white">
         <div class="flex items-center justify-between mb-2">
             <i class="fas fa-wallet fa-2x opacity-80"></i>
         </div>
@@ -70,6 +70,14 @@
         <p class="text-sm opacity-90">{{ _('Status') }}</p>
     </div>
 </div>
+
+{% if budget_status.costs_not_counted %}
+<p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-6">
+    <i class="fas fa-info-circle mr-1"></i>
+    {{ _('Project costs in other currencies are not included:') }}
+    {% for code, amount in budget_status.costs_not_counted.items() %}{% if not loop.first %} + {% endif %}{{ code }} {{ "{:,.2f}".format(amount) }}{% endfor %}
+</p>
+{% endif %}
 
 <!-- Burn Rate & Completion Estimate -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">

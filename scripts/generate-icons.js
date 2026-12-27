@@ -3,7 +3,9 @@
 /**
  * Icon Generation Script for TimeTracker
  *
- * This script generates all required icon formats from the SVG logo.
+ * Generates the web, desktop and browser-extension icons from the SVG logo.
+ * The mobile and install (PWA) icons come from generate-mobile-icon.py and
+ * generate_pwa_icons.py, which need no Node.
  * Requires: sharp, png-to-ico (npm install sharp png-to-ico)
  *
  * Usage: node scripts/generate-icons.js
@@ -25,11 +27,19 @@ try {
 }
 
 const logoPath = path.join(__dirname, '../app/static/images/timetracker-logo.svg');
+// Drawn on a 16-pixel grid, for sizes where the full logo would blur.
+const smallLogoPath = path.join(__dirname, '../app/static/images/favicon.svg');
+const wordmarkPath = path.join(__dirname, '../app/static/images/timetracker-logo-horizontal.svg');
+const SMALL_MAX = 32;
+const BRAND = '#1B4D89';
+const RUNNING = '#C2410C';
 const outputDir = path.join(__dirname, '../app/static/images');
 const desktopAssetsDir = path.join(__dirname, '../desktop/assets');
 
+const extensionIconsDir = path.join(__dirname, '../browser-extension/icons');
+
 // Ensure output directories exist
-[outputDir, desktopAssetsDir].forEach(dir => {
+[outputDir, desktopAssetsDir, extensionIconsDir].forEach(dir => {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -54,6 +64,31 @@ async function buffersToIco(pngBuffers) {
   }
 }
 
+/** The logo at a given size, from the small-size drawing where that is sharper. */
+function render(size, transform = (svg) => svg) {
+  const svg = transform(fs.readFileSync(size <= SMALL_MAX ? smallLogoPath : logoPath, 'utf8'));
+  // Rasterise at the target size instead of scaling a bitmap down.
+  const sized = svg.replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}"`);
+  return sharp(Buffer.from(sized)).resize(size, size).png();
+}
+
+/** Toolbar icon while a timer runs: copper tile, all blocks white. */
+function asRunning(svg) {
+  return svg.replace(/#F97316/gi, '#ffffff').replace(new RegExp(BRAND, 'gi'), RUNNING);
+}
+
+async function generateSocialImage() {
+  const wordmark = /<path transform="[^"]*" fill="[^"]*" d="([^"]*)"/.exec(fs.readFileSync(wordmarkPath, 'utf8'))[1];
+  const blocks = fs.readFileSync(logoPath, 'utf8').replace(/[\s\S]*?<rect width="512"[^>]*>/, '').replace('</svg>', '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+    <rect width="1200" height="630" fill="${BRAND}"/>
+    <g transform="translate(130 187) scale(0.72)"><g transform="translate(-96 -104)">${blocks}</g></g>
+    <path transform="translate(440 332) scale(1.12)" fill="#ffffff" d="${wordmark}"/>
+  </svg>`;
+  await sharp(Buffer.from(svg)).png().toFile(path.join(outputDir, 'og-image.png'));
+  console.log('  ✓ Created og-image.png (1200x630)');
+}
+
 async function generateIcons() {
   console.log('Generating icons from SVG logo...\n');
 
@@ -63,17 +98,12 @@ async function generateIcons() {
   }
 
   try {
-    // Read SVG
-    const svgBuffer = fs.readFileSync(logoPath);
-
     // Generate favicon.ico (multi-size) + PNG fallback
     console.log('Generating favicon.ico...');
     const faviconSizes = [16, 32, 48];
     const faviconImages = await Promise.all(
       faviconSizes.map(size =>
-        sharp(svgBuffer)
-          .resize(size, size)
-          .png()
+        render(size)
           .toBuffer()
       )
     );
@@ -81,41 +111,22 @@ async function generateIcons() {
     fs.writeFileSync(path.join(outputDir, 'favicon.ico'), webIcoBuffer);
     console.log('  ✓ Created favicon.ico (16/32/48)');
 
-    await sharp(svgBuffer)
-      .resize(32, 32)
-      .png()
+    await render(32)
       .toFile(path.join(outputDir, 'favicon-32x32.png'));
     console.log('  ✓ Created favicon-32x32.png');
 
     // Generate Apple Touch Icon (180x180)
     console.log('Generating Apple Touch Icon...');
-    await sharp(svgBuffer)
-      .resize(180, 180)
-      .png()
+    await render(180)
+      .flatten({ background: BRAND })
       .toFile(path.join(outputDir, 'apple-touch-icon.png'));
     console.log('  ✓ Created apple-touch-icon.png (180x180)');
-
-    // Generate Android Chrome Icons
-    console.log('Generating Android Chrome Icons...');
-    await sharp(svgBuffer)
-      .resize(192, 192)
-      .png()
-      .toFile(path.join(outputDir, 'android-chrome-192x192.png'));
-    console.log('  ✓ Created android-chrome-192x192.png');
-
-    await sharp(svgBuffer)
-      .resize(512, 512)
-      .png()
-      .toFile(path.join(outputDir, 'android-chrome-512x512.png'));
-    console.log('  ✓ Created android-chrome-512x512.png');
 
     // Generate Desktop Icons
     console.log('\nGenerating Desktop Icons...');
 
     // Linux PNG (512x512)
-    await sharp(svgBuffer)
-      .resize(512, 512)
-      .png()
+    await render(512)
       .toFile(path.join(desktopAssetsDir, 'icon.png'));
     console.log('  ✓ Created desktop/assets/icon.png (512x512)');
 
@@ -123,15 +134,26 @@ async function generateIcons() {
     const icoSizes = [16, 32, 48, 256];
     const icoBuffers = await Promise.all(
       icoSizes.map(size =>
-        sharp(svgBuffer)
-          .resize(size, size)
-          .png()
+        render(size)
           .toBuffer()
       )
     );
     const icoBuffer = await buffersToIco(icoBuffers);
     fs.writeFileSync(path.join(desktopAssetsDir, 'icon.ico'), icoBuffer);
     console.log('  ✓ Created desktop/assets/icon.ico (multi-size)');
+
+    // System tray
+    await render(22).toFile(path.join(desktopAssetsDir, 'tray-icon.png'));
+    console.log('  ✓ Created desktop/assets/tray-icon.png (22x22)');
+
+    console.log('\nGenerating browser extension icons...');
+    for (const size of [16, 32, 48, 128]) {
+      await render(size).toFile(path.join(extensionIconsDir, `idle-${size}.png`));
+      await render(size, asRunning).toFile(path.join(extensionIconsDir, `running-${size}.png`));
+    }
+    console.log('  ✓ Created browser-extension/icons/ (idle and running)');
+
+    await generateSocialImage();
 
     // macOS ICNS source: create icon.iconset for iconutil (macOS only)
     // The icon.icns must be created on macOS via: iconutil -c icns icon.iconset -o icon.icns
@@ -152,9 +174,7 @@ async function generateIcons() {
       { size: 1024, name: 'icon_512x512@2x.png' },
     ];
     for (const { size, name } of macSizes) {
-      await sharp(svgBuffer)
-        .resize(size, size)
-        .png()
+      await render(size)
         .toFile(path.join(iconsetDir, name));
     }
     console.log('  ✓ Created desktop/assets/icon.iconset/ (run iconutil on macOS to create icon.icns)');

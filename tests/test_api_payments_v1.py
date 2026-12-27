@@ -6,7 +6,8 @@ import pytest
 
 pytestmark = [pytest.mark.api, pytest.mark.integration]
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 
 from app import create_app, db
 from app.models import ApiToken, Client, Invoice, Project, User
@@ -147,3 +148,99 @@ def test_refunding_payment_updates_invoice_amount_paid(client, api_token, setup_
     invoice = db.session.get(Invoice, inv.id)
     assert float(invoice.amount_paid) == 0.0
     assert invoice.payment_status == "unpaid"
+
+
+def _sent_invoice(inv, *, due_in_days=30, total=1000):
+    """The fixture invoice, sent, with an amount to pay."""
+    inv.subtotal = Decimal(total)
+    inv.total_amount = Decimal(total)
+    inv.due_date = date.today() + timedelta(days=due_in_days)
+    inv.status = "sent"
+    db.session.commit()
+    return inv.id
+
+
+def _pay(client, token, invoice_id, amount):
+    r = client.post("/api/v1/payments", headers=_auth(token), json={"invoice_id": invoice_id, "amount": amount})
+    assert r.status_code == 201
+    return r.get_json()["payment"]["id"]
+
+
+def _change_payment(client, token, payment_id, **fields):
+    r = client.patch(f"/api/v1/payments/{payment_id}", headers=_auth(token), json=fields)
+    assert r.status_code == 200
+
+
+def _reload(invoice_id):
+    db.session.expire_all()
+    return db.session.get(Invoice, invoice_id)
+
+
+@pytest.mark.parametrize("new_status", ["refunded", "failed", "pending"])
+def test_invoice_is_open_again_when_its_only_payment_no_longer_counts(client, api_token, setup_invoice, new_status):
+    invoice_id = _sent_invoice(setup_invoice)
+    payment_id = _pay(client, api_token, invoice_id, 1000)
+    assert _reload(invoice_id).status == "paid"
+
+    _change_payment(client, api_token, payment_id, status=new_status)
+
+    invoice = _reload(invoice_id)
+    assert (invoice.status, invoice.payment_status) == ("sent", "unpaid")
+    assert invoice.outstanding_amount == Decimal("1000")
+
+
+def test_past_due_invoice_is_overdue_again_after_its_payment_is_refunded(client, api_token, setup_invoice):
+    invoice_id = _sent_invoice(setup_invoice, due_in_days=-30)
+    payment_id = _pay(client, api_token, invoice_id, 1000)
+    assert _reload(invoice_id).is_overdue is False
+
+    _change_payment(client, api_token, payment_id, status="refunded")
+
+    assert _reload(invoice_id).is_overdue is True
+
+
+def test_reopened_invoice_is_paid_again_when_the_payment_is_completed_again(client, api_token, setup_invoice):
+    invoice_id = _sent_invoice(setup_invoice)
+    payment_id = _pay(client, api_token, invoice_id, 1000)
+    _change_payment(client, api_token, payment_id, status="pending")
+    assert _reload(invoice_id).status == "sent"
+
+    _change_payment(client, api_token, payment_id, status="completed")
+
+    invoice = _reload(invoice_id)
+    assert (invoice.status, invoice.payment_status) == ("paid", "fully_paid")
+    assert invoice.outstanding_amount == Decimal("0")
+
+
+@pytest.mark.parametrize(
+    "amounts, expected_status, expected_payment_status, expected_outstanding",
+    [
+        # The first payment is refunded; what is left is worked out by hand.
+        ((600, 400), "sent", "partially_paid", "600"),  # 1000 - 400
+        ((600, 1000), "paid", "fully_paid", "0"),  # 1000 - 1000
+        ((600, 1200), "paid", "overpaid", "-200"),  # 1000 - 1200
+    ],
+)
+def test_refunding_one_of_two_payments_follows_what_is_left(
+    client, api_token, setup_invoice, amounts, expected_status, expected_payment_status, expected_outstanding
+):
+    invoice_id = _sent_invoice(setup_invoice)
+    first, _second = [_pay(client, api_token, invoice_id, amount) for amount in amounts]
+
+    _change_payment(client, api_token, first, status="refunded")
+
+    invoice = _reload(invoice_id)
+    assert (invoice.status, invoice.payment_status) == (expected_status, expected_payment_status)
+    assert invoice.outstanding_amount == Decimal(expected_outstanding)
+
+
+def test_refund_leaves_an_overdue_invoice_overdue(client, api_token, setup_invoice):
+    invoice_id = _sent_invoice(setup_invoice, due_in_days=-30)
+    payment_id = _pay(client, api_token, invoice_id, 300)
+    _reload(invoice_id).status = "overdue"
+    db.session.commit()
+
+    _change_payment(client, api_token, payment_id, status="refunded")
+
+    invoice = _reload(invoice_id)
+    assert (invoice.status, invoice.payment_status) == ("overdue", "unpaid")

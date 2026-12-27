@@ -17477,7 +17477,7 @@ msgid "Critical"
 msgstr ""
 
 #: app/templates/budget/dashboard.html:161
-#: app/templates/budget/project_detail.html:67
+#: app/templates/budget/project_detail.html:77
 #: app/templates/main/dashboard.html:2128 app/templates/partials/_head.html:82
 #: app/templates/projects/view.html:332
 #: app/templates/timer/edit_timer.html:1104
@@ -38163,3 +38163,203 @@ msgstr ""
 #: app/utils/route_helpers.py:124
 msgid "You do not have permission to access this resource"
 msgstr ""
+
+#: app/templates/quotes/view.html:179
+msgid "Quote to invoice comparison"
+msgstr "Quote to invoice comparison"
+
+#: app/templates/quotes/view.html:181
+msgid ""
+"Gross totals for linked invoices you can view, before credits or "
+"payments. Invoices can include work outside this quote."
+msgstr ""
+"Gross totals for linked invoices you can view, before credits or "
+"payments. Invoices can include work outside this quote."
+
+#: app/templates/quotes/view.html:184
+msgid "Accepted quote"
+msgstr "Accepted quote"
+
+#: app/templates/quotes/view.html:189
+msgid "Linked invoices"
+msgstr "Linked invoices"
+
+#: app/templates/quotes/view.html:195
+msgid "Linked invoices minus quote"
+msgstr "Linked invoices minus quote"
+
+#: app/templates/quotes/view.html:201
+msgid "The difference is unavailable when invoice and quote currencies differ."
+msgstr "The difference is unavailable when invoice and quote currencies differ."
+
+#: app/templates/quotes/view.html:209
+msgid "No linked issued invoices are visible."
+msgstr "No linked issued invoices are visible."
+
+#: app/templates/reports/index.html:205
+#: app/templates/reports/receivables_aging.html:4
+#: app/templates/reports/receivables_aging.html:9
+#: app/templates/reports/receivables_aging.html:13
+msgid "Receivables Aging"
+msgstr "Receivables Aging"
+
+#: app/templates/reports/receivables_aging.html:14
+msgid "Open invoice balances by days past due"
+msgstr "Open invoice balances by days past due"
+
+#: app/templates/reports/receivables_aging.html:20
+#, python-format
+msgid ""
+"As of %(date)s (%(timezone)s). Balances are net of payments and credits "
+"and include late fees. Currencies are never added together."
+msgstr ""
+"As of %(date)s (%(timezone)s). Balances are net of payments and credits "
+"and include late fees. Currencies are never added together."
+
+#: app/templates/reports/receivables_aging.html:30
+msgid "Not due"
+msgstr "Not due"
+
+#: app/templates/reports/receivables_aging.html:31
+msgid "1-30 days"
+msgstr "1-30 days"
+
+#: app/templates/reports/receivables_aging.html:32
+msgid "31-60 days"
+msgstr "31-60 days"
+
+#: app/templates/reports/receivables_aging.html:33
+msgid "61-90 days"
+msgstr "61-90 days"
+
+#: app/templates/reports/receivables_aging.html:34
+msgid "Over 90 days"
+msgstr "Over 90 days"
+
+#: app/templates/reports/receivables_aging.html:52
+msgid "No open invoice balances."
+msgstr "No open invoice balances."
+
+#: app/templates/budget/project_detail.html:77
+msgid "Project costs in other currencies are not included:"
+msgstr "Project costs in other currencies are not included:"
+
+#: app/templates/deals/results.html:4
+#: app/templates/deals/results.html:18
+#: app/templates/partials/_sidebar.html:220
+msgid "Deal Results"
+msgstr "Deal Results"
+
+#: app/templates/deals/results.html:19
+msgid "Win rate, days to close and loss reasons"
+msgstr "Win rate, days to close and loss reasons"
+
+#: app/templates/deals/results.html:39
+msgid ""
+"Deals marked won or lost, by their close date. Open and cancelled deals "
+"are not counted."
+msgstr ""
+"Deals marked won or lost, by their close date. Open and cancelled deals "
+"are not counted."
+
+#: app/templates/deals/results.html:41
+#, python-format
+msgid ""
+"Won or lost deals without a close date, not included in any period: "
+"%(count)s."
+msgstr ""
+"Won or lost deals without a close date, not included in any period: "
+"%(count)s."
+
+#: app/templates/deals/results.html:48
+#: app/templates/deals/results.html:73
+msgid "Win rate"
+msgstr "Win rate"
+
+#: app/templates/deals/results.html:50
+#, python-format
+msgid "%(won)s won, %(lost)s lost"
+msgstr "%(won)s won, %(lost)s lost"
+
+#: app/templates/deals/results.html:53
+msgid "Median days to close, won deals"
+msgstr "Median days to close, won deals"
+
+#: app/templates/deals/results.html:55
+#, python-format
+msgid "Won deals measured: %(count)s"
+msgstr "Won deals measured: %(count)s"
+
+#: app/templates/deals/results.html:57
+msgid "From the day the deal was created here to its close date."
+msgstr "From the day the deal was created here to its close date."
+
+#: app/templates/deals/results.html:59
+#, python-format
+msgid "Left out because they closed before they were created: %(count)s."
+msgstr "Left out because they closed before they were created: %(count)s."
+
+#: app/templates/deals/results.html:65
+msgid "Win rate by value"
+msgstr "Win rate by value"
+
+#: app/templates/deals/results.html:85
+msgid "No deals with a value were won or lost in this period."
+msgstr "No deals with a value were won or lost in this period."
+
+#: app/templates/deals/results.html:91
+msgid "Loss reasons"
+msgstr "Loss reasons"
+
+#: app/templates/deals/results.html:104
+msgid "No reason given"
+msgstr "No reason given"
+
+#: app/templates/deals/results.html:109
+msgid "No deals were lost in this period."
+msgstr "No deals were lost in this period."
+
+#: app/templates/deals/form.html:70
+msgid "Optional. Deal Results groups lost deals by this reason."
+msgstr "Optional. Deal Results groups lost deals by this reason."
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Add loss reason"
+msgstr "Add loss reason"
+
+#: app/templates/deals/pipeline.html:144
+#: app/templates/deals/view.html:123
+msgid "Change loss reason"
+msgstr "Change loss reason"
+
+#: app/templates/payments/reconciliation_queue.html:53
+msgid "Money out"
+msgstr "Money out"
+
+#: app/templates/payments/reconciliation_upload.html:29
+msgid "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."
+msgstr "Money out needs a minus sign. Without a currency column, lines get the currency from Settings."
+
+#: app/routes/bank_reconciliation.py:32
+#, python-format
+msgid "Not imported, date or amount not readable: %(count)s (line %(lines)s)"
+msgstr "Not imported, date or amount not readable: %(count)s (line %(lines)s)"
+
+#: app/routes/bank_reconciliation.py:39
+#, python-format
+msgid ""
+"Please check these amounts, the file leaves a doubt: %(amounts)s (line "
+"%(lines)s)"
+msgstr ""
+"Please check these amounts, the file leaves a doubt: %(amounts)s (line "
+"%(lines)s)"
+
+#: app/routes/bank_reconciliation.py:47
+#, python-format
+msgid ""
+"%(date)s can mean day/month or month/day, and nothing in the file settles"
+" it. The day was read first: %(read)s"
+msgstr ""
+"%(date)s can mean day/month or month/day, and nothing in the file settles"
+" it. The day was read first: %(read)s"

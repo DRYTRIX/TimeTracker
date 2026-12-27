@@ -7,8 +7,8 @@
   --text: #0f172a;
   --muted: #64748b;
   --border: #d8e1ef;
-  --primary: #2563eb;
-  --primary-strong: #1d4ed8;
+  --primary: #1b4d89;
+  --primary-strong: #163a66;
   --success: #059669;
   --warning: #d97706;
   --danger: #dc2626;
@@ -16,7 +16,7 @@
   --radius-lg: 28px;
   --radius: 18px;
   --radius-sm: 12px;
-  --focus: 0 0 0 4px rgba(37, 99, 235, 0.18);
+  --focus: 0 0 0 4px rgba(27, 77, 137, 0.18);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -29,6 +29,8 @@
     --text: #e5edf7;
     --muted: #99a7bd;
     --border: #26354e;
+    --primary: #4078b5;
+    --primary-strong: #2f66a8;
     --shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
   }
 }
@@ -41,6 +43,8 @@
   --text: #e5edf7;
   --muted: #99a7bd;
   --border: #26354e;
+  --primary: #4078b5;
+  --primary-strong: #2f66a8;
   --shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
 }
 
@@ -53,7 +57,7 @@ body {
   min-width: 820px;
   min-height: 620px;
   background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.14), transparent 34rem),
+    radial-gradient(circle at top left, rgba(27, 77, 137, 0.14), transparent 34rem),
     var(--bg);
   color: var(--text);
 }
@@ -207,7 +211,7 @@ label {
   align-content: center;
   padding: 3rem;
   background:
-    linear-gradient(135deg, rgba(37, 99, 235, 0.9), rgba(14, 165, 233, 0.72)),
+    linear-gradient(135deg, #1b4d89, #163a66),
     var(--surface);
   color: white;
 }

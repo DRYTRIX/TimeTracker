@@ -55,6 +55,7 @@ const HEAD_SCRIPTS = ['pwa-enhancements.js'];
 const CORE_GROUPS = {
   // Ungated: loaded for anonymous and authenticated users alike.
   'core-a1': [
+    'js/escape-html.js',
     'js/confirm-dialog.js',
     'date-picker-init.js',
     'js/unsaved-changes.js',

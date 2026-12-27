@@ -14,6 +14,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from app.utils.spreadsheet_safe import csv_dict_writer
+
 
 def _money(value: Any) -> str:
     try:
@@ -96,7 +98,7 @@ def build_manifest_csv(invoices: Iterable[Any]) -> str:
         "status",
     ]
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=fieldnames, delimiter=";")
+    writer = csv_dict_writer(buf, fieldnames=fieldnames, delimiter=";")
     writer.writeheader()
     for inv in invoices:
         writer.writerow(manifest_row_for_invoice(inv))

@@ -11,6 +11,13 @@ from app.repositories import ProjectRepository, TimeEntryRepository
 from app.services.time_tracking_service import TimeTrackingService
 
 
+@pytest.fixture(autouse=True)
+def project_access():
+    """These unit tests mock the database; access rules have their own tests."""
+    with patch("app.utils.time_entry_access.deny_if_cannot_assign_time_entry", return_value=None):
+        yield
+
+
 @pytest.fixture
 def mock_time_entry_repo():
     """Mock time entry repository"""

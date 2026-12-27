@@ -14,7 +14,7 @@
         <div id="msg-list" class="flex-1 overflow-y-auto p-4 space-y-3" data-poll-url="{{ url_for('clients.poll_client_messages', client_id=client.id) }}" data-last-id="{{ messages[-1].id if messages else 0 }}">
             {% for m in messages %}
             <div class="flex {% if m.sender_type == 'team' %}justify-end{% else %}justify-start{% endif %}" data-msg-id="{{ m.id }}">
-                <div class="max-w-[80%] rounded-xl px-4 py-2 {% if m.sender_type == 'team' %}bg-indigo-600 text-white{% else %}bg-gray-100 dark:bg-gray-800 text-text-light dark:text-text-dark{% endif %}">
+                <div class="max-w-[80%] rounded-xl px-4 py-2 {% if m.sender_type == 'team' %}bg-primary text-white{% else %}bg-gray-100 dark:bg-gray-800 text-text-light dark:text-text-dark{% endif %}">
                     <div class="text-xs opacity-75 mb-1">{{ m.sender_name or m.sender_type }} · {{ m.created_at.strftime('%Y-%m-%d %H:%M') if m.created_at else '' }}</div>
                     <div class="text-sm whitespace-pre-wrap">{{ m.body }}</div>
                 </div>
@@ -47,9 +47,9 @@
         const wrap = document.createElement('div');
         wrap.className = 'flex ' + (m.sender_type === 'team' ? 'justify-end' : 'justify-start');
         wrap.innerHTML = '<div class="max-w-[80%] rounded-xl px-4 py-2 ' +
-          (m.sender_type === 'team' ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-800') +
-          '"><div class="text-xs opacity-75 mb-1">' + (m.sender_name || m.sender_type) +
-          '</div><div class="text-sm whitespace-pre-wrap"></div></div>';
+          (m.sender_type === 'team' ? 'bg-primary text-white' : 'bg-gray-100 dark:bg-gray-800') +
+          '"><div class="text-xs opacity-75 mb-1"></div><div class="text-sm whitespace-pre-wrap"></div></div>';
+        wrap.querySelector('.text-xs').textContent = m.sender_name || m.sender_type;
         wrap.querySelector('.text-sm').textContent = m.body;
         list.appendChild(wrap);
         list.scrollTop = list.scrollHeight;

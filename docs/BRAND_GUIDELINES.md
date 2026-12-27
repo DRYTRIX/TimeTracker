@@ -8,7 +8,7 @@ This document outlines the brand identity, visual guidelines, and usage rules fo
 
 ### Primary Logo
 
-The primary TimeTracker logo features a rounded square with a gradient background (blue to cyan), containing a stylized clock with a checkmark.
+The TimeTracker logo is a T built from time blocks, like entries on a timesheet. The last block is copper: that is the timer that is running now. It sits on a steel blue rounded square.
 
 **File:** `app/static/images/timetracker-logo.svg`
 
@@ -36,6 +36,15 @@ The primary TimeTracker logo features a rounded square with a gradient backgroun
 - Favicons and app icons
 - Small spaces where full logo doesn't fit
 
+#### Mark Without Tile
+**Files:** `app/static/images/timetracker-mark-light.svg`, `timetracker-mark-dark.svg`, `timetracker-mark-mono.svg`
+- The T alone, for light backgrounds, dark backgrounds and one-colour printing
+- Do not use it where the background colour can change, such as the themed sidebar. Use the tile there.
+
+#### Small Sizes
+**File:** `app/static/images/favicon.svg`
+- Drawn on a 16-pixel grid so the blocks stay sharp. Use it at 32px and below.
+
 #### Horizontal Variant
 **File:** `app/static/images/timetracker-logo-horizontal.svg`
 - Logo with text side-by-side
@@ -56,7 +65,7 @@ The primary TimeTracker logo features a rounded square with a gradient backgroun
 - Change colors (except approved variants)
 - Add effects (shadows, outlines) without approval
 - Place on busy backgrounds without sufficient contrast
-- Use at sizes smaller than 24px height
+- Use the full logo below 32px height (use `favicon.svg` there)
 
 ### Minimum Sizes
 
@@ -68,28 +77,29 @@ The primary TimeTracker logo features a rounded square with a gradient backgroun
 
 ### Primary Colors
 
-**Primary Indigo (Brand)**
-- Hex: `#4F46E5`
-- RGB: `79, 70, 229`
-- Usage: Primary actions, links, focus rings, highlights
-- Notes: Designed to work with slate-based neutrals in light/dark mode
+**Steel Blue (Brand)**
+- Hex: `#1B4D89`
+- RGB: `27, 77, 137`
+- Usage: Logo tile, primary actions, links, focus rings
+- On dark backgrounds, text and icons use `#7EABD9`; the blue itself is too dark to read there
 
-**Secondary Cyan (Accent)**
-- Hex: `#50E3C2`
-- RGB: `80, 227, 194`
-- Usage: Secondary accents, gradients, non-critical highlights
+**Copper (Running)**
+- Hex: `#C2410C` on light backgrounds, `#F97316` on dark ones and on the logo tile
+- Usage: The running block in the logo and anything that shows a running timer
+
+**Teal (Data accent)**
+- Hex: `#2DD4BF`
+- RGB: `45, 212, 191`
+- Usage: Secondary accents and chart series, not logos or headings
 
 **Info Blue**
 - Hex: `#3b82f6`
 - RGB: `59, 130, 246`
 - Usage: Informational states and highlights (not the primary brand color)
 
-### Gradient
+### Backgrounds
 
-The brand uses a gradient from Primary Indigo to Secondary Cyan:
-- Start: `#4F46E5` (Primary Indigo)
-- End: `#50E3C2` (Secondary Cyan)
-- Direction: Diagonal (135deg) or horizontal as needed
+Use plain colours behind the logo. The old indigo-to-cyan gradient is retired.
 
 ### Status Colors
 

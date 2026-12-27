@@ -11,6 +11,7 @@ from app.models import Client, Invoice, Project, RecurringInvoice, Settings
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import client_options, project_options
 
 recurring_invoices_bp = Blueprint("recurring_invoices", __name__)
 logger = logging.getLogger(__name__)
@@ -96,6 +97,12 @@ def create_recurring_invoice():
             flash(_("Selected project or client not found"), "error")
             return render_template("recurring_invoices/create.html")
 
+        from app.utils.scope_filter import user_can_access_client, user_can_access_project
+
+        if not user_can_access_project(current_user, project.id) or not user_can_access_client(current_user, client.id):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return render_template("recurring_invoices/create.html")
+
         locked_id = get_locked_client_id()
         if locked_id and getattr(project, "client_id", None) and int(project.client_id) != int(locked_id):
             flash(_("Selected project does not match the locked client."), "error")
@@ -144,7 +151,7 @@ def create_recurring_invoice():
 
     # GET request - show form
     projects = Project.query.filter_by(status="active", billable=True).order_by(Project.name).all()
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
     settings = Settings.get_settings()
@@ -223,16 +230,16 @@ def edit_recurring_invoice(recurring_id):
             return render_template(
                 "recurring_invoices/edit.html",
                 recurring=recurring,
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
-                clients=Client.query.filter_by(status="active").order_by(Client.name).all(),
+                projects=project_options(current_user, include_id=recurring.project_id),
+                clients=client_options(current_user, include_id=recurring.client_id),
             )
 
         flash(_("Recurring invoice updated successfully"), "success")
         return redirect(url_for("recurring_invoices.view_recurring_invoice", recurring_id=recurring.id))
 
     # GET request - show edit form
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    projects = project_options(current_user, include_id=recurring.project_id)
+    clients = client_options(current_user, include_id=recurring.client_id)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
     return render_template(

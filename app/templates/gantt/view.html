@@ -91,15 +91,18 @@ async function loadGanttChart() {
 
         // Collect custom hex colors for dynamic CSS (item.color is 6-char hex without #)
         const customColors = new Set();
+        const esc = window.escapeHtml;
         const tasks = data.data.map(item => {
             const hex = (item.color && /^[0-9a-fA-F]{6}$/.test(item.color)) ? String(item.color).toLowerCase() : null;
             const customClass = hex
                 ? 'gantt-fill-' + hex
                 : (item.type === 'project' ? 'gantt-project' : 'gantt-task');
             if (hex) customColors.add(hex);
+            const rawName = item.name == null ? '' : String(item.name);
             return {
                 id: item.id,
-                name: item.name,
+                name: esc(rawName),
+                raw_name: rawName,
                 start: item.start,
                 end: item.end,
                 progress: item.progress || 0,
@@ -150,6 +153,19 @@ async function loadGanttChart() {
             padding: 20,
             date_format: window.userPrefs ? window.userPrefs.dateFormat : 'YYYY-MM-DD',
             language: 'en',
+            popup: function(ctx) {
+                const task = (ctx && ctx.task) ? ctx.task : ctx;
+                const applyTitle = function() {
+                    document.querySelectorAll('.popup-wrapper .title, .gantt .title').forEach(function(el) {
+                        el.textContent = (task && (task.raw_name || task.name)) || '';
+                    });
+                };
+                if (ctx && typeof ctx.set_title === 'function') {
+                    ctx.set_title('');
+                }
+                applyTitle();
+                setTimeout(applyTitle, 0);
+            },
             on_click: function(task) {
                 // Handle task click
                 if (task.type === 'project') {
@@ -170,6 +186,9 @@ async function loadGanttChart() {
                 // Handle view mode change
                 console.log('View mode changed:', mode);
             }
+        });
+        container.querySelectorAll('.bar-label').forEach(function(label, index) {
+            if (tasks[index]) label.textContent = tasks[index].raw_name || tasks[index].name || '';
         });
 
     } catch (error) {

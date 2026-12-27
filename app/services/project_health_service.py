@@ -22,7 +22,7 @@ class ProjectHealthService:
         hours_budget = float(project.estimated_hours or 0)
         hours_remaining = round(hours_budget - hours_tracked, 2) if hours_budget else None
 
-        time_cost = float(project.budget_consumed_amount or 0)
+        time_cost = float(project.billable_time_amount or 0)
         extra_costs = float(project.total_costs or 0)
         expenses_total = float(
             db.session.query(func.coalesce(func.sum(Expense.amount + func.coalesce(Expense.tax_amount, 0)), 0))

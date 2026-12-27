@@ -32,7 +32,7 @@
             </p>
             <form action="{{ url_for('admin.create_backup_manual') }}" method="POST">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                <button type="submit" class="w-full bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg">
                     <i class="fas fa-download mr-2"></i>Create & Download Backup
                 </button>
             </form>
@@ -90,14 +90,14 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium mobile-actions" data-label="Actions">
                             <a href="{{ url_for('admin.download_backup', filename=backup.filename) }}"
-                               class="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-200 mr-3">
+                               class="text-primary hover:text-primary-dark dark:text-primary-300 dark:hover:text-primary-200 mr-3">
                                 <i class="fas fa-download mr-1"></i>Download
                             </a>
-                            <button onclick="confirmRestore('{{ backup.filename }}')"
+                            <button onclick="confirmRestore({{ backup.filename | tojson | forceescape }})"
                                     class="text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-200 mr-3">
                                 <i class="fas fa-undo-alt mr-1"></i>Restore
                             </button>
-                            <button onclick="confirmDelete('{{ backup.filename }}')"
+                            <button onclick="confirmDelete({{ backup.filename | tojson | forceescape }})"
                                     class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-200">
                                 <i class="fas fa-trash mr-1"></i>Delete
                             </button>

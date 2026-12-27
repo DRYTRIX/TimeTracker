@@ -45,6 +45,11 @@ def board():
 
     project_ids = parse_ids("project_id")
     user_ids = parse_ids("user_id")
+    from app.utils.scope_filter import user_can_access_project
+
+    if any(not user_can_access_project(current_user, pid) for pid in project_ids):
+        flash(_("You do not have access to this project."), "error")
+        return redirect(url_for("kanban.board"))
 
     # Build query with filters
     query = Task.query
@@ -110,14 +115,17 @@ def board():
 def list_columns():
     """List kanban columns for management, optionally filtered by project"""
     project_id = request.args.get("project_id", type=int)
+    from app.utils.scope_filter import user_can_access_project
+
+    if project_id and not user_can_access_project(current_user, project_id):
+        flash(_("You do not have access to this project."), "error")
+        return redirect(url_for("kanban.list_columns"))
     # Force fresh data from database - clear all caches
     db.session.expire_all()
     columns = KanbanColumn.get_all_columns(project_id=project_id)
 
     # Get projects for filter dropdown
-    from app.models import Project
-
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = get_active_projects_for_user(current_user)
 
     # Saved board templates for the save/apply toolbar
     templates = KanbanBoardTemplate.query.order_by(KanbanBoardTemplate.name.asc()).all()
@@ -471,6 +479,10 @@ def reorder_columns():
 def api_list_columns():
     """API endpoint to get active kanban columns, optionally filtered by project"""
     project_id = request.args.get("project_id", type=int)
+    from app.utils.scope_filter import user_can_access_project
+
+    if project_id and not user_can_access_project(current_user, project_id):
+        return jsonify({"error": "Access denied"}), 403
     # Force fresh data - no caching
     db.session.expire_all()
     if KanbanColumn:

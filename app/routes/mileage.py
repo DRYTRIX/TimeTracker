@@ -12,6 +12,8 @@ from app.constants import SUPPORTED_CURRENCIES
 from app.models import Client, Expense, Mileage, Project, Settings
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import client_options, project_options
+from app.utils.spreadsheet_safe import csv_writer
 
 mileage_bp = Blueprint("mileage", __name__)
 
@@ -86,8 +88,8 @@ def list_mileage():
     )
 
     # Get filter options
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -210,7 +212,7 @@ def export_mileage_csv():
     settings = Settings.get_settings()
     delimiter = getattr(settings, "export_delimiter", ",") or ","
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
 
     writer.writerow(
         [
@@ -321,8 +323,8 @@ def export_mileage_pdf():
 def create_mileage():
     """Create a new mileage entry"""
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         default_rates = Mileage.get_default_rates()
@@ -372,6 +374,15 @@ def create_mileage():
             if project and getattr(project, "client_id", None) and int(project.client_id) != int(locked_id):
                 flash(_("Selected project does not match the locked client."), "error")
                 return redirect(url_for("mileage.create_mileage"))
+
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("mileage.create_mileage"))
 
         # Create mileage entry
         mileage = Mileage(
@@ -459,8 +470,8 @@ def edit_mileage(mileage_id):
         return redirect(url_for("mileage.view_mileage", mileage_id=mileage_id))
 
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user, include_id=mileage.project_id)
+        clients = client_options(current_user, include_id=mileage.client_id)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         default_rates = Mileage.get_default_rates()
@@ -489,8 +500,22 @@ def edit_mileage(mileage_id):
         mileage.distance_km = Decimal(request.form.get("distance_km", "0"))
         mileage.rate_per_km = Decimal(request.form.get("rate_per_km", "0"))
         mileage.calculated_amount = mileage.distance_km * mileage.rate_per_km
-        mileage.project_id = request.form.get("project_id", type=int)
-        mileage.client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        next_project_id = request.form.get("project_id", type=int)
+        next_client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id,
+            # Saving the record with the target it already has is always fine.
+            project_id=next_project_id if next_project_id != mileage.project_id else None,
+            client_id=next_client_id if next_client_id != mileage.client_id else None,
+            is_admin=current_user.is_admin,
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("mileage.edit_mileage", mileage_id=mileage.id))
+        mileage.project_id = next_project_id
+        mileage.client_id = next_client_id
         mileage.vehicle_type = request.form.get("vehicle_type")
         mileage.vehicle_description = request.form.get("vehicle_description")
         mileage.license_plate = request.form.get("license_plate")
@@ -631,6 +656,12 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("mileage.list_mileage"))
 
+    # Same rule as the single-item approve / reject / reimburse routes: owning a record
+    # does not include deciding on it.
+    if not current_user.is_admin:
+        flash(_("Only administrators can change the status of mileage entries"), "error")
+        return redirect(url_for("mileage.list_mileage"))
+
     updated_count = 0
     skipped_count = 0
 
@@ -640,11 +671,6 @@ def bulk_update_status():
             mileage = Mileage.query.get(mileage_id)
 
             if not mileage:
-                continue
-
-            # Check permissions - non-admin users can only update their own entries
-            if not current_user.is_admin and mileage.user_id != current_user.id:
-                skipped_count += 1
                 continue
 
             mileage.status = new_status
@@ -788,8 +814,8 @@ def mark_reimbursed(mileage_id):
 @module_enabled("mileage")
 def gps_tracking_page():
     """GPS mileage tracking helper page."""
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     return render_template("mileage/gps.html", projects=projects, clients=clients)
 
 

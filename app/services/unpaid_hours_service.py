@@ -63,7 +63,7 @@ class UnpaidHoursService:
         if project_id:
             query = query.filter(TimeEntry.project_id == project_id)
         if client_id:
-            query = query.filter(TimeEntry.client_id == client_id)
+            query = query.filter(TimeEntry.for_client(client_id))
         if user_id:
             query = query.filter(TimeEntry.user_id == user_id)
 

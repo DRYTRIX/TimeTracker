@@ -34,7 +34,7 @@ docker compose -f docker-compose.nas.yml up -d
 # open http://localhost:8080 — first login creates the admin
 ```
 
-**Latest release: v5.25.0** — see [CHANGELOG.md](CHANGELOG.md).
+**Latest release: v5.25.1** — see [CHANGELOG.md](CHANGELOG.md).
 
 ### First 5 minutes
 
@@ -442,7 +442,13 @@ TimeTracker includes an optional **server-side AI helper** for the web app and A
 - **Enable (any setup)**: set `AI_ENABLED=true` (environment or **Admin → System Settings → AI Helper**).
 - **Ollama**: set `AI_PROVIDER=ollama`, `AI_MODEL=...`, and `AI_BASE_URL` to `http://ollama:11434` when Ollama runs in Docker on the same Compose network, or `http://127.0.0.1:11434` when Ollama runs on the host.
 - **OrcaRouter** (hosted multi-model gateway): set `AI_PROVIDER=orcarouter`, `AI_BASE_URL=https://api.orcarouter.ai`, and `AI_API_KEY=...`. [Sign up for an API key](https://www.orcarouter.ai/ref/ref_984e584cb4cd86485a8c).
+- **Cheaper Inference**: select it under **Admin → System Settings → AI Helper** and enter a [Cheaper Inference API key](https://platform.cheaperinference.com/dashboard/keys) before saving. For environment setup, set `AI_PROVIDER=cheaperinference`, `AI_BASE_URL=https://api.cheaperinference.com`, `AI_MODEL=gpt-4.1-mini` and `AI_API_KEY`.
+- **Infer** (hosted OpenAI-compatible API for GPT, Claude, Gemini and Grok models): select it under **Admin → System Settings → AI Helper** and enter an [Infer API key](https://infer.flow7.org/app#/keys) before saving. For environment setup, set `AI_PROVIDER=infer`, `AI_BASE_URL=https://infer.flow7.org`, `AI_MODEL=infer/claude-opus-5-5:low-cost` and `AI_API_KEY`. Model IDs have the form `infer/<model>:<route>`, where the route is `low-cost`, `balanced`, `stable` or `official`; models, routes and prices are listed at https://infer.flow7.org/models.
+- **MartLLM** (hosted OpenAI-compatible API for chat models from many makers): select it under **Admin → System Settings → AI Helper** and enter a [MartLLM API key](https://martllm.com/signup?ref=agent:timetracker&next=/dashboard/keys) before saving. For environment setup, set `AI_PROVIDER=martllm`, `AI_BASE_URL=https://api.martllm.com`, `AI_MODEL=deepseek/deepseek-v4.1-flash` and `AI_API_KEY`. Model IDs have the form `<maker>/<model>`; the full list is at https://api.martllm.com/v1/models (no key needed).
+- **Anubis Router** (hosted OpenAI-compatible gateway for Claude, GPT, Gemini, Grok, DeepSeek and uncensored open-weight models): select it under **Admin → System Settings → AI Helper** and enter an [Anubis Router API key](https://anubisrouter.com/console/keys) before saving. For environment setup, set `AI_PROVIDER=anubisrouter`, `AI_BASE_URL=https://api.anubisrouter.com`, `AI_MODEL=deepseek/deepseek-v4.1-flash` and `AI_API_KEY`. Model IDs have the form `<maker>/<model>`; the full list is at https://anubisrouter.com/models.
+- **TrustedRouter** (hosted OpenAI-compatible router for chat models from many makers): select it under **Admin → System Settings → AI Helper** and enter a [TrustedRouter API key](https://trustedrouter.com/console/api-keys?utm_source=timetracker) before saving. For environment setup, set `AI_PROVIDER=trustedrouter`, `AI_BASE_URL=https://api.trustedrouter.com`, `AI_MODEL=deepseek/deepseek-v4-flash` and `AI_API_KEY`. Model IDs have the form `<maker>/<model>`; besides the suggestions you can type any chat model from https://api.trustedrouter.com/v1/models (no key needed). AI Helper sends `temperature`, so prefer models that list it in `supported_parameters`.
 - **Atlas Cloud** (hosted multi-model gateway): set `AI_PROVIDER=atlascloud`, `AI_BASE_URL=https://api.atlascloud.ai`, `AI_MODEL=deepseek-ai/deepseek-v4.1-flash`, and `AI_API_KEY=...`. [Get an API key](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=TimeTracker).
+- **GMI Cloud** (hosted OpenAI-compatible API): select it under **Admin → System Settings → AI Helper** and enter a [GMI Cloud API key](https://console.gmicloud.ai/user-setting/api-keys) before saving. For environment setup, set `AI_PROVIDER=gmicloud`, `AI_BASE_URL=https://api.gmi-serving.com`, `AI_MODEL=deepseek-ai/DeepSeek-V4.1-Flash` and `AI_API_KEY`. Model IDs are listed at https://docs.gmicloud.ai/model-quickstarts/text/overview.
 - **Hosted OpenAI-compatible**: set `AI_PROVIDER=openai_compatible` and `AI_API_KEY=...`
 
 The AI helper is exposed as:
@@ -630,7 +636,7 @@ This starts:
 
 **What we DON'T collect:**
 - ❌ Email addresses or usernames
-- ❌ Stored IP addresses (country may be derived at the census edge only)
+- ❌ Stored IP addresses (the census receiver looks up a country from the address and stores only the country)
 - ❌ Project names or descriptions
 - ❌ Time entry notes or client data
 - ❌ Any personally identifiable information (PII)

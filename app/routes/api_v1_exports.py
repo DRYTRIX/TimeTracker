@@ -9,6 +9,7 @@ from app.routes.api_v1 import api_v1_bp
 from app.routes.api_v1_common import _parse_date
 from app.utils.api_auth import require_api_token
 from app.utils.api_responses import forbidden_response
+from app.utils.spreadsheet_safe import csv_dict_writer, csv_writer, sanitize_workbook
 
 
 @api_v1_bp.route("/exports/payroll", methods=["GET"])
@@ -64,6 +65,7 @@ def export_payroll():
         for row in rows:
             ws.append([row.get(col, "") for col in columns])
         buf = io.BytesIO()
+        sanitize_workbook(wb)
         wb.save(buf)
         buf.seek(0)
         filename = f"payroll_export_{start.isoformat()}_{end.isoformat()}.xlsx"
@@ -75,7 +77,7 @@ def export_payroll():
         )
 
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
     writer.writerow(columns)
     for row in rows:
         writer.writerow([row.get(col, "") for col in columns])
@@ -125,11 +127,11 @@ def labor_compliance_report_api(preset_id):
     if fmt == "csv":
         output = io.StringIO()
         if rows:
-            writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
+            writer = csv_dict_writer(output, fieldnames=list(rows[0].keys()))
             writer.writeheader()
             writer.writerows(rows)
         else:
-            writer = csv.writer(output)
+            writer = csv_writer(output)
             writer.writerow(["message"])
             writer.writerow(["No records in range"])
         filename = f"{meta['preset_id']}_{start.isoformat()}_{end.isoformat()}.csv"

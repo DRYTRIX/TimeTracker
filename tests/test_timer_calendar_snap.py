@@ -1,8 +1,13 @@
 """Tests for timer calendar snap interval wiring (GitHub #893)."""
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
+from babel.messages.mofile import write_mo
+from babel.messages.pofile import read_po
+from flask_babel import refresh
 
 from app import db
 from app.models import CalendarEvent, TimeEntry
@@ -156,3 +161,38 @@ def test_api_entry_put_rejects_unparseable_times(authenticated_client, user, pro
         content_type="application/json",
     )
     assert response.status_code == 400
+
+
+@pytest.mark.routes
+@pytest.mark.parametrize(
+    ("language", "labels"),
+    [
+        ("en", ("hours", "Billable", "Non-billable")),
+        ("de", ("Std.", "Abrechnungsfähig", "Nicht abrechenbar")),
+    ],
+)
+def test_timer_calendar_agenda_labels_follow_user_language(
+    authenticated_client, user, app, language, labels, tmp_path, monkeypatch
+):
+    """Agenda duration and both billing badges use the user's selected locale."""
+    # Compile the real catalog in a temporary directory, as a clean checkout has no .mo files.
+    catalog_path = Path(app.root_path).parent / "translations/de/LC_MESSAGES/messages.po"
+    compiled_path = tmp_path / "de/LC_MESSAGES/messages.mo"
+    compiled_path.parent.mkdir(parents=True)
+    with catalog_path.open(encoding="utf-8") as source, compiled_path.open("wb") as target:
+        write_mo(target, read_po(source))
+    monkeypatch.setattr(app.extensions["babel"], "translation_directories", [str(tmp_path)])
+
+    with app.app_context():
+        user.preferred_language = language
+        db.session.commit()
+    refresh()
+
+    response = authenticated_client.get("/timer/calendar")
+    assert response.status_code == 200
+    html = response.data.decode("utf-8")
+    agenda_script = html.split("async function renderAgendaView()", 1)[1].split(
+        "// Global functions for agenda view", 1
+    )[0]
+    for label in labels:
+        assert json.dumps(label) in agenda_script

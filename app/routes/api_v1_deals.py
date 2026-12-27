@@ -10,6 +10,7 @@ from flask import Blueprint, g, jsonify, request
 from app import db
 from app.models import Deal
 from app.routes.api_v1_common import _parse_date, _require_module_enabled_for_api
+from app.services.deal_forecast_service import summarize_open_deals
 from app.utils.api_auth import require_api_token
 from app.utils.api_responses import error_response, forbidden_response, validation_error_response
 
@@ -93,10 +94,16 @@ def create_deal():
         except Exception:
             return error_response("Invalid value", status_code=400)
     expected_close_date = _parse_date(data.get("expected_close_date"))
+    deal_client_id = data.get("client_id")
+    if deal_client_id:
+        from app.utils.scope_filter import user_can_access_client
+
+        if not user_can_access_client(g.api_user, int(deal_client_id)):
+            return forbidden_response("Access denied")
     deal = Deal(
         name=name,
         created_by=g.api_user.id,
-        client_id=data.get("client_id"),
+        client_id=deal_client_id,
         contact_id=data.get("contact_id"),
         lead_id=data.get("lead_id"),
         description=(data.get("description") or "").strip() or None,
@@ -112,6 +119,11 @@ def create_deal():
         related_quote_id=data.get("related_quote_id"),
         related_project_id=data.get("related_project_id"),
     )
+    # A closed stage decides the status, as in update_deal
+    if deal.stage == "closed_won":
+        deal.close_won()
+    elif deal.stage == "closed_lost":
+        deal.close_lost()
     db.session.add(deal)
     db.session.commit()
     return jsonify({"message": "Deal created successfully", "deal": deal.to_dict()}), 201
@@ -344,28 +356,19 @@ def deals_forecast():
     if not g.api_user.is_admin:
         query = query.filter_by(owner_id=g.api_user.id)
     deals = query.all()
-    by_stage = {}
-    total_value = 0.0
-    total_weighted = 0.0
-    for stage in PIPELINE_STAGES:
-        if stage.startswith("closed_"):
-            continue
-        stage_deals = [d for d in deals if d.stage == stage]
-        value = sum(float(d.value or 0) for d in stage_deals)
-        weighted = sum(float(d.weighted_value) for d in stage_deals)
-        by_stage[stage] = {
-            "count": len(stage_deals),
-            "value": value,
-            "weighted_value": weighted,
-        }
-        total_value += value
-        total_weighted += weighted
+    forecast = summarize_open_deals(deals, [s for s in PIPELINE_STAGES if not s.startswith("closed_")])
+    by_stage = {
+        stage: {key: row[key] for key in ("count", "value", "weighted_value", "by_currency")}
+        for stage, row in forecast["by_stage"].items()
+    }
     return jsonify(
         {
             "forecast": {
                 "by_stage": by_stage,
-                "total_open_value": total_value,
-                "total_weighted_value": total_weighted,
+                "by_currency": forecast["by_currency"],
+                "currency": forecast["currency"],
+                "total_open_value": forecast["total_value"],
+                "total_weighted_value": forecast["total_weighted_value"],
                 "open_deal_count": len(deals),
             }
         }

@@ -6,6 +6,7 @@ keeps getting EUR invoices while the global default stays e.g. USD.
 """
 
 import re
+from decimal import Decimal
 
 from app import db
 
@@ -71,3 +72,30 @@ def default_currencies_by_client(settings):
         if normalize_currency_code(code):
             out[cid] = code
     return out
+
+
+def sum_by_currency(invoices, amounts, currency_of=lambda invoice: invoice.currency_code):
+    """Add up invoice amounts per currency; amounts in different currencies are never added together.
+
+    ``amounts``: ``{name: function(invoice) -> amount}``. Returns ``{code: {name: Decimal}}`` sorted by
+    code. Next to other currencies, one whose amounts are all zero (a draft with no lines yet) is left out.
+    ``currency_of``: how to read the code of a record that is not an invoice, e.g. a payment.
+    """
+    totals = {}
+    for invoice in invoices:
+        code = (currency_of(invoice) or "EUR").strip().upper() or "EUR"
+        row = totals.setdefault(code, {name: Decimal("0") for name in amounts})
+        for name, amount_of in amounts.items():
+            amount = amount_of(invoice)
+            row[name] += Decimal(str(0 if amount is None else amount))
+    if len(totals) > 1:
+        totals = {code: row for code, row in totals.items() if any(row.values())}
+    return {code: totals[code] for code in sorted(totals)}
+
+
+def single_currency_totals(by_currency, names):
+    """The amounts of ``sum_by_currency`` as single numbers: 0 with no amounts, None with several currencies."""
+    if len(by_currency) > 1:
+        return {name: None for name in names}
+    row = next(iter(by_currency.values()), {})
+    return {name: row.get(name, Decimal("0")) for name in names}

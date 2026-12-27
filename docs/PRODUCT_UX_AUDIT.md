@@ -1,5 +1,12 @@
 # TimeTracker Product / UX / Technical Audit
 
+> **Historical audit — not a current backlog.** The observations and recommendations
+> below describe an earlier product state. Reports now has its own desktop sidebar
+> group in [`_sidebar.html`](../app/templates/partials/_sidebar.html), so the
+> Reports-under-Finance findings are outdated. See [UI Guidelines](UI_GUIDELINES.md)
+> for current UI conventions and the [issue tracker](https://github.com/DRYTRIX/TimeTracker/issues)
+> for current work. Verify other findings against the current implementation.
+
 This document audits the product surface, navigation, terminology, and documentation to improve coherence, reduce friction, and clarify feature ownership. It was produced as part of the Product Surface Audit and Improvements initiative.
 
 ---

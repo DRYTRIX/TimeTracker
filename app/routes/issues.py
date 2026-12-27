@@ -14,7 +14,7 @@ from app.models import Client, Issue, Project, Task, User
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.pagination import get_pagination_params
-from app.utils.scope_filter import get_accessible_project_and_client_ids_for_user
+from app.utils.scope_filter import client_options, get_accessible_project_and_client_ids_for_user
 
 issues_bp = Blueprint("issues", __name__)
 
@@ -367,7 +367,7 @@ def edit_issue(issue_id):
         return redirect(url_for("issues.view_issue", issue_id=issue_id))
 
     # GET - show edit form
-    clients = Client.query.filter_by(status="active").order_by(Client.name).limit(500).all()
+    clients = client_options(current_user, include_id=issue.client_id)
     projects = (
         Project.query.filter_by(client_id=issue.client_id, status="active").order_by(Project.name).limit(500).all()
     )

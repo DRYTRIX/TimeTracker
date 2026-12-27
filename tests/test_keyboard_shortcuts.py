@@ -54,6 +54,17 @@ class TestKeyboardShortcutsRoutes:
         assert response.status_code == 200
         assert b"KeyboardShortcutManager" in response.data
 
+    def test_help_documents_command_palette_shortcuts(self):
+        """Help documents the actual palette and shortcut-list key bindings."""
+        response = self.client.get("/help")
+        assert response.status_code == 200
+        page = response.get_data(as_text=True)
+        assert "Ctrl+K" in page
+        assert "Cmd+K" in page
+        assert "Ctrl+K (or Cmd+K on Mac) to open the command palette" in page
+        assert "Shift+? to see all available shortcuts" in page
+        assert "Press the question mark key" not in page
+
 
 class TestKeyboardShortcutsIntegration:
     """Integration tests for keyboard shortcuts"""

@@ -3,6 +3,10 @@
 
 {% block title %}{{ _('Deal Forecast') }} - {{ config.APP_NAME }}{% endblock %}
 
+{% macro currency_amounts(buckets, key) -%}
+{% for code, row in buckets.items() %}<span class="block">{{ code }} {{ '%.2f'|format(row[key]) }}</span>{% else %}{{ '%.2f'|format(0) }}{% endfor %}
+{%- endmacro %}
+
 {% block content %}
 {% set breadcrumbs = [
     {'text': _('Deals'), 'url': url_for('deals.list_deals')},
@@ -24,11 +28,11 @@
     </div>
     <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg border border-border-light dark:border-border-dark">
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Open pipeline value') }}</p>
-        <p class="text-2xl font-semibold">{{ '%.2f'|format(total_value) }}</p>
+        <p class="text-2xl font-semibold">{{ currency_amounts(by_currency, 'value') }}</p>
     </div>
     <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg border border-border-light dark:border-border-dark">
         <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Weighted forecast') }}</p>
-        <p class="text-2xl font-semibold text-primary">{{ '%.2f'|format(total_weighted) }}</p>
+        <p class="text-2xl font-semibold text-primary">{{ currency_amounts(by_currency, 'weighted_value') }}</p>
     </div>
 </div>
 
@@ -47,8 +51,8 @@
             <tr class="border-b border-border-light dark:border-border-dark">
                 <td class="px-4 py-3">{{ stage|replace('_', ' ')|title }}</td>
                 <td class="px-4 py-3">{{ by_stage[stage].count }}</td>
-                <td class="px-4 py-3">{{ '%.2f'|format(by_stage[stage].value) }}</td>
-                <td class="px-4 py-3">{{ '%.2f'|format(by_stage[stage].weighted) }}</td>
+                <td class="px-4 py-3">{{ currency_amounts(by_stage[stage].by_currency, 'value') }}</td>
+                <td class="px-4 py-3">{{ currency_amounts(by_stage[stage].by_currency, 'weighted_value') }}</td>
             </tr>
             {% endfor %}
         </tbody>

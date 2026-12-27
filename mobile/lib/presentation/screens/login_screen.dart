@@ -9,6 +9,7 @@ import 'package:timetracker_mobile/core/config/app_config.dart';
 import 'package:timetracker_mobile/core/constants/app_constants.dart';
 import 'package:timetracker_mobile/core/services/notification_service.dart';
 import 'package:timetracker_mobile/core/telemetry/mobile_otel.dart';
+import 'package:timetracker_mobile/core/theme/app_theme.dart';
 import 'package:timetracker_mobile/data/api/api_client.dart';
 import 'package:timetracker_mobile/domain/usecases/sync_usecase.dart';
 import 'package:timetracker_mobile/utils/network/connection_diagnostics.dart';
@@ -432,20 +433,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     width: 88,
                     height: 88,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      shape: BoxShape.circle,
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+                          color: AppColors.primary.withValues(alpha: 0.4),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
                       ],
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(4),
                       child: Image.asset(
-                        'assets/icon/app_icon.png',
+                        'assets/icon/app_icon_foreground.png',
                         fit: BoxFit.contain,
                         semanticLabel: 'TimeTracker logo',
                       ),

@@ -747,8 +747,8 @@ class NotificationCenter {
                         <i class="${this.getTypeIcon(n.type)} text-${this.getTypeColor(n.type)}"></i>
                     </div>
                     <div class="flex-1">
-                        <h4 class="font-medium text-sm">${n.title}</h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">${n.message}</p>
+                        <h4 class="font-medium text-sm">${window.escapeHtml(n.title)}</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">${window.escapeHtml(n.message)}</p>
                         <span class="text-xs text-gray-500 mt-2 block">${this.formatTime(n.timestamp)}</span>
                     </div>
                     ${!n.read ? '<div class="w-2 h-2 bg-blue-500 rounded-full"></div>' : ''}

@@ -3,6 +3,8 @@
  * Mirrors desktop/mobile: Bearer tt_… tokens, no session cookies.
  */
 
+import { messages } from './messages.js';
+
 export function normalizeServerUrl(value) {
   let url = String(value || '').trim();
   if (!url) return '';
@@ -38,13 +40,13 @@ export function classifyError(error, response, data) {
   if (response) {
     const status = response.status;
     if (status === 401) {
-      return { ok: false, code: 'UNAUTHORIZED', message: 'Authentication failed. Sign in again.', status };
+      return { ok: false, code: 'UNAUTHORIZED', message: messages.authenticationFailed, status };
     }
     if (status === 403) {
       return {
         ok: false,
         code: data?.requires_2fa ? 'REQUIRES_2FA' : 'FORBIDDEN',
-        message: data?.error || 'Access denied for this account.',
+        message: data?.error || messages.accessDenied,
         status,
         data,
       };
@@ -53,7 +55,7 @@ export function classifyError(error, response, data) {
       return {
         ok: false,
         code: data?.error_code || 'CONFLICT',
-        message: data?.error || data?.message || 'Conflict',
+        message: data?.error || data?.message || messages.conflict,
         status,
         data,
       };
@@ -62,29 +64,29 @@ export function classifyError(error, response, data) {
       return {
         ok: false,
         code: data?.error_code || 'VALIDATION',
-        message: data?.error || data?.message || 'Request failed',
+        message: data?.error || data?.message || messages.requestFailed,
         status,
         data,
       };
     }
     if (status >= 500) {
-      return { ok: false, code: 'SERVER_ERROR', message: 'Server error. Try again later.', status };
+      return { ok: false, code: 'SERVER_ERROR', message: messages.serverError, status };
     }
     return {
       ok: false,
       code: `HTTP_${status}`,
-      message: data?.error || data?.message || `Server returned HTTP ${status}`,
+      message: data?.error || data?.message || messages.httpError(status),
       status,
       data,
     };
   }
   if (error?.name === 'AbortError') {
-    return { ok: false, code: 'TIMEOUT', message: 'Request timed out. Check URL, VPN, or firewall.' };
+    return { ok: false, code: 'TIMEOUT', message: messages.timeout };
   }
   return {
     ok: false,
     code: 'NETWORK',
-    message: 'Server not reachable. Check the URL, VPN, firewall, and that TimeTracker is running.',
+    message: messages.networkError,
   };
 }
 
@@ -392,7 +394,7 @@ export function formatElapsedHhMm(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0));
   const hours = Math.floor(s / 3600);
   const minutes = Math.floor((s % 3600) / 60);
-  return `${String(hours).padStart(2, '0')}h:${String(minutes).padStart(2, '0')}m`;
+  return messages.elapsed(String(hours).padStart(2, '0'), String(minutes).padStart(2, '0'));
 }
 
 /** Compact badge text, e.g. "1:23" or "12h". */

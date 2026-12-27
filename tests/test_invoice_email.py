@@ -21,6 +21,9 @@ def test_user(app):
     user = UserFactory(username="testuser", role="user")
     db.session.add(user)
     db.session.commit()
+    from tests.conftest import grant_permissions
+
+    grant_permissions(user, "view_own_projects")
     return user
 
 
@@ -33,10 +36,14 @@ def test_client(app):
 
 
 @pytest.fixture
-def test_project(app, test_client):
+def test_project(app, test_client, test_user):
     """Create a test project"""
     project = ProjectFactory(
-        name="Test Project", client_id=test_client.id, billable=True, hourly_rate=Decimal("100.00")
+        name="Test Project",
+        client_id=test_client.id,
+        billable=True,
+        hourly_rate=Decimal("100.00"),
+        created_by=test_user.id,
     )
     db.session.commit()
     return project

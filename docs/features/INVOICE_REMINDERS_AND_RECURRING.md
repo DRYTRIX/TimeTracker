@@ -58,6 +58,7 @@ Configurable multi-step dunning is **shipped**. Policies define ordered levels w
    - Email the client ([`invoice_reminder.html`](../../app/templates/email/invoice_reminder.html))
    - Record `InvoiceReminderSchedule` (`last_sent_at`)
    - Optionally apply a late fee (`fixed` amount or `percent_annual` interest, capped)
+     - With several `percent_annual` levels, each one charges only the days since the previous one
 3. Runs inside the same daily overdue job after status updates.
 
 ### Admin UI

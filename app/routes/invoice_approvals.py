@@ -23,6 +23,9 @@ invoice_approvals_bp = Blueprint("invoice_approvals", __name__)
 def request_approval(invoice_id):
     """Request approval for an invoice"""
     invoice = Invoice.query.get_or_404(invoice_id)
+    if not current_user.is_admin and invoice.created_by != current_user.id:
+        flash(_("You do not have permission to request approval for this invoice."), "error")
+        return redirect(url_for("invoices.list_invoices"))
     service = InvoiceApprovalService()
 
     # Check if approval already exists

@@ -447,16 +447,29 @@ class ForecastService:
             }
 
         narrative = parsed.get("narrative")
-        risks = parsed.get("risks") or []
-        recommendations = parsed.get("recommendations") or []
 
         return {
             "ok": True,
             "narrative": str(narrative).strip() if narrative else "",
-            "risks": [str(r).strip() for r in risks if isinstance(r, (str, int, float))][:3],
-            "recommendations": [str(r).strip() for r in recommendations if isinstance(r, (str, int, float))][:3],
+            "risks": cls._text_list(parsed.get("risks"))[:3],
+            "recommendations": cls._text_list(parsed.get("recommendations"))[:3],
             "deterministic": deterministic,
         }
+
+    @staticmethod
+    def _text_list(value: Any) -> List[str]:
+        """Read a list-of-strings field from the model's JSON.
+
+        A bare string is one item (iterating it would split it into characters).
+        Any other non-list value gives an empty list; inside a list, only
+        strings and numbers are kept, and blank items are dropped.
+        """
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list):
+            return []
+        items = [str(v).strip() for v in value if isinstance(v, (str, int, float)) and not isinstance(v, bool)]
+        return [item for item in items if item]
 
     @staticmethod
     def _parse_ai_json(content: str) -> Optional[Dict[str, Any]]:

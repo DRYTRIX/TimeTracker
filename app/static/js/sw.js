@@ -1,5 +1,5 @@
 /* TimeTracker service worker — cache static assets; never intercept /api/* (session + token auth). */
-const CACHE_NAME = 'timetracker-v1-ui2';
+const CACHE_NAME = 'timetracker-v1-ui3';
 
 const PRECACHE_URLS = [
   '/offline',

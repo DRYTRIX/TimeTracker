@@ -6,6 +6,7 @@ from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
 from app import db, log_event, track_event
+from app.constants import InvoiceStatus
 from app.models import Client, Invoice, Project, Quote, QuoteAttachment, QuoteImage, QuoteItem, QuoteTemplate
 from app.utils.config_manager import ConfigManager
 from app.utils.db import safe_commit
@@ -13,6 +14,7 @@ from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload,
 from app.utils.permissions import admin_or_permission_required, permission_required
 from app.utils.quote_access import quote_list_scope_user_id
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.scope_filter import client_options
 
 quotes_bp = Blueprint("quotes", __name__)
 
@@ -44,20 +46,18 @@ def _quote_form_inventory_context():
     return {
         "stock_items": stock_items,
         "warehouses": warehouses,
-        "stock_items_json": json.dumps(
-            [
-                {
-                    "id": item.id,
-                    "sku": item.sku,
-                    "name": item.name,
-                    "default_price": float(item.default_price) if item.default_price else None,
-                    "unit": item.unit or "pcs",
-                    "description": item.name,
-                }
-                for item in stock_items
-            ]
-        ),
-        "warehouses_json": json.dumps([{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses]),
+        "stock_items_data": [
+            {
+                "id": item.id,
+                "sku": item.sku,
+                "name": item.name,
+                "default_price": float(item.default_price) if item.default_price else None,
+                "unit": item.unit or "pcs",
+                "description": item.name,
+            }
+            for item in stock_items
+        ],
+        "warehouses_data": [{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses],
     }
 
 
@@ -116,8 +116,9 @@ def list_quotes():
 def create_quote():
     """Create a new quote"""
     from app.utils.client_lock import get_locked_client_id
+    from app.utils.scope_filter import get_active_clients_for_user
 
-    clients = Client.get_active_clients()
+    clients = get_active_clients_for_user(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -171,6 +172,17 @@ def create_quote():
             client = Client.query.get(client_id)
             if not client:
                 flash(_("Selected client not found"), "error")
+                return render_template(
+                    "quotes/create.html",
+                    clients=clients,
+                    only_one_client=only_one_client,
+                    single_client=single_client,
+                    **_quote_form_inventory_context(),
+                )
+            from app.utils.scope_filter import user_can_access_client
+
+            if not user_can_access_client(current_user, client.id):
+                flash(_("You do not have access to this client."), "error")
                 return render_template(
                     "quotes/create.html",
                     clients=clients,
@@ -513,6 +525,33 @@ def create_quote():
     )
 
 
+def _quote_invoice_comparison(quote, user):
+    query = Invoice.query.with_entities(
+        Invoice.id, Invoice.invoice_number, Invoice.currency_code, Invoice.total_amount
+    ).filter(
+        Invoice.quote_id == quote.id,
+        Invoice.client_id == quote.client_id,
+        Invoice.status.in_(
+            (
+                InvoiceStatus.ISSUED.value,
+                InvoiceStatus.SENT.value,
+                InvoiceStatus.OVERDUE.value,
+                InvoiceStatus.PAID.value,
+            )
+        ),
+    )
+    if not user.is_admin:
+        query = query.filter(Invoice.created_by == user.id)
+    invoices = query.order_by(Invoice.issue_date, Invoice.id).all()
+    totals = {}
+    for invoice in invoices:
+        totals[invoice.currency_code] = totals.get(invoice.currency_code, Decimal("0")) + invoice.total_amount
+    gap = None
+    if set(totals) == {quote.currency_code}:
+        gap = totals[quote.currency_code] - quote.total_amount
+    return {"invoices": invoices, "totals": sorted(totals.items()), "gap": gap}
+
+
 @quotes_bp.route("/quotes/<int:quote_id>")
 @login_required
 def view_quote(quote_id):
@@ -547,7 +586,8 @@ def view_quote(quote_id):
         comments = Comment.get_quote_comments(quote_id, include_replies=True, include_internal=True)
 
         step = "render"
-        return render_template("quotes/view.html", quote=quote, comments=comments)
+        comparison = _quote_invoice_comparison(quote, current_user) if quote.status == "accepted" else None
+        return render_template("quotes/view.html", quote=quote, comments=comments, invoice_comparison=comparison)
     except Exception as e:
         try:
             db.session.rollback()
@@ -607,7 +647,9 @@ def edit_quote(quote_id):
         except (InvalidOperation, ValueError):
             flash(_("Invalid tax rate format"), "error")
             inv = _quote_form_inventory_context()
-            return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+            return render_template(
+                "quotes/edit.html", quote=quote, clients=client_options(current_user, include_id=quote.client_id), **inv
+            )
 
         # Validate discount fields
         discount_amount_decimal = None
@@ -625,7 +667,12 @@ def edit_quote(quote_id):
             except (InvalidOperation, ValueError):
                 flash(_("Invalid discount amount format"), "error")
                 inv = _quote_form_inventory_context()
-                return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+                return render_template(
+                    "quotes/edit.html",
+                    quote=quote,
+                    clients=client_options(current_user, include_id=quote.client_id),
+                    **inv,
+                )
 
         # Parse valid_until date
         valid_until_date = None
@@ -635,7 +682,12 @@ def edit_quote(quote_id):
             except ValueError:
                 flash(_("Invalid date format for valid until"), "error")
                 inv = _quote_form_inventory_context()
-                return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+                return render_template(
+                    "quotes/edit.html",
+                    quote=quote,
+                    clients=client_options(current_user, include_id=quote.client_id),
+                    **inv,
+                )
 
         # Update quote
         quote.title = title
@@ -900,7 +952,7 @@ def edit_quote(quote_id):
             return render_template(
                 "quotes/edit.html",
                 quote=quote,
-                clients=Client.get_active_clients(),
+                clients=client_options(current_user, include_id=quote.client_id),
                 **inv,
             )
 
@@ -914,7 +966,7 @@ def edit_quote(quote_id):
     return render_template(
         "quotes/edit.html",
         quote=quote,
-        clients=Client.get_active_clients(),
+        clients=client_options(current_user, include_id=quote.client_id),
         **inv,
     )
 

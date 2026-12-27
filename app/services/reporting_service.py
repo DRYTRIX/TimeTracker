@@ -547,7 +547,7 @@ class ReportingService:
         if not can_view_all and current_user_id is not None:
             query = query.filter(TimeEntry.user_id == current_user_id)
         if client_id:
-            query = query.filter(TimeEntry.client_id == client_id)
+            query = query.filter(TimeEntry.for_client(client_id))
 
         from app.services.invoice_time_service import InvoiceTimeService
 

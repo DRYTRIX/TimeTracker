@@ -152,7 +152,7 @@ def test_ui_api_and_client_unbilled_build_the_same_lines(app, client, user, rate
 
 def test_twenty_minutes_is_33_in_line_total_and_pdf(app, client, user):
     cl = ClientFactory(name="Short Client")
-    project = ProjectFactory(name="Short Project", client_id=cl.id, hourly_rate=Decimal("100.00"))
+    project = ProjectFactory(name="Short Project", client_id=cl.id, hourly_rate=Decimal("100.00"), created_by=user.id)
     db.session.commit()
     start = datetime(2026, 3, 10, 9, 0)
     entry = TimeEntryFactory(

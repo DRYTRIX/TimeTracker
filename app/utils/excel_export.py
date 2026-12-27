@@ -8,6 +8,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from app.utils.invoice_currency import single_currency_totals, sum_by_currency
+from app.utils.spreadsheet_safe import sanitize_workbook
 from app.utils.timezone import convert_app_datetime_to_user
 
 logger = logging.getLogger(__name__)
@@ -212,6 +214,7 @@ def create_time_entries_excel(entries, filename_prefix="timetracker_export", col
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -327,6 +330,7 @@ def create_project_report_excel(projects_data, start_date, end_date):
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -404,11 +408,32 @@ def create_invoice_excel(invoice, items):
 
     # Save
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
     filename = f"{invoice.invoice_number}.xlsx"
     return output, filename
+
+
+def _write_amounts_by_currency(ws, row_num, by_currency, labels):
+    """Write one summary row per label, or per label and currency with the code when there are several.
+
+    Returns the next free row.
+    """
+    single_totals = single_currency_totals(by_currency, labels)
+    for label in labels:
+        if len(by_currency) > 1:
+            # One row per currency, with its code: the amounts are never added together
+            rows = [(row[label], code) for code, row in by_currency.items()]
+        else:
+            rows = [(single_totals[label], None)]
+        for amount, code in rows:
+            ws.cell(row=row_num, column=1, value=label)
+            ws.cell(row=row_num, column=2, value=float(amount)).number_format = "#,##0.00"
+            ws.cell(row=row_num, column=3, value=code)
+            row_num += 1
+    return row_num
 
 
 def create_invoices_list_excel(invoices):
@@ -514,21 +539,18 @@ def create_invoices_list_excel(invoices):
     ws.cell(row=last_row + 1, column=1, value="Summary")
     ws.cell(row=last_row + 1, column=1).font = Font(bold=True)
 
-    total_invoiced = sum(float(inv.total_amount or 0) for inv in invoices)
-    total_paid = sum(float(inv.amount_paid or 0) for inv in invoices)
-    total_outstanding = sum(float(inv.outstanding_amount or 0) for inv in invoices)
-
-    ws.cell(row=last_row + 2, column=1, value="Total Invoiced:")
-    ws.cell(row=last_row + 2, column=2, value=total_invoiced).number_format = "#,##0.00"
-    ws.cell(row=last_row + 3, column=1, value="Total Paid:")
-    ws.cell(row=last_row + 3, column=2, value=total_paid).number_format = "#,##0.00"
-    ws.cell(row=last_row + 4, column=1, value="Total Outstanding:")
-    ws.cell(row=last_row + 4, column=2, value=total_outstanding).number_format = "#,##0.00"
-    ws.cell(row=last_row + 5, column=1, value="Total Invoices:")
-    ws.cell(row=last_row + 5, column=2, value=len(invoices))
+    amounts = {
+        "Total Invoiced:": lambda inv: inv.total_amount,
+        "Total Paid:": lambda inv: inv.amount_paid,
+        "Total Outstanding:": lambda inv: inv.outstanding_amount,
+    }
+    row_num = _write_amounts_by_currency(ws, last_row + 2, sum_by_currency(invoices, amounts), amounts)
+    ws.cell(row=row_num, column=1, value="Total Invoices:")
+    ws.cell(row=row_num, column=2, value=len(invoices))
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -637,24 +659,23 @@ def create_payments_list_excel(payments):
     ws.cell(row=last_row + 1, column=1, value="Summary")
     ws.cell(row=last_row + 1, column=1).font = Font(bold=True)
 
-    total_amount = sum(float(p.amount or 0) for p in payments)
-    total_fees = sum(float(p.gateway_fee or 0) for p in payments if p.gateway_fee)
-    total_net = sum(float(p.net_amount or p.amount or 0) for p in payments)
+    amounts = {
+        "Total Amount:": lambda p: p.amount,
+        "Total Gateway Fees:": lambda p: p.gateway_fee,
+        "Total Net Amount:": lambda p: p.net_amount or p.amount,
+    }
+    by_currency = sum_by_currency(payments, amounts, currency_of=lambda p: p.currency)
     completed_count = sum(1 for p in payments if p.status == "completed")
 
-    ws.cell(row=last_row + 2, column=1, value="Total Amount:")
-    ws.cell(row=last_row + 2, column=2, value=total_amount).number_format = "#,##0.00"
-    ws.cell(row=last_row + 3, column=1, value="Total Gateway Fees:")
-    ws.cell(row=last_row + 3, column=2, value=total_fees).number_format = "#,##0.00"
-    ws.cell(row=last_row + 4, column=1, value="Total Net Amount:")
-    ws.cell(row=last_row + 4, column=2, value=total_net).number_format = "#,##0.00"
-    ws.cell(row=last_row + 5, column=1, value="Total Payments:")
-    ws.cell(row=last_row + 5, column=2, value=len(payments))
-    ws.cell(row=last_row + 6, column=1, value="Completed Payments:")
-    ws.cell(row=last_row + 6, column=2, value=completed_count)
+    row_num = _write_amounts_by_currency(ws, last_row + 2, by_currency, amounts)
+    ws.cell(row=row_num, column=1, value="Total Payments:")
+    ws.cell(row=row_num, column=2, value=len(payments))
+    ws.cell(row=row_num + 1, column=1, value="Completed Payments:")
+    ws.cell(row=row_num + 1, column=2, value=completed_count)
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 

@@ -20,6 +20,8 @@ from urllib import error as urlerror
 from urllib import request
 from urllib.parse import urlparse
 
+from flask import current_app, has_app_context
+
 logger = logging.getLogger(__name__)
 
 CENSUS_SCHEMA_VERSION = 3
@@ -98,7 +100,11 @@ def _census_debug_logging_enabled() -> bool:
 
 
 def _normalize_locale() -> str:
-    raw = (os.getenv("LANG") or os.getenv("LC_ALL") or "unknown").strip()
+    """The app's language. The container's LANG is always C.UTF-8 and says nothing."""
+    raw = ""
+    if has_app_context():
+        raw = str(current_app.config.get("BABEL_DEFAULT_LOCALE") or "").strip()
+    raw = raw or (os.getenv("LANG") or os.getenv("LC_ALL") or "unknown").strip()
     if not raw or raw == "unknown":
         return "unknown"
     # Strip encoding suffix (en_US.UTF-8 -> en_US) and keep up to 16 chars

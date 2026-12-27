@@ -15,3 +15,12 @@
     {% if subtext %}<p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ subtext }}</p>{% endif %}
 </div>
 {% endmacro %}
+
+{# Amounts of `sum_by_currency`: the bare number for one currency, one "CODE amount" line each for several #}
+{% macro currency_amounts(by_currency, key, line_class='text-lg') -%}
+{%- if by_currency|length > 1 -%}
+{%- for code, row in by_currency.items() %}<span class="block {{ line_class }}">{{ code }} {{ "%.2f"|format(row[key]) }}</span>{% endfor -%}
+{%- else -%}
+{%- for row in by_currency.values() %}{{ "%.2f"|format(row[key]) }}{% else %}{{ "%.2f"|format(0) }}{% endfor -%}
+{%- endif -%}
+{%- endmacro %}

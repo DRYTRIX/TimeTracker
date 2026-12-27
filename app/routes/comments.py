@@ -9,8 +9,20 @@ from werkzeug.utils import secure_filename
 from app import db, log_event, track_event
 from app.models import Comment, CommentAttachment, Project, Quote, Task
 from app.utils.db import safe_commit
+from app.utils.quote_access import user_can_access_quote_comments
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
 from app.utils.scope_filter import get_allowed_project_ids, user_can_access_project
+
+
+def _user_can_access_comment(user, comment) -> bool:
+    if comment.project_id:
+        return user_can_access_project(user, comment.project_id)
+    if comment.task_id and comment.task:
+        return (not comment.task.project_id) or user_can_access_project(user, comment.task.project_id)
+    if comment.quote_id:
+        quote = comment.quote or Quote.query.get(comment.quote_id)
+        return user_can_access_quote_comments(user, quote)
+    return getattr(user, "is_admin", False)
 
 
 def _comment_project_id(comment):
@@ -77,9 +89,8 @@ def create_comment():
         else:
             target = Quote.query.get_or_404(quote_id)
             target_type = "quote"
-            quote_project_id = getattr(target, "project_id", None)
-            if quote_project_id and not user_can_access_project(current_user, quote_project_id):
-                flash(_("You do not have access to this project"), "error")
+            if not user_can_access_quote_comments(current_user, target):
+                flash(_("You do not have access to this quote"), "error")
                 return safe_redirect(
                     request.referrer, allow_absolute_same_host=True, fallback=url_for("main.dashboard")
                 )
@@ -257,8 +268,7 @@ def list_comments():
         else:
             # Verify quote exists
             quote = Quote.query.get_or_404(quote_id)
-            quote_project_id = getattr(quote, "project_id", None)
-            if quote_project_id and not user_can_access_project(current_user, quote_project_id):
+            if not user_can_access_quote_comments(current_user, quote):
                 return jsonify({"error": "Access denied"}), 403
             comments = Comment.get_quote_comments(quote_id, include_replies, include_internal)
 
@@ -275,8 +285,7 @@ def get_comment(comment_id):
     """API endpoint to get a single comment"""
     try:
         comment = Comment.query.get_or_404(comment_id)
-        pid = _comment_project_id(comment)
-        if pid and not user_can_access_project(current_user, pid):
+        if not _user_can_access_comment(current_user, comment):
             return jsonify({"error": "Access denied"}), 403
         return jsonify({"success": True, "comment": comment.to_dict()})
 
@@ -445,7 +454,7 @@ def download_attachment(attachment_id):
             abort(403)
     elif comment.quote_id:
         quote = Quote.query.get_or_404(comment.quote_id)
-        if not current_user.is_admin and quote.created_by != current_user.id:
+        if not user_can_access_quote_comments(current_user, quote):
             abort(403)
 
     from app.utils.paths import PathEscapeError, resolve_stored_upload_path

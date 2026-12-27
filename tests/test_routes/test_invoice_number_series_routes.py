@@ -13,7 +13,16 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app import db
-from app.models import ApiToken, BillingEntity, BillingEntityNumberSeries, ClientEntity, Invoice, InvoiceItem, Settings
+from app.models import (
+    ApiToken,
+    BillingEntity,
+    BillingEntityNumberSeries,
+    ClientEntity,
+    Invoice,
+    InvoiceItem,
+    Payment,
+    Settings,
+)
 from app.models.audit_log import AuditLog
 from app.utils import billing_entities as billing
 
@@ -206,6 +215,43 @@ def test_payment_on_a_draft_gives_the_number(app, project, test_client, user, se
     db.session.expire_all()
     paid = db.session.get(Invoice, inv.id)
     assert (paid.status, paid.invoice_number) == ("paid", "CLIENTA-20")
+
+
+def test_bulk_completed_payments_skip_a_repeat_and_pay_the_rest(
+    app, admin_authenticated_client, project, test_client, admin_user, series
+):
+    entity = series.billing_entity
+    _issued(project, test_client, admin_user, entity, "OLD-20", printed="20")
+    before = _draft(project, test_client, admin_user, entity, printed="X")
+    repeat = _draft(project, test_client, admin_user, entity, printed="20")
+    after = _draft(project, test_client, admin_user, entity, printed="Y")
+    payments = [
+        Payment(invoice_id=inv.id, amount=Decimal("100"), currency="EUR", status="pending")
+        for inv in (before, repeat, after)
+    ]
+    db.session.add_all(payments)
+    db.session.commit()
+    payment_ids = [p.id for p in payments]
+
+    page = admin_authenticated_client.post(
+        "/payments/bulk-status",
+        data={"payment_ids[]": payment_ids, "status": "completed"},
+        follow_redirects=True,
+    ).get_data(as_text=True)
+
+    db.session.expire_all()
+    assert [db.session.get(Payment, i).status for i in payment_ids] == ["completed", "pending", "completed"]
+    states = [
+        (inv.status, inv.payment_status, inv.amount_paid, inv.invoice_number)
+        for inv in (db.session.get(Invoice, i.id) for i in (before, repeat, after))
+    ]
+    assert states == [
+        ("paid", "fully_paid", Decimal("100.00"), "CLIENTA-20"),
+        ("draft", "unpaid", Decimal("0.00"), f"DRAFT-{repeat.id}"),
+        ("paid", "fully_paid", Decimal("100.00"), "CLIENTA-21"),
+    ]
+    assert "issue the invoice with Mark as issued first" in page
+    assert "Successfully updated 2 payments to completed" in page
 
 
 def test_api_send_answers_409_and_issues_with_confirmation(app, client, project, test_client, user, series):

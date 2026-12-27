@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { classifyAxiosError } from '../services/api.js';
 import { EmptyState, SkeletonList, ViewHeader } from '../components/ui.jsx';
 import { listItems } from '../utils/format.js';
+import { t } from '../i18n/i18n.js';
 
 export function KanbanView({ projects, apiClient, showToast }) {
   const [projectId, setProjectId] = useState('');
@@ -38,7 +39,7 @@ export function KanbanView({ projects, apiClient, showToast }) {
   const moveTask = async (taskId, columnKey) => {
     try {
       await apiClient.updateTask(taskId, { status: columnKey, kanban_column: columnKey });
-      showToast('Task moved', 'success');
+      showToast(t('kanban.taskMoved', 'Task moved'), 'success');
       await load();
     } catch (error) {
       showToast(classifyAxiosError(error).message, 'error');
@@ -55,7 +56,7 @@ export function KanbanView({ projects, apiClient, showToast }) {
         status: firstCol?.key || 'todo',
       });
       setNewTaskName('');
-      showToast('Task created', 'success');
+      showToast(t('kanban.taskCreated', 'Task created'), 'success');
       await load();
     } catch (error) {
       showToast(classifyAxiosError(error).message, 'error');
@@ -73,19 +74,19 @@ export function KanbanView({ projects, apiClient, showToast }) {
   return (
     <div className="view-stack">
       <ViewHeader
-        title="Kanban"
-        subtitle="Project board using API columns and tasks."
+        title={t('nav.kanban', 'Kanban')}
+        subtitle={t('kanban.subtitle', 'Project board using API columns and tasks.')}
         action={
           <button className="btn small" onClick={() => load()} disabled={loading}>
-            Refresh
+            {t('common.refresh', 'Refresh')}
           </button>
         }
       />
       <div className="form-grid report-filters">
         <label>
-          Project
+          {t('kanban.project', 'Project')}
           <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="">Select project</option>
+            <option value="">{t('kanban.selectProject', 'Select project')}</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -94,11 +95,15 @@ export function KanbanView({ projects, apiClient, showToast }) {
           </select>
         </label>
         <label>
-          New task
-          <input value={newTaskName} onChange={(e) => setNewTaskName(e.target.value)} placeholder="Task name" />
+          {t('kanban.newTask', 'New task')}
+          <input
+            value={newTaskName}
+            onChange={(e) => setNewTaskName(e.target.value)}
+            placeholder={t('kanban.taskNamePlaceholder', 'Task name')}
+          />
         </label>
         <button className="btn primary" onClick={createTask} disabled={!projectId}>
-          Add task
+          {t('kanban.addTask', 'Add task')}
         </button>
       </div>
       {loading ? (
@@ -127,7 +132,7 @@ export function KanbanView({ projects, apiClient, showToast }) {
                       >
                         {columns.map((c) => (
                           <option key={c.id || c.key} value={c.key || c.status || c.id}>
-                            Move to {c.label || c.name || c.key}
+                            {t('kanban.moveTo', 'Move to {{column}}', { column: c.label || c.name || c.key })}
                           </option>
                         ))}
                       </select>
@@ -137,7 +142,10 @@ export function KanbanView({ projects, apiClient, showToast }) {
               );
             })
           ) : (
-            <EmptyState title="No columns" text="Create Kanban columns in the web app or enable the module." />
+            <EmptyState
+              title={t('kanban.noColumnsTitle', 'No columns')}
+              text={t('kanban.noColumnsText', 'Create Kanban columns in the web app or enable the module.')}
+            />
           )}
         </div>
       )}

@@ -14,6 +14,8 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
+from app.utils.scope_filter import client_options, project_options
+from app.utils.spreadsheet_safe import csv_writer
 
 per_diem_bp = Blueprint("per_diem", __name__)
 
@@ -76,8 +78,8 @@ def list_per_diem():
     )
 
     # Get filter options
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -167,7 +169,7 @@ def export_per_diem_csv():
     settings = Settings.get_settings()
     delimiter = getattr(settings, "export_delimiter", ",") or ","
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
 
     writer.writerow(
         [
@@ -276,8 +278,8 @@ def export_per_diem_pdf():
 def create_per_diem():
     """Create a new per diem claim"""
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
 
@@ -368,6 +370,14 @@ def create_per_diem():
             if project and getattr(project, "client_id", None) and int(project.client_id) != int(locked_id):
                 flash(_("Selected project does not match the locked client."), "error")
                 return redirect(url_for("per_diem.create_per_diem"))
+
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        if deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        ):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("per_diem.create_per_diem"))
 
         # Create per diem claim
         per_diem = PerDiem(
@@ -461,8 +471,8 @@ def edit_per_diem(per_diem_id):
         return redirect(url_for("per_diem.view_per_diem", per_diem_id=per_diem_id))
 
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user, include_id=per_diem.project_id)
+        clients = client_options(current_user, include_id=per_diem.client_id)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
 
@@ -478,6 +488,20 @@ def edit_per_diem(per_diem_id):
     try:
         from app.utils.client_lock import enforce_locked_client_id
 
+        next_project_id = request.form.get("project_id", type=int)
+        next_client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        if deny_if_cannot_assign_time_entry(
+            current_user.id,
+            # Saving the record with the target it already has is always fine.
+            project_id=next_project_id if next_project_id != per_diem.project_id else None,
+            client_id=next_client_id if next_client_id != per_diem.client_id else None,
+            is_admin=current_user.is_admin,
+        ):
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("per_diem.edit_per_diem", per_diem_id=per_diem_id))
+
         # Update fields
         per_diem.trip_purpose = request.form.get("trip_purpose", "").strip()
         per_diem.description = request.form.get("description", "").strip()
@@ -485,8 +509,8 @@ def edit_per_diem(per_diem_id):
         per_diem.end_date = datetime.strptime(request.form.get("end_date"), "%Y-%m-%d").date()
         per_diem.country = request.form.get("country", "").strip()
         per_diem.city = request.form.get("city", "").strip()
-        per_diem.project_id = request.form.get("project_id", type=int)
-        per_diem.client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        per_diem.project_id = next_project_id
+        per_diem.client_id = next_client_id
         per_diem.full_days = int(request.form.get("full_days", 0))
         per_diem.half_days = int(request.form.get("half_days", 0))
         per_diem.breakfast_provided = int(request.form.get("breakfast_provided", 0))
@@ -618,6 +642,12 @@ def bulk_update_status():
         flash(_("Invalid status value"), "error")
         return redirect(url_for("per_diem.list_per_diem"))
 
+    # Same rule as the single-item approve / reject / reimburse routes: owning a record
+    # does not include deciding on it.
+    if not current_user.is_admin:
+        flash(_("Only administrators can change the status of per diem claims"), "error")
+        return redirect(url_for("per_diem.list_per_diem"))
+
     updated_count = 0
     skipped_count = 0
 
@@ -627,11 +657,6 @@ def bulk_update_status():
             per_diem = PerDiem.query.get(per_diem_id)
 
             if not per_diem:
-                continue
-
-            # Check permissions - non-admin users can only update their own claims
-            if not current_user.is_admin and per_diem.user_id != current_user.id:
-                skipped_count += 1
                 continue
 
             per_diem.status = new_status

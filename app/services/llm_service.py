@@ -74,6 +74,79 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "cheaperinference": {
+        "base_url": "https://api.cheaperinference.com",
+        "requires_key": True,
+        "default_model": "gpt-4.1-mini",
+        "suggested_models": ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"],
+        "chat_path": "/v1/chat/completions",
+    },
+    "infer": {
+        "base_url": "https://infer.flow7.org",
+        "requires_key": True,
+        "default_model": "infer/claude-opus-5-5:low-cost",
+        "suggested_models": [
+            "infer/claude-opus-5-5:low-cost",
+            "infer/gpt-6.3-astra:low-cost",
+            "infer/grok-4.7:low-cost",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
+    "martllm": {
+        "base_url": "https://api.martllm.com",
+        "requires_key": True,
+        "default_model": "deepseek/deepseek-v4.1-flash",
+        "suggested_models": [
+            "deepseek/deepseek-v4.1-flash",
+            "deepseek/deepseek-v4-pro",
+            "z-ai/glm-5.3",
+            "google/gemini-3-6-flash",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
+    "anubisrouter": {
+        "base_url": "https://api.anubisrouter.com",
+        "requires_key": True,
+        "default_model": "deepseek/deepseek-v4.1-flash",
+        "suggested_models": [
+            "deepseek/deepseek-v4.1-flash",
+            "z-ai/glm-5.3-flash",
+            "x-ai/grok-4.7",
+            "deepseek/deepseek-v4.1-flash-1017-abliterated",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
+    "gmicloud": {
+        "base_url": "https://api.gmi-serving.com",
+        "requires_key": True,
+        "default_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "suggested_models": [
+            "deepseek-ai/DeepSeek-V4.1-Flash",
+            "deepseek-ai/DeepSeek-V4-Pro",
+            "Qwen/Qwen3.8-Flash",
+            "MiniMaxAI/MiniMax-M3",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
+    "trustedrouter": {
+        "base_url": "https://api.trustedrouter.com",
+        "requires_key": True,
+        "default_model": "deepseek/deepseek-v4-flash",
+        "suggested_models": [
+            "deepseek/deepseek-v4-flash",
+            "anthropic/claude-sonnet-4.6",
+            "openai/gpt-4.1-mini",
+            "google/gemini-4-hydrogen",
+            "x-ai/grok-4.7",
+            "qwen/qwen4-35b-a3b",
+            "moonshotai/kimi-k3.1-pro",
+            "z-ai/glm-5.4",
+            "mistralai/mistral-large-4",
+            "meta/muse-spark-1.3",
+            "minimax/minimax-m4",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.
@@ -384,6 +457,8 @@ class LLMService:
             headers["Authorization"] = f"Bearer {self.config.api_key}"
         if self.config.provider == "orcarouter" and self.config.routing_strategy in ROUTING_STRATEGIES:
             headers["x-routing-strategy"] = self.config.routing_strategy
+        if self.config.provider == "trustedrouter":
+            headers["X-Title"] = "TimeTracker"
         if self.config.provider == "anthropic" and self.config.api_key:
             # Anthropic OpenAI-compatible gateways often still want the Anthropic version header.
             headers.setdefault("anthropic-version", "2023-06-01")
@@ -483,7 +558,15 @@ class LLMService:
     def _extract_actions(self, content: str) -> List[Dict[str, Any]]:
         candidates = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", content, flags=re.DOTALL)
         if not candidates:
-            candidates = re.findall(r"(\{\s*\"actions\"\s*:\s*\[.*?\]\s*\})", content, flags=re.DOTALL)
+            # Unfenced block: decode from each '{"actions":' so lists nested in a payload
+            # do not end the match early (a lazy regex stops at the first "]").
+            decoder = json.JSONDecoder()
+            for match in re.finditer(r"\{\s*\"actions\"\s*:", content):
+                try:
+                    _, end = decoder.raw_decode(content, match.start())
+                except ValueError:
+                    continue
+                candidates.append(content[match.start() : end])
         for candidate in candidates:
             try:
                 parsed = json.loads(candidate)

@@ -132,6 +132,11 @@ def test_deal_stage_forecast_and_activity_calendar(client, api_token, user):
     forecast = r.get_json()["forecast"]
     assert forecast["open_deal_count"] >= 1
     assert "by_stage" in forecast
+    # The deal was created without a currency, so it uses the EUR default.
+    assert forecast["currency"] == "EUR"
+    assert forecast["by_stage"]["proposal"]["by_currency"] == {
+        "EUR": {"count": 1, "value": 1000.0, "weighted_value": 500.0}
+    }
 
 
 def test_deal_patch_closed_stage_syncs_status(client, api_token, user):
@@ -183,6 +188,23 @@ def test_deal_patch_closed_stage_syncs_status(client, api_token, user):
     assert body["status"] == "lost"
     assert body["loss_reason"] == "Timing"
     assert body["closed_at"] is not None
+
+
+@pytest.mark.parametrize("stage, status", [("closed_won", "won"), ("closed_lost", "lost"), ("proposal", "open")])
+def test_deal_create_syncs_status_with_stage(client, api_token, user, stage, status):
+    """POST /deals with a closed stage must close the deal, as PATCH does."""
+    r = client.post(
+        "/api/v1/deals",
+        headers=_auth(api_token),
+        json={"name": "Created In Stage", "value": 500, "stage": stage, "loss_reason": "Timing"},
+    )
+    assert r.status_code == 201
+    body = r.get_json()["deal"]
+    assert body["stage"] == stage
+    assert body["status"] == status
+    assert (body["closed_at"] is not None) == (status != "open")
+    assert (body["actual_close_date"] is not None) == (status != "open")
+    assert body["loss_reason"] == "Timing"
 
 
 def test_contact_communications(client, api_token, user):

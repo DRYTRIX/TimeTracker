@@ -63,8 +63,10 @@ def report_builder(view_id=None):
         {"id": "expenses", "name": "Expenses", "icon": "receipt"},
     ]
 
+    from app.utils.scope_filter import get_active_clients_for_user
+
     # Get available clients for custom field filtering
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    clients = get_active_clients_for_user(current_user)
 
     # Extract unique custom field keys from clients
     custom_field_keys = set()
@@ -492,7 +494,13 @@ def generate_report_data(config, user_id=None):
         }
 
     elif data_source == "projects":
-        query = Project.query
+        from app.utils.scope_filter import apply_project_scope
+
+        requesting_user = User.query.get(user_id) if user_id else None
+        if not requesting_user:
+            # Without a user apply_project_scope would not filter anything
+            return {"success": False, "message": f"User {user_id} not found", "data": []}
+        query = apply_project_scope(Project, Project.query, requesting_user)
 
         if filters.get("status"):
             query = query.filter(Project.status == filters["status"])
@@ -694,8 +702,9 @@ def get_custom_field_values():
     if not custom_field_name:
         return jsonify({"success": False, "message": "field_name parameter is required"}), 400
 
-    # Get all active clients
-    clients = Client.query.filter_by(status="active").all()
+    from app.utils.scope_filter import get_active_clients_for_user
+
+    clients = get_active_clients_for_user(current_user)
     unique_values = set()
 
     for client in clients:
@@ -898,8 +907,11 @@ def _generate_iterative_reports(saved_view: SavedReportView, config: dict, user_
     except (ValueError, AttributeError):
         end_dt = datetime.utcnow()
 
-    # Get all unique values for the custom field
-    clients = Client.query.filter_by(status="active").all()
+    from app.models import User as ReportUser
+    from app.utils.scope_filter import get_active_clients_for_user
+
+    report_user = ReportUser.query.get(user_id)
+    clients = get_active_clients_for_user(report_user) if report_user else []
     unique_values = set()
 
     # Collect unique values from clients

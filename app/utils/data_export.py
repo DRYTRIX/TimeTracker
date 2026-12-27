@@ -37,6 +37,7 @@ from app.models import (
     WeeklyTimeGoal,
 )
 from app.repositories import TimeEntryRepository
+from app.utils.spreadsheet_safe import csv_dict_writer
 
 
 def export_user_data_gdpr(user_id, export_format="json"):
@@ -622,7 +623,7 @@ def _list_to_csv(data_list):
     output = StringIO()
     if len(data_list) > 0:
         fieldnames = data_list[0].keys()
-        writer = csv.DictWriter(output, fieldnames=fieldnames)
+        writer = csv_dict_writer(output, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(data_list)
 

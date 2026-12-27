@@ -10,7 +10,7 @@
             <a href="{{ url_for('payments.list_payments') }}" class="text-primary hover:text-primary-dark">
                 <i class="fas fa-arrow-left mr-2"></i>Back to Payments
             </a>
-            <a href="{{ url_for('payments.edit_payment', payment_id=payment.id) }}" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+            <a href="{{ url_for('payments.edit_payment', payment_id=payment.id) }}" class="bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg">
                 <i class="fas fa-edit mr-2"></i>Edit
             </a>
         </div>
@@ -218,7 +218,7 @@
 
                 <div class="space-y-2">
                     <a href="{{ url_for('payments.edit_payment', payment_id=payment.id) }}"
-                       class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors">
+                       class="block w-full text-center bg-primary hover:bg-primary-dark text-white px-4 py-2 rounded-lg transition-colors">
                         <i class="fas fa-edit mr-2"></i>Edit Payment
                     </a>
 

@@ -65,4 +65,63 @@ test.describe('Shared confirm dialog', () => {
     await page.locator('#tt-dialog-root button', { hasText: 'OK' }).click();
     await expect.poll(() => page.evaluate(() => window.__ttE2eConfirmed)).toBe(true);
   });
+
+  test('deleting a time entry from the edit dialog asks for confirmation on top of it', async ({ page }) => {
+    test.skip(!(await login(page)), 'E2E_USERNAME not configured');
+
+    // Unique per run, so the row found below is this run's entry even if the database already has entries.
+    const tag = `confirm-layer-${Date.now()}`;
+    await page.goto('/timesheet/', { waitUntil: 'load' });
+    const csrf = () => page.locator('meta[name="csrf-token"]').getAttribute('content');
+
+    // Setup through the app's own endpoints: a client, a project under it, and one entry for the day the page shows.
+    const clientRes = await page.request.post('/clients/create', {
+      form: { name: `Client ${tag}`, csrf_token: await csrf() },
+      headers: { 'X-CSRFToken': await csrf() },
+    });
+    expect(clientRes.status()).toBe(200);
+    const clientId = clientRes.url().match(/\/clients\/(\d+)/)[1];
+
+    const projectRes = await page.request.post('/projects/create', {
+      form: { name: `Project ${tag}`, client_id: clientId, csrf_token: await csrf() },
+      headers: { 'X-CSRFToken': await csrf() },
+    });
+    expect(projectRes.status()).toBe(200);
+    const projectId = projectRes.url().match(/\/projects\/(\d+)/)[1];
+
+    const day = await page.locator('#timesheet-day').getAttribute('data-day');
+    const entryRes = await page.request.post('/timesheet/api/entries', {
+      data: { project_id: Number(projectId), hours: '1:30', date: day, notes: tag },
+      headers: { 'X-CSRFToken': await csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    expect(entryRes.status()).toBe(201);
+
+    await page.reload({ waitUntil: 'load' });
+    const row = page.locator('[data-ts-entry]:visible', { hasText: tag });
+    await expect(row).toHaveCount(1);
+    await row.locator('[data-ts-edit]:visible').first().click();
+    await expect(page.locator('#ts-dialog')).toBeVisible();
+
+    const confirm = page.locator('#tt-dialog-root [role="dialog"]');
+    await page.locator('#ts-dialog [data-ts-delete]').click();
+    await expect(confirm).toBeVisible();
+
+    await page.locator('#tt-dialog-root button', { hasText: 'Cancel' }).click({ timeout: 5_000 });
+    await expect(confirm).toHaveCount(0);
+    await expect(page.locator('#ts-dialog')).toBeVisible();
+    await expect(row).toHaveCount(1);
+
+    await page.locator('#ts-dialog [data-ts-delete]').click();
+    await expect(confirm).toBeVisible();
+    const deleted = page.waitForResponse(
+      (r) => r.request().method() === 'DELETE' && r.url().includes('/timesheet/api/entries/')
+    );
+    await page.locator('#tt-dialog-root button', { hasText: 'OK' }).click({ timeout: 5_000 });
+    expect((await deleted).ok()).toBe(true);
+
+    // The app reloads the page itself after the DELETE; wait for that reload instead of racing it.
+    await expect(row).toHaveCount(0);
+    await expect(page.locator('#timesheet-day')).toBeVisible();
+    await expect(row).toHaveCount(0);
+  });
 });

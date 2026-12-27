@@ -252,6 +252,36 @@ class TestProcessDueReminders:
             assert inv.late_fee_amount > Decimal("0"), "Late fee should be positive"
             assert inv.late_fee_amount == Decimal("5.00"), f"Expected 5.00, got {inv.late_fee_amount}"
 
+    @pytest.mark.parametrize(
+        "runs",
+        [
+            [("2024-06-08", "7.00"), ("2024-06-15", "14.00"), ("2024-07-01", "30.00")],
+            [("2024-07-01", "30.00")],  # all levels are due in the same run
+        ],
+    )
+    def test_late_fee_percent_annual_charges_each_day_once(self, app, user, time_freezer, runs):
+        """Several annual-interest levels together charge the days overdue, not the sum of their offsets."""
+        with app.app_context():
+            from app import db
+            from app.models import Invoice
+            from app.services.invoice_reminder_service import process_due_reminders
+
+            client = _create_client(db, user, name="Fee Client Levels")
+            project = _create_project(db, user, client)
+            policy = _create_policy(db, "PercentFeeLevels")
+            for order, offset in enumerate((7, 14, 30)):
+                _add_level(db, policy, offset, late_fee_type="percent_annual", late_fee_value=36.5, sort_order=order)
+            client.reminder_policy_id = policy.id
+            inv_id = _create_invoice(db, user, project, client, due_date=date(2024, 6, 1)).id
+            db.session.commit()
+
+            # 36.5% annual on 1000 is 1.00 per day
+            for day, expected in runs:
+                time_freezer(f"{day} 09:00:00")
+                process_due_reminders()
+                db.session.expire_all()
+                assert db.session.get(Invoice, inv_id).late_fee_amount == Decimal(expected)
+
 
 class TestResolvePolicy:
     def test_invoice_level_wins_over_client(self, app, user):

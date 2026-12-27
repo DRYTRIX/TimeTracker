@@ -39,6 +39,14 @@ def user(app):
     u.is_active = True
     db.session.add(u)
     db.session.commit()
+    from app.models import Role
+    from app.utils.permissions_seed import seed_permissions, seed_roles
+
+    # Commenting needs access to the project, and access comes from the role.
+    seed_permissions()
+    seed_roles(silent=True)
+    u.add_role(Role.query.filter_by(name="manager").first())
+    db.session.commit()
     return u
 
 

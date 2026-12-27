@@ -30,7 +30,7 @@
             <h3 class="text-sm font-semibold uppercase tracking-wide text-text-muted-light dark:text-text-muted-dark mb-3">{{ _('Trigger') }}</h3>
             <div class="space-y-2" id="wb-triggers">
                 {% for t in trigger_types %}
-                <button type="button" class="wb-palette-item w-full text-left px-3 py-2 rounded-lg border border-border-light dark:border-border-dark hover:border-indigo-400 text-sm"
+                <button type="button" class="wb-palette-item w-full text-left px-3 py-2 rounded-lg border border-border-light dark:border-border-dark hover:border-primary-400 text-sm"
                         data-kind="trigger" data-value="{{ t.value }}" data-label="{{ t.label }}">
                     <i class="fas fa-bolt text-amber-500 mr-2"></i>{{ t.label }}
                 </button>
@@ -108,7 +108,7 @@
         const pos = state.positions[id] || { x: 40, y: 40 };
         const colors = {
             trigger: 'border-amber-400 bg-amber-50 dark:bg-amber-950/40',
-            condition: 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40',
+            condition: 'border-primary-400 bg-primary-50 dark:bg-primary-950/40',
             action: 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40',
         };
         return (
@@ -116,8 +116,8 @@
             (colors[kind] || '') +
             '" data-id="' + id + '" style="left:' + pos.x + 'px;top:' + pos.y + 'px;">' +
             '<div class="text-xs uppercase font-semibold opacity-70 mb-1">' + kind + '</div>' +
-            '<div class="font-medium text-sm truncate">' + title + '</div>' +
-            (subtitle ? '<div class="text-xs mt-1 opacity-70 truncate">' + subtitle + '</div>' : '') +
+            '<div class="font-medium text-sm truncate">' + window.escapeHtml(title) + '</div>' +
+            (subtitle ? '<div class="text-xs mt-1 opacity-70 truncate">' + window.escapeHtml(subtitle) + '</div>' : '') +
             '<button type="button" class="wb-remove absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-500 text-white text-xs" data-remove="' +
             id +
             '" title="Remove">&times;</button>' +
@@ -196,10 +196,10 @@
                 x2 +
                 ' ' +
                 y2 +
-                '" stroke="#6366f1" stroke-width="2" fill="none" marker-end="url(#arrow)"/>';
+                '" stroke="#4a84c0" stroke-width="2" fill="none" marker-end="url(#arrow)"/>';
         }
         edges.innerHTML =
-            '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#6366f1"/></marker></defs>' +
+            '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4a84c0"/></marker></defs>' +
             paths;
     }
 

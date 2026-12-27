@@ -25,7 +25,8 @@ Implemented: `app/routes/api_scim.py` (Users CRUD + discovery), `app/routes/auth
 
 | SAML attribute | User field |
 |----------------|------------|
-| `NameID` or `email` | `email` (lookup key) |
+| `NameID` | identity subject (matched with IdP issuer) |
+| `email` | stored email; not used for lookup unless verified-email linking is enabled |
 | `givenName` + `sn` or `displayName` | `full_name` |
 | `memberOf` / custom groups claim | RBAC via group → role map (mirror `OIDC_ROLE_GROUP_MAP`) |
 
@@ -41,11 +42,17 @@ Implemented: `app/routes/api_scim.py` (Users CRUD + discovery), `app/routes/auth
 ### Config (env / settings)
 
 - `SAML_ENABLED`, `SAML_SP_ENTITY_ID`, `SAML_SP_ACS_URL`, IdP metadata URL or XML blob, x509 cert for signing (optional).
+- `SAML_ALLOW_IDP_INITIATED` (default `false`): allow unsolicited ACS responses. SP-initiated login stores the AuthnRequest ID and requires a matching `InResponseTo`.
+- `SSO_LINK_BY_VERIFIED_EMAIL` (default `false`): optional verified-email account linking. Admin accounts are never auto-linked.
 
 ### Security
 
 - Reject unsigned assertions unless explicitly allowed in dev.
 - Clock skew tolerance ≤ 120s.
+- Bind SP-initiated ACS responses to the AuthnRequest ID stored at `/auth/saml/login`.
+- Track consumed assertion IDs to block replay.
+- Match users by issuer + NameID/subject, not by username or unverified email.
+- SAML logins use the same 2FA / admin-2FA gate as local login.
 - Do not enable SAML and weak local passwords for the same admin accounts without MFA policy.
 
 ## SCIM 2.0 (provisioning)

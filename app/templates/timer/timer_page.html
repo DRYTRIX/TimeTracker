@@ -282,7 +282,7 @@
                             </button>
                             {% endfor %}
                             <a href="{{ url_for('time_entry_templates.list_templates') }}"
-                               class="block text-center text-sm text-blue-600 dark:text-blue-400 hover:underline pt-2">
+                               class="block text-center text-sm text-primary dark:text-primary-300 hover:underline pt-2">
                                 View all templates →
                             </a>
                         </div>
@@ -314,7 +314,7 @@
                     <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="42" stroke="currentColor" class="text-gray-200 dark:text-gray-700" stroke-width="8" fill="none" />
                         <circle id="focus-progress-ring" cx="50" cy="50" r="42" stroke="currentColor"
-                                class="text-indigo-500 transition-all duration-500" stroke-width="8" fill="none"
+                                class="text-primary-500 transition-all duration-500" stroke-width="8" fill="none"
                                 stroke-dasharray="263.89" stroke-dashoffset="263.89" />
                     </svg>
                     <div class="absolute inset-0 flex flex-col items-center justify-center">
@@ -350,7 +350,7 @@
             <div class="space-y-2">
                 {% for project in recent_projects %}
                 <button type="button"
-                        onclick="selectRecentProject({{ project.id }}, '{{ project.name|e }}')"
+                        onclick="selectRecentProject({{ project.id }}, {{ project.name | tojson | forceescape }})"
                         class="w-full text-left px-4 py-3 rounded-lg bg-background-light dark:bg-background-dark hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                     <div class="font-medium text-text-light dark:text-text-dark">{{ project.name }}</div>
                     <div class="text-xs text-text-muted-light dark:text-text-muted-dark">

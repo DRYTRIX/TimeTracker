@@ -250,10 +250,12 @@
         renderItem(item, query) {
             const icon = this.getIcon(item.type);
             const title = this.highlightMatch(item.title, query);
-            const description = item.description || '';
+            const description = this.escapeHTML(item.description || '');
+            const href = this.escapeHTML(item.url || '#');
+            const badge = this.escapeHTML(item.badge || '');
 
             return `
-                <a href="${item.url}" class="search-item" data-item='${JSON.stringify(item)}'>
+                <a href="${href}" class="search-item" data-item='${this.escapeHTML(JSON.stringify(item))}'>
                     <div class="search-item-icon">
                         <i class="${icon}"></i>
                     </div>
@@ -262,7 +264,7 @@
                         ${description ? `<div class="search-item-description">${description}</div>` : ''}
                     </div>
                     <div class="search-item-meta">
-                        ${item.badge ? `<span class="search-item-badge">${item.badge}</span>` : ''}
+                        ${item.badge ? `<span class="search-item-badge">${badge}</span>` : ''}
                         <span class="search-kbd">↵</span>
                     </div>
                 </a>
@@ -282,8 +284,11 @@
         }
 
         highlightMatch(text, query) {
+            // Split the raw text, then escape every piece, so a query like "amp" cannot hit an entity.
             const regex = new RegExp(`(${this.escapeRegex(query)})`, 'gi');
-            return text.replace(regex, '<mark>$1</mark>');
+            return String(text || '').split(regex)
+                .map((part, i) => i % 2 ? `<mark>${this.escapeHTML(part)}</mark>` : this.escapeHTML(part))
+                .join('');
         }
 
         highlightQuery(query) {
@@ -440,9 +445,8 @@
         }
 
         escapeHTML(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+            // Quotes too: the result is also used inside attributes.
+            return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         }
 
         escapeRegex(str) {

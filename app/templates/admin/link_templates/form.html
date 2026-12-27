@@ -60,7 +60,7 @@
 
                 <div>
                     <label class="flex items-center mt-6">
-                        <input type="checkbox" name="is_active" id="is_active" {% if template and template.is_active or not template %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <input type="checkbox" name="is_active" id="is_active" {% if template and template.is_active or not template %}checked{% endif %} class="h-4 w-4 rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                         <span class="ml-2 block text-sm text-gray-900 dark:text-gray-300">{{ _('Active') }}</span>
                     </label>
                     <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Only active templates are shown on client pages') }}</p>

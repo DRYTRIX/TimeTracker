@@ -28,6 +28,7 @@ from app.utils.scope_filter import (
     get_active_projects_for_user,
     user_can_access_project,
 )
+from app.utils.spreadsheet_safe import csv_writer
 from app.utils.timezone import convert_app_datetime_to_user, parse_local_datetime, utc_to_local
 
 api_bp = Blueprint("api", __name__)
@@ -1551,7 +1552,7 @@ def calendar_events():
             "#ec4899",
             "#14b8a6",
             "#f97316",
-            "#6366f1",
+            "#4a84c0",
             "#84cc16",
         ]
         return colors[project_id % len(colors)] if project_id else "#6b7280"
@@ -1737,7 +1738,7 @@ def calendar_export():
         from io import StringIO
 
         output = StringIO()
-        writer = csv.writer(output)
+        writer = csv_writer(output)
         writer.writerow(
             ["Date", "Start Time", "End Time", "Project", "Task", "Duration (hours)", "Notes", "Tags", "Billable"]
         )

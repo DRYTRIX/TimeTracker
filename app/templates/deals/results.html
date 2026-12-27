@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import page_header %}
+
+{% block title %}{{ _('Deal Results') }} - {{ config.APP_NAME }}{% endblock %}
+
+{% macro percent(rate) -%}
+{{ '—' if rate is none else '%.1f%%'|format(rate) }}
+{%- endmacro %}
+
+{% block content %}
+{% set breadcrumbs = [
+    {'text': _('Deals'), 'url': url_for('deals.list_deals')},
+    {'text': _('Results')}
+] %}
+
+{{ page_header(
+    icon_class='fas fa-chart-pie',
+    title_text=_('Deal Results'),
+    subtitle_text=_('Win rate, days to close and loss reasons'),
+    breadcrumbs=breadcrumbs,
+    actions_html='<a href="' + url_for("deals.deals_forecast") + '" class="btn btn-secondary"><i class="fas fa-chart-line mr-2"></i>' + _('Forecast') + '</a>'
+) }}
+
+<div class="bg-card-light dark:bg-card-dark p-4 rounded-lg border border-border-light dark:border-border-dark mb-6">
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+            <label for="start_date" class="form-label">{{ _('Start Date') }}</label>
+            <input type="date" name="start_date" id="start_date" value="{{ start_date.isoformat() }}" class="form-input">
+        </div>
+        <div>
+            <label for="end_date" class="form-label">{{ _('End Date') }}</label>
+            <input type="date" name="end_date" id="end_date" value="{{ end_date.isoformat() }}" class="form-input">
+        </div>
+        <div class="flex items-end">
+            <button type="submit" class="btn btn-primary">{{ _('Apply') }}</button>
+        </div>
+    </form>
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark mt-4">
+        {{ _('Deals marked won or lost, by their close date. Open and cancelled deals are not counted.') }}
+        {% if results.undated_count %}
+        {{ _('Won or lost deals without a close date, not included in any period: %(count)s.', count=results.undated_count) }}
+        {% endif %}
+    </p>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg border border-border-light dark:border-border-dark">
+        <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Win rate') }}</p>
+        <p class="text-2xl font-semibold">{{ percent(results.win_rate) }}</p>
+        <p class="text-sm">{{ _('%(won)s won, %(lost)s lost', won=results.won_count, lost=results.lost_count) }}</p>
+    </div>
+    <div class="bg-card-light dark:bg-card-dark p-4 rounded-lg border border-border-light dark:border-border-dark">
+        <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('Median days to close, won deals') }}</p>
+        <p class="text-2xl font-semibold">{{ '—' if results.median_days is none else '%g'|format(results.median_days) }}</p>
+        <p class="text-sm">{{ _('Won deals measured: %(count)s', count=results.measured_count) }}</p>
+        <p class="text-sm text-text-muted-light dark:text-text-muted-dark">
+            {{ _('From the day the deal was created here to its close date.') }}
+            {% if results.backdated_count %}
+            {{ _('Left out because they closed before they were created: %(count)s.', count=results.backdated_count) }}
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{{ _('Win rate by value') }}</h2>
+<div class="bg-card-light dark:bg-card-dark rounded-lg border border-border-light dark:border-border-dark overflow-x-auto mb-6">
+    <table class="min-w-full text-sm">
+        <thead>
+            <tr class="border-b border-border-light dark:border-border-dark text-left">
+                <th class="px-4 py-3">{{ _('Currency') }}</th>
+                <th class="px-4 py-3">{{ _('Won') }}</th>
+                <th class="px-4 py-3">{{ _('Lost') }}</th>
+                <th class="px-4 py-3">{{ _('Win rate') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for code, row in results.by_currency.items() %}
+            <tr class="border-b border-border-light dark:border-border-dark">
+                <td class="px-4 py-3">{{ code }}</td>
+                <td class="px-4 py-3">{{ '%.2f'|format(row.won) }}</td>
+                <td class="px-4 py-3">{{ '%.2f'|format(row.lost) }}</td>
+                <td class="px-4 py-3">{{ percent(row.win_rate) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="px-4 py-3 text-text-muted-light dark:text-text-muted-dark">{{ _('No deals with a value were won or lost in this period.') }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h2 class="text-lg font-semibold mb-2">{{ _('Loss reasons') }}</h2>
+<div class="bg-card-light dark:bg-card-dark rounded-lg border border-border-light dark:border-border-dark overflow-x-auto">
+    <table class="min-w-full text-sm">
+        <thead>
+            <tr class="border-b border-border-light dark:border-border-dark text-left">
+                <th class="px-4 py-3">{{ _('Reason') }}</th>
+                <th class="px-4 py-3">{{ _('Deals') }}</th>
+                <th class="px-4 py-3">{{ _('Value') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in results.loss_reasons %}
+            <tr class="border-b border-border-light dark:border-border-dark">
+                <td class="px-4 py-3">{% if row.reason %}{{ row.reason }}{% else %}<em>{{ _('No reason given') }}</em>{% endif %}</td>
+                <td class="px-4 py-3">{{ row.count }}</td>
+                <td class="px-4 py-3">{% for code, amounts in row.by_currency.items() %}<span class="block whitespace-nowrap">{{ code }} {{ '%.2f'|format(amounts.value) }}</span>{% else %}—{% endfor %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="px-4 py-3 text-text-muted-light dark:text-text-muted-dark">{{ _('No deals were lost in this period.') }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

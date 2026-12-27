@@ -254,7 +254,7 @@ class PaymentService:
                 if failed:
                     return failed
                 became_fully_paid = True
-            elif payment.invoice.status == "paid" and payment.invoice.payment_status == "partially_paid":
+            elif payment.invoice.status == "paid" and payment.invoice.payment_status != "fully_paid":
                 payment.invoice.status = "sent"
 
         if not safe_commit("update_payment", {"payment_id": payment_id, "user_id": user_id}):

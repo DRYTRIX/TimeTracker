@@ -210,9 +210,33 @@ class Project(db.Model):
         """Alias for total hours for clarity in estimates vs actuals."""
         return self.total_hours
 
+    @staticmethod
+    def budget_currency():
+        """Currency of project budgets: they have none of their own and are shown in the default one."""
+        from .settings import Settings
+
+        return (Settings.get_settings().currency or "EUR").strip().upper()
+
     @property
     def budget_consumed_amount(self):
-        """Compute consumed budget using effective rate logic when available.
+        """Budget used so far: billable time plus billable project costs in the budget's currency."""
+        from .project_cost import ProjectCost
+
+        costs = ProjectCost.get_billable_totals_by_currency(self.id)
+        return self.billable_time_amount + float(costs.get(self.budget_currency(), 0))
+
+    @property
+    def budget_costs_not_counted(self):
+        """Billable costs in other currencies, left out of the budget used: ``{currency code: amount}``."""
+        from .project_cost import ProjectCost
+
+        budget_currency = self.budget_currency()
+        costs = ProjectCost.get_billable_totals_by_currency(self.id)
+        return {code: float(amount) for code, amount in sorted(costs.items()) if code != budget_currency}
+
+    @property
+    def billable_time_amount(self):
+        """Value of the billable hours, using effective rate logic when available.
 
         Falls back to project.hourly_rate if no overrides are present.
         """

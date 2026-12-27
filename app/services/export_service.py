@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from app.models import Expense, Invoice, Project, TimeEntry
 from app.repositories import ExpenseRepository, InvoiceRepository, ProjectRepository, TimeEntryRepository
+from app.utils.spreadsheet_safe import csv_writer
 
 
 class ExportService:
@@ -47,7 +48,7 @@ class ExportService:
 
         # Create CSV in a text buffer then return bytes for binary download.
         text_buffer = StringIO()
-        writer = csv.writer(text_buffer)
+        writer = csv_writer(text_buffer)
 
         # Write header
         writer.writerow(
@@ -107,7 +108,7 @@ class ExportService:
 
         # Create CSV in a text buffer then return bytes for binary download.
         text_buffer = StringIO()
-        writer = csv.writer(text_buffer)
+        writer = csv_writer(text_buffer)
 
         # Write header
         writer.writerow(
@@ -155,7 +156,7 @@ class ExportService:
 
         # Create CSV in a text buffer then return bytes for binary download.
         text_buffer = StringIO()
-        writer = csv.writer(text_buffer)
+        writer = csv_writer(text_buffer)
 
         # Write header
         writer.writerow(

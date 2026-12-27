@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "invoices/_number_label.html" import number_label %}
+{% from "components/cards.html" import currency_amounts %}
 {% from "components/ui.html" import page_header, breadcrumb_nav, button, filter_badge %}
 
 {% block content %}
@@ -27,16 +28,16 @@
         </div>
         <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
             <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ _('Total Amount') }}</h3>
-            <p class="text-2xl font-bold text-green-600 dark:text-green-400 mt-2">{{ currency|currency_symbol }}{{ "%.2f"|format(summary.total_amount) }}</p>
+            <p class="text-2xl font-bold text-green-600 dark:text-green-400 mt-2">{% if summary.by_currency|length > 1 %}{{ currency_amounts(summary.by_currency, 'total_amount') }}{% else %}{{ currency|currency_symbol }}{{ "%.2f"|format(summary.total_amount) }}{% endif %}</p>
         </div>
         <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
             <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Completed</h3>
             <p class="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-2">{{ summary.completed_count }}</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ currency|currency_symbol }}{{ "%.2f"|format(summary.completed_amount) }}</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{% if summary.by_currency|length > 1 %}{{ currency_amounts(summary.by_currency, 'completed_amount', line_class='text-sm') }}{% else %}{{ currency|currency_symbol }}{{ "%.2f"|format(summary.completed_amount) }}{% endif %}</p>
         </div>
         <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
             <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ _('Gateway Fees') }}</h3>
-            <p class="text-2xl font-bold text-red-600 dark:text-red-400 mt-2">{{ currency|currency_symbol }}{{ "%.2f"|format(summary.total_fees) }}</p>
+            <p class="text-2xl font-bold text-red-600 dark:text-red-400 mt-2">{% if summary.by_currency|length > 1 %}{{ currency_amounts(summary.by_currency, 'total_fees') }}{% else %}{{ currency|currency_symbol }}{{ "%.2f"|format(summary.total_fees) }}{% endif %}</p>
         </div>
     </div>
 

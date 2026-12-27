@@ -38,7 +38,10 @@ def calculate_burn_rate(project_id: int, days: int = 30) -> Optional[Dict]:
         return None
 
     end_date = datetime.now().date()
-    start_date = end_date - timedelta(days=days)
+    # Inclusive on both ends, so this spans exactly `days` calendar days
+    # (today and the `days - 1` days before it) -- matching the `days`
+    # divisor used for the burn rate below.
+    start_date = end_date - timedelta(days=max(days - 1, 0))
 
     # Calculate time-based costs
     time_entries = TimeEntry.query.filter(
@@ -58,8 +61,11 @@ def calculate_burn_rate(project_id: int, days: int = 30) -> Optional[Dict]:
         hours = Decimal(str(entry.duration_seconds / 3600))
         time_cost += hours * hourly_rate
 
-    # Calculate direct costs
-    direct_costs = ProjectCost.get_total_costs(project_id, start_date=start_date, end_date=end_date, billable_only=True)
+    # Calculate direct costs, in the budget's currency only (as in project.budget_consumed_amount)
+    costs_by_currency = ProjectCost.get_billable_totals_by_currency(
+        project_id, start_date=start_date, end_date=end_date
+    )
+    direct_costs = float(costs_by_currency.get(project.budget_currency(), 0))
 
     total_cost = float(time_cost) + direct_costs
 
@@ -275,6 +281,9 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
         ProjectCost.cost_date <= end_date,
     ).all()
 
+    budget_currency = project.budget_currency()
+    project_costs = [c for c in project_costs if (c.currency_code or "").strip().upper() == budget_currency]
+
     hourly_rate = float(project.hourly_rate or 0)
 
     # Group by period
@@ -351,6 +360,7 @@ def get_budget_status(project_id: int) -> Optional[Dict]:
         - consumed_percentage: Percentage consumed
         - status: 'healthy', 'warning', 'critical', 'over_budget'
         - threshold_percent: Budget threshold setting
+        - costs_not_counted: Billable costs in other currencies, by currency code
     """
     project = Project.query.get(project_id)
     if not project or not project.budget_amount:
@@ -380,6 +390,7 @@ def get_budget_status(project_id: int) -> Optional[Dict]:
         "consumed_percentage": round(consumed_percentage, 1),
         "status": status,
         "threshold_percent": threshold_percent,
+        "costs_not_counted": project.budget_costs_not_counted,
         "project_name": project.name,
         "project_id": project_id,
     }
@@ -477,7 +488,12 @@ def check_budget_alerts(project_id: int) -> List[Dict]:
         return []
 
     alerts = []
-    consumed_percentage = budget_status["consumed_percentage"]
+    # Compare against the raw, unrounded percentage: budget_status["consumed_percentage"]
+    # is rounded to 1 decimal for display, so e.g. 99.96% would round to 100.0 and be
+    # misclassified as "limit reached"/over budget while still genuinely under budget.
+    budget_amount = budget_status["budget_amount"]
+    consumed_percentage = (float(project.budget_consumed_amount) / budget_amount * 100) if budget_amount > 0 else 0
+    display_percentage = budget_status["consumed_percentage"]
     threshold_percent = budget_status["threshold_percent"]
 
     # Check for 80% threshold (or custom threshold)
@@ -494,7 +510,7 @@ def check_budget_alerts(project_id: int) -> List[Dict]:
                 {
                     "type": "warning_80",
                     "project_id": project_id,
-                    "budget_consumed_percent": consumed_percentage,
+                    "budget_consumed_percent": display_percentage,
                     "budget_amount": budget_status["budget_amount"],
                     "consumed_amount": budget_status["consumed_amount"],
                 }
@@ -513,7 +529,7 @@ def check_budget_alerts(project_id: int) -> List[Dict]:
                 {
                     "type": "warning_100",
                     "project_id": project_id,
-                    "budget_consumed_percent": consumed_percentage,
+                    "budget_consumed_percent": display_percentage,
                     "budget_amount": budget_status["budget_amount"],
                     "consumed_amount": budget_status["consumed_amount"],
                 }
@@ -532,7 +548,7 @@ def check_budget_alerts(project_id: int) -> List[Dict]:
                 {
                     "type": "over_budget",
                     "project_id": project_id,
-                    "budget_consumed_percent": consumed_percentage,
+                    "budget_consumed_percent": display_percentage,
                     "budget_amount": budget_status["budget_amount"],
                     "consumed_amount": budget_status["consumed_amount"],
                 }

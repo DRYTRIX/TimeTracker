@@ -620,7 +620,7 @@
             <div class="flex flex-wrap gap-2">
                 <form method="POST" action="{{ url_for('integrations.test_integration', integration_id=active_integration.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-blue-700 transition-colors">
+                    <button type="submit" class="bg-primary text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-primary-dark transition-colors">
                         <i class="fas fa-vial mr-2"></i>{{ _('Test Connection') }}
                     </button>
                 </form>
@@ -633,7 +633,7 @@
                 {% set _cfg = active_integration.config or {} %}
                 {% if _cfg.get('last_export_filename') and (_cfg.get('last_export_path') or _cfg.get('last_export_content')) %}
                 <a href="{{ url_for('integrations.download_integration_export', integration_id=active_integration.id) }}"
-                   class="bg-indigo-600 text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-indigo-700 transition-colors inline-flex items-center">
+                   class="bg-primary text-white px-4 py-2 min-h-[44px] rounded-lg hover:bg-primary-dark transition-colors inline-flex items-center">
                     <i class="fas fa-download mr-2"></i>{{ _('Download export') }}
                 </a>
                 {% endif %}

@@ -135,6 +135,11 @@ The app shows a connection status indicator in the header:
 
 The connection is automatically checked every 30 seconds.
 
+### Activity autotracker (optional, off by default)
+
+**Settings** includes an opt-in activity autotracker that samples the active app and window title locally on your computer. For more information including what it records, where the data lives, exclusions, retention, and how to delete it, see the [Activity autotracker privacy note](../docs/DESKTOP_ACTIVITY_PRIVACY.md).
+
+
 ### Automated tests (renderer client)
 
 From the `desktop/` directory:

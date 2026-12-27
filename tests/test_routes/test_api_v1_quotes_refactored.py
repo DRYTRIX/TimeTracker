@@ -15,6 +15,9 @@ class TestAPIQuotesRefactored:
     @pytest.fixture
     def api_token(self, app, user):
         """Create an API token for testing"""
+        from tests.conftest import grant_permissions
+
+        grant_permissions(user, "create_quotes")
         token, plain_token = ApiToken.create_token(
             user_id=user.id, name="Test API Token", scopes="read:quotes,write:quotes"
         )

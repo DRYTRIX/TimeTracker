@@ -113,5 +113,18 @@
     "saveChanges": "Save changes",
     "convertToClient": "Convert to client",
     "convertToDeal": "Convert to deal"
+  },
+  "kanban": {
+    "subtitle": "Project board using API columns and tasks.",
+    "project": "Project",
+    "selectProject": "Select project",
+    "newTask": "New task",
+    "taskNamePlaceholder": "Task name",
+    "addTask": "Add task",
+    "taskMoved": "Task moved",
+    "taskCreated": "Task created",
+    "moveTo": "Move to {{column}}",
+    "noColumnsTitle": "No columns",
+    "noColumnsText": "Create Kanban columns in the web app or enable the module."
   }
 }

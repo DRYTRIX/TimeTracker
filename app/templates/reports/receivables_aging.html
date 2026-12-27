@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import page_header %}
+
+{% block title %}{{ _('Receivables Aging') }} - {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+{% set breadcrumbs = [
+    {'text': _('Reports'), 'url': url_for('reports.reports')},
+    {'text': _('Receivables Aging')}
+] %}
+{{ page_header(
+    'fas fa-hourglass-half',
+    _('Receivables Aging'),
+    subtitle_text=_('Open invoice balances by days past due'),
+    breadcrumbs=breadcrumbs,
+    actions_html='<a href="' + url_for('reports.receivables_aging_report', export='csv') + '" class="btn btn-secondary"><i class="fas fa-file-csv mr-2"></i>' + _('Export CSV') + '</a>'
+) }}
+
+<p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
+    {{ _('As of %(date)s (%(timezone)s). Balances are net of payments and credits and include late fees. Currencies are never added together.', date=as_of|user_date, timezone=timezone_name) }}
+</p>
+
+<div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm overflow-x-auto">
+    <table class="w-full text-left">
+        <thead class="border-b border-border-light dark:border-border-dark">
+            <tr>
+                <th class="p-3">{{ _('Client') }}</th>
+                <th class="p-3">{{ _('Currency') }}</th>
+                <th class="p-3 text-right">{{ _('Invoices') }}</th>
+                <th class="p-3 text-right">{{ _('Not due') }}</th>
+                <th class="p-3 text-right">{{ _('1-30 days') }}</th>
+                <th class="p-3 text-right">{{ _('31-60 days') }}</th>
+                <th class="p-3 text-right">{{ _('61-90 days') }}</th>
+                <th class="p-3 text-right">{{ _('Over 90 days') }}</th>
+                <th class="p-3 text-right">{{ _('Total') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr class="border-b border-border-light dark:border-border-dark">
+                <td class="p-3">{{ row.client_name }}</td>
+                <td class="p-3">{{ row.currency }}</td>
+                <td class="p-3 text-right">{{ row.invoice_count }}</td>
+                {% for bucket in buckets %}
+                <td class="p-3 text-right">{{ row[bucket]|format_money }}</td>
+                {% endfor %}
+                <td class="p-3 text-right font-semibold">{{ row.total|format_money }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="p-4 text-center text-text-muted-light dark:text-text-muted-dark">{{ _('No open invoice balances.') }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if totals %}
+        <tfoot>
+            {% for row in totals %}
+            <tr class="font-semibold">
+                <td class="p-3">{{ _('Total') }}</td>
+                <td class="p-3">{{ row.currency }}</td>
+                <td class="p-3 text-right">{{ row.invoice_count }}</td>
+                {% for bucket in buckets %}
+                <td class="p-3 text-right">{{ row[bucket]|format_money }}</td>
+                {% endfor %}
+                <td class="p-3 text-right">{{ row.total|format_money }}</td>
+            </tr>
+            {% endfor %}
+        </tfoot>
+        {% endif %}
+    </table>
+</div>
+{% endblock %}

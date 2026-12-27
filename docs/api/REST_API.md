@@ -918,6 +918,8 @@ GET /api/v1/deals/{id}/email-threads
 ```
 Scopes: `read:deals` / `write:deals`. Stage body: `{ "stage": "proposal" }`.
 
+The forecast keeps each currency separate: `forecast.by_currency` and each `by_stage[stage].by_currency` map a currency code to `count`, `value` and `weighted_value`. `forecast.currency` names the currency when all open deals with an amount use one; then `total_open_value`, `total_weighted_value` and the stage `value`/`weighted_value` are in that currency. When amounts are in more than one currency, `currency` and those single-number fields are `null`; amounts are never converted.
+
 #### Leads
 ```
 GET/POST /api/v1/leads
@@ -988,7 +990,7 @@ DELETE /api/v1/quotes/{quote_id}
 
 ### Inventory
 
-Inventory endpoints require the **inventory module** to be enabled (Admin settings). Prefer `read:inventory` / `write:inventory`; legacy `read:projects` / `write:projects` are also accepted. See [INVENTORY_API.md](../features/INVENTORY_API.md).
+Inventory endpoints require the **inventory module** to be enabled (Admin settings), `read:inventory` / `write:inventory`, and the same role permissions as the web UI. See [INVENTORY_API.md](../features/INVENTORY_API.md).
 
 #### Warehouses
 - `GET /api/v1/inventory/warehouses` — list (`active_only`, pagination)
@@ -1016,7 +1018,7 @@ Create/update PO bodies may include optional `project_id`.
 GET /api/v1/inventory/transfers
 ```
 
-**Required Scope:** `read:inventory` or `read:projects`
+**Required Scope:** `read:inventory`
 
 **Query Parameters:**
 - `date_from` - Filter transfers on or after this date (YYYY-MM-DD)
@@ -1031,7 +1033,7 @@ GET /api/v1/inventory/transfers
 POST /api/v1/inventory/transfers
 ```
 
-**Required Scope:** `write:inventory` or `write:projects`
+**Required Scope:** `write:inventory`
 
 **Request Body:**
 ```json
@@ -1051,13 +1053,13 @@ POST /api/v1/inventory/transfers
 GET /api/v1/inventory/transfers/<reference_id>
 ```
 
-**Required Scope:** `read:inventory` or `read:projects`
+**Required Scope:** `read:inventory`
 
 Returns a single transfer (the pair of out/in movements) or `404` if not found.
 
 #### Inventory Reports
 
-**Required Scope:** `read:inventory` or `read:projects` for all report endpoints.
+**Required Scope:** `read:inventory` for all report endpoints.
 
 - **Valuation:** `GET /api/v1/inventory/reports/valuation`  
   Query: `warehouse_id`, `category`, `currency_code`. Returns `total_value`, `by_warehouse`, `by_category`, `item_details`.

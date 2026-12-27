@@ -175,6 +175,36 @@ class TestPeriodOvertime:
         assert result["total_hours"] == 10.0
         assert result["days_with_overtime"] == 1
 
+    def test_period_overtime_weekend_excluded_counts_as_overtime_day(self, app, test_user, test_project):
+        """A weekend day's hours all count as overtime when weekends are excluded, so
+        that day must be counted in days_with_overtime too -- even though its hours
+        (3) are well under standard_hours_per_day (8) and would not normally trigger
+        the overtime threshold.
+        """
+        test_user.overtime_include_weekends = False
+        db.session.commit()
+
+        anchor = date.today() - timedelta(days=14)
+        saturday = anchor + timedelta(days=(5 - anchor.weekday()) % 7)
+
+        entry_start = datetime.combine(saturday, datetime.min.time().replace(hour=9))
+        entry_end = entry_start + timedelta(hours=3)
+
+        TimeEntryFactory(
+            user_id=test_user.id,
+            project_id=test_project.id,
+            start_time=entry_start,
+            end_time=entry_end,
+            notes="Weekend work",
+        )
+        db.session.commit()
+
+        result = calculate_period_overtime(test_user, saturday, saturday, include_weekends=False)
+
+        assert result["regular_hours"] == 0.0
+        assert result["overtime_hours"] == 3.0
+        assert result["days_with_overtime"] == 1
+
 
 class TestDailyBreakdown:
     """Test suite for daily overtime breakdown"""

@@ -376,7 +376,7 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Expected close date
 - Weighted value calculation (value × probability)
 - Deal status (open, won, lost, cancelled)
-- Loss reason tracking
+- Loss reason tracking (optional field for lost deals, suggests the reasons used before)
 
 #### 43. **Visual Pipeline View**
 - Kanban-style pipeline visualization
@@ -386,6 +386,7 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Deal count per stage
 - Quick deal details
 - Weighted deal forecast report
+- Deal results report (win rate, median days to close, loss reasons)
 
 #### 44. **Deal Activities**
 - Track activities on deals
@@ -681,6 +682,7 @@ TimeTracker is a comprehensive, self-hosted time tracking and project management
 - Invoice summary reports
 - Payment reports
 - Outstanding invoice reports
+- Receivables aging by client and currency (**Reports → Receivables Aging**), with CSV export: not due, 1-30, 31-60, 61-90 and over 90 days past due
 - Revenue reports
 - Invoice status reports
 

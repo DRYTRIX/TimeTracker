@@ -40,7 +40,7 @@
                             <i class="fas fa-check text-primary hidden filter-check"></i>
                         </button>
                         <button id="filter-client" onclick="filterActivities('client'); closeFilterDropdown();" class="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded flex items-center justify-between">
-                            <span><i class="fas fa-user-tie text-indigo-500 w-4"></i> {{ _('Clients') }}</span>
+                            <span><i class="fas fa-user-tie text-primary-500 w-4"></i> {{ _('Clients') }}</span>
                             <i class="fas fa-check text-primary hidden filter-check"></i>
                         </button>
                         <button id="filter-user" onclick="filterActivities('user'); closeFilterDropdown();" class="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 rounded flex items-center justify-between">
@@ -326,7 +326,7 @@ async function loadActivities(append = false) {
                 <div class="text-center py-8 text-red-600 dark:text-red-400">
                     <i class="fas fa-exclamation-triangle text-4xl mb-3"></i>
                     <p class="text-sm">{{ _('Failed to load activities') }}</p>
-                    <p class="text-xs mt-2">${error.message}</p>
+                    <p class="text-xs mt-2">${window.escapeHtml(error.message)}</p>
                 </div>
             `;
         }
@@ -351,9 +351,9 @@ function createActivityHTML(activity) {
         extraDataHTML = `
             <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 <span class="inline-flex items-center gap-1">
-                    <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">${activity.extra_data.old_status}</span>
+                    <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">${window.escapeHtml(activity.extra_data.old_status)}</span>
                     <i class="fas fa-arrow-right text-xs"></i>
-                    <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded">${activity.extra_data.new_status}</span>
+                    <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded">${window.escapeHtml(activity.extra_data.new_status)}</span>
                 </span>
             </div>
         `;
@@ -412,9 +412,8 @@ function formatTimeAgo(date) {
 }
 
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    // Quotes too: the result is also used inside attributes.
+    return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
 // Initialize filter indicators on page load

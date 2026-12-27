@@ -52,7 +52,6 @@ docker-compose restart
 2. Tick the project costs listed under Hours (all eligible ones are selected by default)
 3. Optionally set **Show costs as**, then **Create draft**
 4. On the draft, use the **Project costs** block to regroup, remove, or **+ Log a cost**
-5. Alternate: on a draft, **Generate from Time/Costs** still lets you pick uninvoiced costs
 
 ### View Project Costs
 Project page shows:

@@ -15,6 +15,8 @@
     actions_html='<a href="' + url_for('bank_reconciliation.reconciliation_upload') + '" class="btn btn-primary inline-flex items-center"><i class="fas fa-upload mr-2"></i>' + _('Upload statement') + '</a>'
 ) }}
 
+{% include 'payments/_import_notes.html' %}
+
 <div class="mb-4 flex gap-2">
     <a href="{{ url_for('bank_reconciliation.reconciliation_queue', status='pending') }}" class="px-3 py-1.5 rounded-lg text-sm {% if status == 'pending' %}bg-primary text-white{% else %}bg-card-light dark:bg-card-dark border{% endif %}">{{ _('Pending') }}</a>
     <a href="{{ url_for('bank_reconciliation.reconciliation_queue', status='matched') }}" class="px-3 py-1.5 rounded-lg text-sm {% if status == 'matched' %}bg-primary text-white{% else %}bg-card-light dark:bg-card-dark border{% endif %}">{{ _('Matched') }}</a>
@@ -49,6 +51,8 @@
                             <li>{{ s.invoice_number }} — {{ s.currency }} {{ '%.2f'|format(s.outstanding_amount) }} <span class="text-gray-500">(score {{ s.score }})</span></li>
                             {% endfor %}
                         </ul>
+                        {% elif txn.amount < 0 %}
+                        <span class="text-gray-500">{{ _('Money out') }}</span>
                         {% else %}
                         <span class="text-gray-500">{{ _('No matches') }}</span>
                         {% endif %}
@@ -60,6 +64,7 @@
                 </td>
                 <td class="px-4 py-3">
                     {% if txn.match_status == 'pending' %}
+                    {% if txn.amount >= 0 %}
                     <form method="POST" action="{{ url_for('bank_reconciliation.reconciliation_confirm', txn_id=txn.id) }}" class="flex flex-col gap-2 mb-2">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                         <select name="invoice_id" class="form-input text-sm" required>
@@ -70,6 +75,7 @@
                         </select>
                         <button type="submit" class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm">{{ _('Confirm') }}</button>
                     </form>
+                    {% endif %}
                     <form method="POST" action="{{ url_for('bank_reconciliation.reconciliation_ignore', txn_id=txn.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                         <button type="submit" class="text-sm text-gray-600 hover:underline">{{ _('Ignore') }}</button>

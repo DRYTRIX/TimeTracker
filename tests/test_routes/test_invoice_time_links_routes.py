@@ -611,7 +611,7 @@ def test_moving_a_task_keeps_its_invoiced_entries_on_the_old_project(client, use
     db.session.commit()
     inv = _invoice(billing, user, "INV-LINK-TASK")
     InvoiceService().add_time_entries_to_invoice(inv.id, user.id, [billed.id], replace_existing=True)
-    new_project = ProjectFactory(name="New Home", client_id=billing["client"].id)
+    new_project = ProjectFactory(name="New Home", client_id=billing["client"].id, created_by=user.id)
     db.session.commit()
 
     _login(client, user)
@@ -659,6 +659,23 @@ def test_a_payment_does_not_bring_back_a_cancelled_invoice(client, user, billing
     draft = _invoice(billing, user, "INV-LINK-PAYAFTER")
     picker = {e.id for e in InvoiceService().get_unbilled_data_for_invoice(draft)["time_entries"]}
     assert picker == {e.id for e in billing["entries"]}
+
+
+def test_a_draft_paid_in_full_by_a_bulk_status_change_bills_its_hours(client, user, billing):
+    from app.models import Payment
+
+    _login(client, user)
+    inv = _bill(billing, user, "INV-LINK-BULK-PAID")
+    payment = Payment(invoice_id=inv.id, amount=inv.total_amount, currency="EUR", status="pending")
+    db.session.add(payment)
+    db.session.commit()
+
+    client.post("/payments/bulk-status", data={"payment_ids[]": [payment.id], "status": "completed"})
+
+    db.session.expire_all()
+    assert db.session.get(Invoice, inv.id).status == "paid"
+    entries = [db.session.get(TimeEntry, e.id) for e in billing["entries"]]
+    assert all(e.paid and e.invoice_number == "INV-LINK-BULK-PAID" for e in entries)
 
 
 @pytest.fixture

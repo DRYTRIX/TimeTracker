@@ -268,7 +268,7 @@ async function lookupBarcode(barcode, retryCount = 0) {
         clearItemContent();
 
         if (statusDiv) {
-            statusDiv.innerHTML = '<div class="flex items-center justify-center gap-2 text-red-600 dark:text-red-400"><i class="fas fa-exclamation-circle"></i><span>' + errorMessage + '</span></div>';
+            statusDiv.innerHTML = '<div class="flex items-center justify-center gap-2 text-red-600 dark:text-red-400"><i class="fas fa-exclamation-circle"></i><span>' + window.escapeHtml(errorMessage) + '</span></div>';
             statusDiv.className = 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl p-3 border border-red-200 dark:border-red-800';
         }
         showError(errorMessage);
@@ -355,8 +355,8 @@ function displayItem(item, stockLevels) {
                                     <i class="fas fa-warehouse ${statusIconColor}" aria-hidden="true"></i>
                                 </div>
                                 <div>
-                                    <div class="font-bold text-lg text-gray-900 dark:text-white">${stock.warehouse_name}</div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">${stock.warehouse_code}</div>
+                                    <div class="font-bold text-lg text-gray-900 dark:text-white">${window.escapeHtml(stock.warehouse_name)}</div>
+                                    <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">${window.escapeHtml(stock.warehouse_code)}</div>
                                 </div>
                             </div>
                             <div class="w-3 h-3 rounded-full ${statusDotColor} shadow-sm" aria-hidden="true"></div>
@@ -368,10 +368,10 @@ function displayItem(item, stockLevels) {
                                         <i class="fas fa-box text-xs" aria-hidden="true"></i>
                                         On Hand
                                     </span>
-                                    <span class="font-bold text-lg text-gray-900 dark:text-white">${stock.quantity_on_hand} ${item.unit}</span>
+                                    <span class="font-bold text-lg text-gray-900 dark:text-white">${stock.quantity_on_hand} ${window.escapeHtml(item.unit || '')}</span>
                                 </div>
                                 <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
-                                    <div class="h-full bg-gray-400 dark:bg-gray-600 rounded-full transition-all duration-300" style="width: ${progressPercent}%" role="progressbar" aria-valuenow="${stock.quantity_on_hand}" aria-valuemin="0" aria-valuemax="${maxStock}" aria-label="On hand: ${stock.quantity_on_hand} ${item.unit}"></div>
+                                    <div class="h-full bg-gray-400 dark:bg-gray-600 rounded-full transition-all duration-300" style="width: ${progressPercent}%" role="progressbar" aria-valuenow="${stock.quantity_on_hand}" aria-valuemin="0" aria-valuemax="${maxStock}" aria-label="On hand: ${stock.quantity_on_hand} ${window.escapeHtml(item.unit)}"></div>
                                 </div>
                             </div>
                             <div class="${statusBg} rounded-lg px-3 py-2">
@@ -380,13 +380,13 @@ function displayItem(item, stockLevels) {
                                         <i class="fas fa-check-circle text-xs" aria-hidden="true"></i>
                                         Available
                                     </span>
-                                    <span class="font-bold text-lg ${statusTextColor}">${stock.quantity_available} ${item.unit}</span>
+                                    <span class="font-bold text-lg ${statusTextColor}">${stock.quantity_available} ${window.escapeHtml(item.unit || '')}</span>
                                 </div>
                                 <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
-                                    <div class="h-full ${statusDotColor} rounded-full transition-all duration-300" style="width: ${availablePercent}%" role="progressbar" aria-valuenow="${stock.quantity_available}" aria-valuemin="0" aria-valuemax="${maxStock}" aria-label="Available: ${stock.quantity_available} ${item.unit}"></div>
+                                    <div class="h-full ${statusDotColor} rounded-full transition-all duration-300" style="width: ${availablePercent}%" role="progressbar" aria-valuenow="${stock.quantity_available}" aria-valuemin="0" aria-valuemax="${maxStock}" aria-label="Available: ${stock.quantity_available} ${window.escapeHtml(item.unit)}"></div>
                                 </div>
                             </div>
-                            ${stock.location ? `<div class="pt-2 mt-2 border-t border-gray-200 dark:border-gray-700"><div class="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${stock.location}</span></div></div>` : ''}
+                            ${stock.location ? `<div class="pt-2 mt-2 border-t border-gray-200 dark:border-gray-700"><div class="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${window.escapeHtml(stock.location)}</span></div></div>` : ''}
                         </div>
                     </div>
                 `;
@@ -696,7 +696,7 @@ function showErrorWithRetry(message, retryCallback) {
                     <i class="fas fa-exclamation-circle text-red-600 dark:text-red-400 text-xl"></i>
                 </div>
                 <div class="flex-1">
-                    <p class="text-sm font-medium text-red-800 dark:text-red-200">${message}</p>
+                    <p class="text-sm font-medium text-red-800 dark:text-red-200">${window.escapeHtml(message)}</p>
                     ${retryCallback ? `<button onclick="this.closest('div').remove(); (${retryCallback.toString()})()" class="mt-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 underline focus:outline-none focus:ring-2 focus:ring-red-500 rounded px-2 py-1">Retry</button>` : ''}
                 </div>
                 <button onclick="this.closest('div').remove()" class="flex-shrink-0 text-red-400 hover:text-red-600 dark:hover:text-red-300 focus:outline-none focus:ring-2 focus:ring-red-500 rounded p-1" aria-label="Close">
@@ -740,7 +740,7 @@ function showError(message) {
             document.body.appendChild(errorDiv);
         }
 
-        errorDiv.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i>' + message;
+        errorDiv.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i>' + window.escapeHtml(message);
         errorDiv.style.display = 'block';
 
         setTimeout(() => {
@@ -766,7 +766,7 @@ function showSuccess(message) {
             document.body.appendChild(successDiv);
         }
 
-        successDiv.innerHTML = '<i class="fas fa-check-circle mr-2"></i>' + message;
+        successDiv.innerHTML = '<i class="fas fa-check-circle mr-2"></i>' + window.escapeHtml(message);
         successDiv.style.display = 'block';
 
         setTimeout(() => {

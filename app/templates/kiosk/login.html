@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ _('Kiosk Login') }} - {{ app_name }}</title>
     <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/timetracker-logo.svg') }}">
-    <link rel="alternate icon" href="{{ url_for('static', filename='images/timetracker-logo.svg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/timetracker-logo.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+    <link rel="alternate icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/apple-touch-icon.png') }}">
     {# Font Awesome must load BEFORE dist/output.css: its `.fa-solid{display:inline-block}`
        has the same specificity as Tailwind's `.hidden{display:none}`, so whichever
        loads last wins. #}
@@ -35,8 +35,8 @@
                     <!-- Left side: Logo and branding -->
                     <div class="hidden md:flex items-center justify-center p-12 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent dark:from-primary/20 dark:via-primary/10">
                         <div class="text-center max-w-md">
-                            <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-primary/20 mb-6">
-                                <img src="{{ url_for('static', filename='images/timetracker-logo.svg') }}" alt="logo" class="w-16 h-16">
+                            <div class="inline-flex items-center justify-center mb-6">
+                                <img src="{{ url_for('static', filename='images/timetracker-logo.svg') }}" alt="logo" class="w-20 h-20">
                             </div>
                             <h1 class="text-4xl font-bold text-gray-900 dark:text-white mb-3">Kiosk Mode</h1>
                             <p class="text-gray-600 dark:text-gray-400 mb-8">{{ _('Quick access for warehouse operations') }}</p>
@@ -102,7 +102,7 @@
                                     {% for user in users %}
                                         <button type="button"
                                                 class="bg-gray-50 dark:bg-gray-900/50 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 hover:border-primary hover:bg-primary/5 dark:hover:bg-primary/10 transition-all hover:shadow-md min-h-[100px] flex flex-col items-center justify-center gap-3 group"
-                                                onclick="selectUser('{{ user.username }}')">
+                                                onclick="selectUser({{ user.username | tojson | forceescape }})">
                                             <div class="w-12 h-12 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
                                                 <i class="fas fa-user text-primary text-lg group-hover:scale-110 transition-transform"></i>
                                             </div>

@@ -28,6 +28,7 @@ from app.models import (
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
+from app.utils.spreadsheet_safe import csv_writer
 
 inventory_bp = Blueprint("inventory", __name__)
 
@@ -935,7 +936,7 @@ def export_stock_levels_csv():
         ]
 
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv_writer(buffer)
     writer.writerow(
         [
             "warehouse_code",
@@ -1120,7 +1121,7 @@ def export_movements_csv():
     movements = query.order_by(StockMovement.moved_at.desc()).all()
 
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv_writer(buffer)
     writer.writerow(
         [
             "moved_at",
@@ -2230,7 +2231,7 @@ def export_purchase_orders_csv():
     purchase_orders = query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.po_number.desc()).all()
 
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv_writer(buffer)
     writer.writerow(
         [
             "po_number",
@@ -2979,7 +2980,7 @@ def export_valuation_csv():
     )
 
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv_writer(buffer)
     writer.writerow(
         [
             "warehouse_code",

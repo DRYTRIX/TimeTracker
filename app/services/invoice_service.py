@@ -109,10 +109,19 @@ class InvoiceService:
         if not project:
             return {"success": False, "message": "Invalid project", "error": "invalid_project"}
 
+        from app.models import User
+        from app.utils.scope_filter import user_can_access_project
+        from app.utils.time_entry_access import filter_time_entries_for_invoicing
+
+        caller = User.query.get(created_by)
+        if not caller or not user_can_access_project(caller, project_id):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+
         # Get time entries
         entries = TimeEntry.query.filter(
             TimeEntry.id.in_(time_entry_ids), TimeEntry.project_id == project_id, TimeEntry.billable == True
         ).all()
+        entries = filter_time_entries_for_invoicing(caller, entries)
 
         if not entries:
             return {"success": False, "message": "No billable time entries found", "error": "no_entries"}
@@ -910,6 +919,8 @@ class InvoiceService:
 
         from sqlalchemy.orm import joinedload
 
+        from app.utils.invoice_currency import single_currency_totals, sum_by_currency
+
         query = self.invoice_repo.query()
 
         # Eagerly load relations to prevent N+1
@@ -965,25 +976,23 @@ class InvoiceService:
         else:
             all_invoices = Invoice.query.filter_by(created_by=user_id).all() if user_id else []
 
-        total_invoices = len(all_invoices)
-        total_amount = sum(invoice.total_amount for invoice in all_invoices)
-        actual_paid_amount = sum(invoice.amount_paid or 0 for invoice in all_invoices)
-        fully_paid_amount = sum(
-            invoice.total_amount for invoice in all_invoices if invoice.payment_status == "fully_paid"
-        )
-        partially_paid_amount = sum(
-            invoice.amount_paid or 0 for invoice in all_invoices if invoice.payment_status == "partially_paid"
-        )
-        overdue_amount = sum(invoice.outstanding_amount for invoice in all_invoices if invoice.status == "overdue")
-
+        amounts = {
+            "total_amount": lambda inv: inv.total_amount,
+            "paid_amount": lambda inv: inv.amount_paid,
+            "fully_paid_amount": lambda inv: inv.total_amount if inv.payment_status == "fully_paid" else 0,
+            "partially_paid_amount": lambda inv: inv.amount_paid if inv.payment_status == "partially_paid" else 0,
+            "overdue_amount": lambda inv: inv.outstanding_amount if inv.status == "overdue" else 0,
+            "outstanding_amount": lambda inv: inv.total_amount - (inv.amount_paid or 0),
+        }
+        by_currency = sum_by_currency(all_invoices, amounts)
         summary = {
-            "total_invoices": total_invoices,
-            "total_amount": float(total_amount),
-            "paid_amount": float(actual_paid_amount),
-            "fully_paid_amount": float(fully_paid_amount),
-            "partially_paid_amount": float(partially_paid_amount),
-            "overdue_amount": float(overdue_amount),
-            "outstanding_amount": float(total_amount - actual_paid_amount),
+            "total_invoices": len(all_invoices),
+            "by_currency": by_currency,
+            # One number each only while all amounts are in one currency, else None
+            **{
+                name: None if amount is None else float(amount)
+                for name, amount in single_currency_totals(by_currency, amounts).items()
+            },
         }
 
         return {"invoices": invoices, "summary": summary, "pagination": pagination}
@@ -1776,6 +1785,17 @@ class InvoiceService:
             TimeEntry.project_id == invoice.project_id,
             TimeEntry.billable == True,
         ).all()
+
+        from app.models import User
+        from app.utils.scope_filter import user_can_access_client, user_can_access_project
+        from app.utils.time_entry_access import filter_time_entries_for_invoicing
+
+        caller = User.query.get(user_id)
+        if invoice.project_id and (not caller or not user_can_access_project(caller, invoice.project_id)):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+        if not invoice.project_id and invoice.client_id and not user_can_access_client(caller, invoice.client_id):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+        entries = filter_time_entries_for_invoicing(caller, entries)
         if not entries:
             return {"success": False, "message": "No billable time entries found", "error": "no_entries"}
 

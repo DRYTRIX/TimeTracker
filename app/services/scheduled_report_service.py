@@ -19,6 +19,8 @@ from app.utils.timezone import now_in_app_timezone
 
 logger = logging.getLogger(__name__)
 
+VALID_CADENCES = frozenset({"daily", "weekly", "monthly", "custom-cron"})
+
 
 class ScheduledReportService:
     """
@@ -60,8 +62,10 @@ class ScheduledReportService:
         try:
             # Validate saved view exists
             saved_view = SavedReportView.query.get(saved_view_id)
-            if not saved_view:
+            if not saved_view or not self._user_may_use_view(saved_view, created_by):
                 return {"success": False, "message": "Saved report view not found."}
+            if cadence not in VALID_CADENCES:
+                return {"success": False, "message": "Invalid cadence."}
 
             # Calculate next run time
             next_run_at = self._calculate_next_run(cadence, cron, timezone)
@@ -108,6 +112,13 @@ class ScheduledReportService:
             saved_view = SavedReportView.query.get(schedule.saved_view_id)
             if not saved_view:
                 return {"success": False, "message": "Saved report view not found."}
+            # Checked at every run too: the view may have been made private, or the
+            # schedule may date from before this check existed.
+            if not self._user_may_use_view(saved_view, schedule.created_by):
+                schedule.active = False
+                db.session.commit()
+                logger.warning("Deactivated schedule %s: its creator may not use the saved view", schedule.id)
+                return {"success": False, "message": "Saved report view not found."}
 
             # Parse report configuration
             try:
@@ -142,7 +153,7 @@ class ScheduledReportService:
                 }
 
             # Generate report data based on config
-            report_data = self._generate_report_data(saved_view, config)
+            report_data = self._generate_report_data(saved_view, config, user_id=schedule.created_by)
 
             # Send email to recipients
             recipients = [email.strip() for email in schedule.recipients.split(",")]
@@ -188,13 +199,19 @@ class ScheduledReportService:
             logger.exception("Error generating and sending report")
             return {"success": False, "message": "Error generating report"}
 
-    def _generate_report_data(
-        self, saved_view: SavedReportView, config: Dict[str, Any], user_id: Optional[int] = None
-    ) -> Dict[str, Any]:
-        """Generate report data based on saved view configuration."""
-        from app.routes.custom_reports import generate_report_data
+    @staticmethod
+    def _user_may_use_view(saved_view: SavedReportView, user_id: int) -> bool:
+        """Same rule as the report pages: a private view belongs to its owner only."""
+        user = User.query.get(user_id) if user_id else None
+        if not user or not user.is_active:
+            return False
+        return saved_view.owner_id == user.id or (saved_view.scope or "private") != "private"
 
-        effective_user_id = user_id or saved_view.owner_id
+    def _generate_report_data(
+        self, saved_view: SavedReportView, config: Dict[str, Any], user_id: int
+    ) -> Dict[str, Any]:
+        """Generate report data with the rights of *user_id* (the person who scheduled it)."""
+        from app.routes.custom_reports import generate_report_data
 
         if not isinstance(config, dict):
             config = {}
@@ -206,7 +223,7 @@ class ScheduledReportService:
             else:
                 config = {**config, "data_source": "time_entries"}
 
-        return generate_report_data(config, effective_user_id)
+        return generate_report_data(config, user_id)
 
     def _calculate_next_run(self, cadence: str, cron: Optional[str], timezone: Optional[str]) -> datetime:
         """
@@ -397,13 +414,19 @@ class ScheduledReportService:
 
             # Get all unique values for the custom field from clients that have time entries in the date range
             # First, get all clients with the custom field
-            clients = Client.query.filter_by(status="active").all()
+            from app.utils.scope_filter import get_active_clients_for_user
+
+            schedule_user = User.query.get(schedule.created_by)
+            clients = get_active_clients_for_user(schedule_user)
             unique_values = set()
 
             # Also check time entries in the date range to get values that actually have data
-            time_entries = TimeEntry.query.filter(
+            entries_query = TimeEntry.query.filter(
                 TimeEntry.end_time.isnot(None), TimeEntry.start_time >= start_date, TimeEntry.start_time <= end_date
-            ).all()
+            )
+            if not schedule_user.is_admin:
+                entries_query = entries_query.filter(TimeEntry.user_id == schedule_user.id)
+            time_entries = entries_query.all()
 
             # Collect unique values from both clients and time entries
             for client in clients:

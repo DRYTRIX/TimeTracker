@@ -72,7 +72,7 @@
                     <input type="hidden" name="last_amount" value="{{ money(row.last_amount) }}">
                     <div class="col-span-12 md:col-span-4">
                         {{ row.description }} <span class="text-text-muted-light dark:text-text-muted-dark">· {{ row.category_name or '' }}{% if draft_projects|length > 1 %} · {{ row.project }}{% endif %}</span>
-                        {% if row.ask_amount %}<span class="block text-xs text-indigo-700 dark:text-indigo-300">{{ _('recurring · asks for the amount') }}</span>{% endif %}
+                        {% if row.ask_amount %}<span class="block text-xs text-primary-700 dark:text-primary-300">{{ _('recurring · asks for the amount') }}</span>{% endif %}
                     </div>
                     <div class="col-span-4 md:col-span-2 text-right text-text-muted-light dark:text-text-muted-dark" data-last-amount>{{ _('last time %(amount)s', amount=money(row.last_amount)) }}</div>
                     <label class="col-span-4 md:col-span-2"><span class="sr-only">{{ _('Amount, %(currency)s', currency=invoice.currency_code) }}</span>

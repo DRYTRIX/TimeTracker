@@ -113,5 +113,18 @@
     "saveChanges": "Änderungen speichern",
     "convertToClient": "In Kunden umwandeln",
     "convertToDeal": "In Deal umwandeln"
+  },
+  "kanban": {
+    "subtitle": "Projekt-Board mit Spalten und Aufgaben aus der API.",
+    "project": "Projekt",
+    "selectProject": "Projekt auswählen",
+    "newTask": "Neue Aufgabe",
+    "taskNamePlaceholder": "Aufgabenname",
+    "addTask": "Aufgabe hinzufügen",
+    "taskMoved": "Aufgabe verschoben",
+    "taskCreated": "Aufgabe erstellt",
+    "moveTo": "Verschieben nach {{column}}",
+    "noColumnsTitle": "Keine Spalten",
+    "noColumnsText": "Lege Kanban-Spalten in der Web-App an oder aktiviere das Modul."
   }
 }

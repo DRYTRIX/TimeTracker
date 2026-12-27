@@ -22,7 +22,7 @@
             <div class="space-y-2 max-h-64 overflow-y-auto border border-border-light dark:border-border-dark rounded-lg p-4">
                 {% for user in users %}
                 <label class="flex items-center gap-3 p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer">
-                    <input type="checkbox" name="approver_ids" value="{{ user.id }}" class="rounded border-gray-300 text-primary shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <input type="checkbox" name="approver_ids" value="{{ user.id }}" class="rounded border-gray-300 text-primary shadow-sm focus:border-primary-500 focus:ring-primary-500">
                     <div>
                         <div class="font-medium">{{ user.username }}</div>
                         {% if user.full_name %}

@@ -68,6 +68,7 @@ Navigate to **Payments** to see all payments. The list view includes:
   - Total payment amount
   - Completed payments count and amount
   - Total gateway fees
+  - With payments in several currencies, one amount per currency (never added together)
 - Filterable table with:
   - Payment ID
   - Invoice number (clickable)
@@ -106,6 +107,22 @@ Click on a payment to view detailed information including:
 3. Confirm the deletion
 
 **Note**: Deleting a payment will automatically adjust the invoice's payment status and outstanding amount.
+
+### Matching Bank Statements
+
+Admins can upload a CAMT.053 or CSV statement under **Payments → Bank reconciliation**. For each line, the queue suggests open invoices with the same amount.
+
+- Only money received is matched to invoices. Money out, such as a supplier payment, a refund or a customer's payment going back, is listed as **Money out** and can be ignored. To record a refund, use **Refund Payment** on the original payment.
+- Bank line and invoice must have the same currency. Lines from a file that names no currency get the currency from Settings.
+- In a CSV file, money out needs a minus sign in the amount column. A separate debit/credit column is not read.
+
+A CSV file needs a heading line with at least `date` and `amount`. The columns may be separated by commas, semicolons or tabs.
+
+- **Dates:** `2026-03-14`, `20260314`, `14.03.2026`, `14/03/2026` or `03/14/2026`. Whether day or month comes first is decided once for the whole file: `03/14/2026` anywhere in it makes `03/04/2026` the 4th of March. If nothing settles it, the day is read first and the page says so.
+- **Amounts:** `1,250.00`, `1.250,00`, `1 250,00` and `1'250.00` are the same amount. `(50.00)` and `50.00-` are money out.
+- **Three digits after the only comma or point** are read by the other amounts in the file: next to `20.50`, `1,500` is one thousand five hundred. If they do not settle it, `1,500` is 1500.00, or 1.50 in a currency with three decimals such as KWD, and `1.500` is 1.50. The page then names the line and the amount that was read.
+- **Currency sign:** `€500.00` or `500.00 EUR` is read if it fits the currency column or, without one, the currency from Settings. `$500.00` in a EUR file is left out.
+- Lines whose date or amount cannot be read are not imported. The page gives their number and their line numbers in the file.
 
 ### Filtering Payments
 

@@ -957,13 +957,20 @@ function toggleFavorite(projectId, button) {
             const input = form.querySelector(`[name="${key}"]`);
             const label = input?.labels?.[0]?.textContent || key;
 
-            chip.innerHTML = `
-                <span class="font-medium">${label}:</span>
-                <span class="ml-1">${value}</span>
-                <button type="button" class="ml-2 hover:text-red-600 transition-colors" data-filter-key="${key}">
-                    <i class="fas fa-times"></i>
-                </button>
-            `;
+            const labelEl = document.createElement('span');
+            labelEl.className = 'font-medium';
+            labelEl.textContent = String(label || '') + ':';
+            const valueEl = document.createElement('span');
+            valueEl.className = 'ml-1';
+            valueEl.textContent = String(value || '');
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'ml-2 hover:text-red-600 transition-colors';
+            removeBtn.setAttribute('data-filter-key', key);
+            removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+            chip.appendChild(labelEl);
+            chip.appendChild(valueEl);
+            chip.appendChild(removeBtn);
 
             // Add remove listener
             chip.querySelector('button').addEventListener('click', () => {

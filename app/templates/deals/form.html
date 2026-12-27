@@ -31,7 +31,7 @@
                 <select name="client_id" id="client_id" class="form-input">
                     <option value="">{{ _('Select Client') }}</option>
                     {% for client in clients %}
-                    <option value="{{ client.id }}" {% if deal and deal.client_id == client.id %}selected{% endif %}>{{ client.name }}</option>
+                    <option value="{{ client.id }}" {% if deal and deal.client_id == client.id %}selected{% endif %}>{{ client.name }}{% if not client.is_active %} ({{ _('inactive') }}){% endif %}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -42,7 +42,7 @@
                     <option value="">{{ _('Select Contact') }}</option>
                     {% if contacts %}
                     {% for contact in contacts %}
-                    <option value="{{ contact.id }}" {% if deal and deal.contact_id == contact.id %}selected{% endif %}>{{ contact.full_name }}</option>
+                    <option value="{{ contact.id }}" {% if deal and deal.contact_id == contact.id %}selected{% endif %}>{{ contact.full_name }}{% if not contact.is_active %} ({{ _('inactive') }}){% endif %}</option>
                     {% endfor %}
                     {% endif %}
                 </select>
@@ -54,12 +54,28 @@
                     {% for stage_name in pipeline_stages %}
                     <option value="{{ stage_name }}" {% if deal and deal.stage == stage_name %}selected{% elif not deal and stage_name == 'prospecting' %}selected{% endif %}>{{ stage_name|replace('_', ' ')|title }}</option>
                     {% endfor %}
+                    {% if deal and deal.stage not in pipeline_stages %}
+                    <option value="{{ deal.stage }}" selected>{{ deal.stage|replace('_', ' ')|title }}</option>
+                    {% endif %}
                 </select>
+            </div>
+
+            {# Shown while the selected stage means "lost"; a deal can also be lost by status alone. #}
+            {% set lost_stages = ['closed_lost'] + ([deal.stage] if deal and deal.is_lost and deal.stage != 'closed_lost' else []) %}
+            <div id="loss_reason_field" data-lost-stages="{{ lost_stages|join(' ') }}" class="md:col-span-2{% if not deal or deal.stage not in lost_stages %} hidden{% endif %}">
+                <label for="loss_reason" class="block text-sm font-medium mb-2">{{ _('Loss Reason') }}</label>
+                <input type="text" name="loss_reason" id="loss_reason" value="{{ deal.loss_reason.split()|join(' ') if deal and deal.loss_reason else '' }}" class="form-input" maxlength="{{ loss_reason_max_length }}" list="loss_reason_suggestions" aria-describedby="loss_reason_help">
+                <datalist id="loss_reason_suggestions">
+                    {% for reason in loss_reasons %}
+                    <option value="{{ reason }}"></option>
+                    {% endfor %}
+                </datalist>
+                <p id="loss_reason_help" class="mt-1 text-xs text-text-muted-light dark:text-text-muted-dark">{{ _('Optional. Deal Results groups lost deals by this reason.') }}</p>
             </div>
 
             <div>
                 <label for="value" class="block text-sm font-medium mb-2">{{ _('Deal Value') }}</label>
-                <input type="number" step="0.01" name="value" id="value" value="{{ '%.2f'|format(deal.value) if deal and deal.value else '' }}" class="form-input">
+                <input type="number" step="0.01" name="value" id="value" value="{{ '%.2f'|format(deal.value) if deal and deal.value is not none else '' }}" class="form-input">
             </div>
 
             <div>
@@ -68,6 +84,9 @@
                     <option value="EUR" {% if deal and deal.currency_code == 'EUR' or not deal %}selected{% endif %}>EUR</option>
                     <option value="USD" {% if deal and deal.currency_code == 'USD' %}selected{% endif %}>USD</option>
                     <option value="GBP" {% if deal and deal.currency_code == 'GBP' %}selected{% endif %}>GBP</option>
+                    {% if deal and deal.currency_code not in ['EUR', 'USD', 'GBP'] %}
+                    <option value="{{ deal.currency_code }}" selected>{{ deal.currency_code }}</option>
+                    {% endif %}
                 </select>
             </div>
 
@@ -87,7 +106,7 @@
                 <select name="related_quote_id" id="related_quote_id" class="form-input">
                     <option value="">{{ _('Select Quote') }}</option>
                     {% for quote in quotes %}
-                    <option value="{{ quote.id }}" {% if deal and deal.related_quote_id == quote.id %}selected{% endif %}>{{ quote.quote_number }} - {{ quote.title }}</option>
+                    <option value="{{ quote.id }}" {% if deal and deal.related_quote_id == quote.id %}selected{% endif %}>{{ quote.quote_number }} - {{ quote.title }}{% if quote.status != 'sent' %} ({{ quote.status }}){% endif %}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -95,12 +114,12 @@
 
             <div class="md:col-span-2">
                 <label for="description" class="block text-sm font-medium mb-2">{{ _('Description') }}</label>
-                <textarea name="description" id="description" rows="4" class="form-input">{{ deal.description if deal else '' }}</textarea>
+                <textarea name="description" id="description" rows="4" class="form-input">{{ deal.description or '' if deal else '' }}</textarea>
             </div>
 
             <div class="md:col-span-2">
                 <label for="notes" class="block text-sm font-medium mb-2">{{ _('Notes') }}</label>
-                <textarea name="notes" id="notes" rows="4" class="form-input">{{ deal.notes if deal else '' }}</textarea>
+                <textarea name="notes" id="notes" rows="4" class="form-input">{{ deal.notes or '' if deal else '' }}</textarea>
             </div>
         </div>
 
@@ -114,4 +133,18 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  const stage = document.getElementById('stage');
+  const field = document.getElementById('loss_reason_field');
+  const lostStages = field.dataset.lostStages.split(' ');
+  const update = () => field.classList.toggle('hidden', !lostStages.includes(stage.value));
+  stage.addEventListener('change', update);
+  // Going back in the browser can restore another stage than the page was sent with.
+  window.addEventListener('pageshow', update);
+})();
+</script>
 {% endblock %}

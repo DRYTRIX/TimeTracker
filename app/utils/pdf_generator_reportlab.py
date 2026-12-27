@@ -8,6 +8,7 @@ using ReportLab's programmatic PDF generation.
 import io
 import json
 import os
+import re
 import tempfile
 from datetime import datetime
 from decimal import Decimal
@@ -70,6 +71,31 @@ def build_epc_sepa_qr_payload(
             (remittance or "").strip(),
         ]
     )
+
+
+NANO_ADDRESS_RE = re.compile(r"^(nano|xrb)_[13][13456789abcdefghijkmnopqrstuwxyz]{59}$")
+NANO_RAW_PER_XNO = Decimal(10) ** 30
+
+
+def build_nano_payment_uri(*, address: str, amount: Any = None, currency: str = "") -> str:
+    """Build a Nano (XNO) payment URI: ``nano:<address>?amount=<raw>``.
+
+    1 XNO = 10^30 raw. The amount is only added for an XNO invoice, since an amount in
+    another currency is not an XNO amount. Returns "" when the address is not a Nano address.
+    """
+    addr = (address or "").strip().lower()
+    if not NANO_ADDRESS_RE.match(addr):
+        return ""
+    uri = f"nano:{addr}"
+    if (currency or "").strip().upper() == "XNO":
+        try:
+            amt = amount if isinstance(amount, Decimal) else Decimal(str(amount or 0))
+        except Exception:
+            amt = Decimal("0")
+        if amt > 0:
+            raw = (amt * NANO_RAW_PER_XNO).to_integral_value()
+            uri += f"?amount={raw:f}"
+    return uri
 
 
 class AbsolutePositionedFlowable(Flowable):
@@ -987,7 +1013,22 @@ class ReportLabTemplateRenderer:
                 return True
         return False
 
+    def _is_nano_qr_element(self, element: Dict[str, Any]) -> bool:
+        for flag in (element.get("mode"), element.get("dataField"), element.get("barcodeType")):
+            if isinstance(flag, str) and flag.strip().lower() in {"nano", "xno"}:
+                return True
+        return False
+
     def _resolve_qr_barcode_payload(self, element: Dict[str, Any]) -> str:
+        if self._is_nano_qr_element(element):
+            ctx = getattr(self, "context", {}) or {}
+            settings = ctx.get("settings") or getattr(self, "settings", None) or Settings.get_settings()
+            invoice = ctx.get("invoice") or getattr(self, "invoice", None)
+            return build_nano_payment_uri(
+                address=(getattr(settings, "company_nano_address", None) or ""),
+                amount=getattr(invoice, "total_amount", 0) if invoice is not None else 0,
+                currency=(getattr(invoice, "currency_code", "") or "") if invoice is not None else "",
+            )
         if self._is_epc_qr_element(element):
             ctx = getattr(self, "context", {}) or {}
             settings = ctx.get("settings") or getattr(self, "settings", None) or Settings.get_settings()

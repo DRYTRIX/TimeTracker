@@ -35,22 +35,22 @@ This document provides an inventory of all branding assets and their usage in th
 
 #### Web Application Favicons
 - **`app/static/images/favicon.ico`** - Traditional favicon
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Sizes: 16x16, 32x32, 48x48
   - Usage: Browser tabs, bookmarks
 
 - **`app/static/images/apple-touch-icon.png`** - Apple Touch Icon
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Size: 180x180px
   - Usage: iOS home screen
 
 - **`app/static/images/android-chrome-192x192.png`** - Android Chrome Icon (small)
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Size: 192x192px
   - Usage: Android home screen, PWA
 
 - **`app/static/images/android-chrome-512x512.png`** - Android Chrome Icon (large)
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Size: 512x512px
   - Usage: Android home screen, PWA
 
@@ -58,19 +58,19 @@ This document provides an inventory of all branding assets and their usage in th
 
 #### Windows
 - **`desktop/assets/icon.ico`** - Windows application icon
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Sizes: 16x16, 32x32, 48x48, 256x256 (multi-resolution)
   - Usage: Windows taskbar, file explorer, installer
 
 #### macOS
 - **`desktop/assets/icon.icns`** - macOS application icon
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Size: 512x512px (multi-resolution)
   - Usage: macOS dock, Finder, installer
 
 #### Linux
 - **`desktop/assets/icon.png`** - Linux application icon
-  - Status: ⚠️ Needs generation
+  - Status: ✅ Generated
   - Size: 512x512px
   - Usage: Linux launchers, AppImage
 
@@ -78,7 +78,7 @@ This document provides an inventory of all branding assets and their usage in th
 
 #### Open Graph Image
 - **`app/static/images/og-image.png`** - Open Graph social sharing image
-  - Status: ⚠️ Needs creation
+  - Status: ✅ Generated
   - Size: 1200x630px
   - Format: PNG
   - Usage: Social media link previews (Twitter, Facebook, LinkedIn)
@@ -101,21 +101,18 @@ npm install sharp  # If not already installed
 node scripts/generate-icons.js
 ```
 
-This will generate:
-- PNG versions of icons
-- Basic favicon files
-- Desktop icon placeholders
+This writes the favicons, the Apple touch icon, the desktop, tray and browser extension icons and the social image.
+
+The install (PWA) and mobile icons need only Python with Pillow:
+
+```bash
+python3 scripts/generate_pwa_icons.py
+python3 scripts/generate-mobile-icon.py
+```
+
+`scripts/brand_mark.py` holds the logo geometry for those two. Keep it in step with `timetracker-logo.svg`.
 
 ### Manual Generation Required
-
-Some formats require manual conversion:
-
-#### Windows .ico File
-1. Use the generated `desktop/assets/icon-256x256.png`
-2. Convert using:
-   - Online: [CloudConvert](https://cloudconvert.com/png-ico) or [ConvertICO](https://convertio.co/png-ico/)
-   - ImageMagick: `convert icon-256x256.png -define icon:auto-resize=256,128,64,48,32,16 icon.ico`
-3. Save as `desktop/assets/icon.ico`
 
 #### macOS .icns File
 1. Use the generated `desktop/assets/icon-512x512.png`
@@ -133,7 +130,7 @@ Some formats require manual conversion:
 2. Include:
    - TimeTracker logo
    - Tagline: "Professional Time Tracking"
-   - Brand gradient background
+   - Steel blue background (`#1B4D89`)
 3. Save as `app/static/images/og-image.png`
 
 ### Recommended Tools

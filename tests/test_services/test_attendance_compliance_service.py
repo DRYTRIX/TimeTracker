@@ -63,20 +63,18 @@ class TestAttendanceComplianceService:
             hours = svc.get_total_hours(compliance_user.id, today, today)
             assert hours >= 0
 
-    def test_break_during_work(self, app, compliance_user):
+    @pytest.mark.parametrize("start_hour", [9, 23], ids=["same-day", "crosses-midnight"])
+    def test_break_during_work(self, app, compliance_user, start_hour):
+        start = datetime(2026, 12, 20, start_hour, 45)
         with app.app_context():
             svc = AttendanceComplianceService()
-            svc.clock_in(compliance_user.id)
-            brk_start = svc.start_break(compliance_user.id)
-            assert brk_start["success"] is True
-            brk_end = svc.end_break(compliance_user.id)
-            assert brk_end["success"] is True
-            svc.clock_out(compliance_user.id)
+            assert svc.clock_in(compliance_user.id, at_time=start)["success"]
+            assert svc.start_break(compliance_user.id, at_time=start + timedelta(minutes=30))["success"]
+            assert svc.end_break(compliance_user.id, at_time=start + timedelta(minutes=45))["success"]
+            assert svc.clock_out(compliance_user.id, at_time=start + timedelta(hours=1))["success"]
 
-            today = date.today()
-            day = DailyAttendanceRecord.query.filter_by(user_id=compliance_user.id, work_date=today).first()
-            assert day is not None
-            assert (day.total_break_seconds or 0) >= 0
+            day = DailyAttendanceRecord.query.filter_by(user_id=compliance_user.id, work_date=start.date()).one()
+            assert day.total_break_seconds == 15 * 60
 
     def test_time_off_sync_creates_absence_day(self, app, compliance_user):
         with app.app_context():
@@ -222,13 +220,14 @@ class TestAttendanceComplianceService:
     def test_belgium_inspector_export_shape(self, app, compliance_user):
         with app.app_context():
             svc = AttendanceComplianceService()
-            svc.clock_in(compliance_user.id)
-            svc.clock_out(compliance_user.id)
+            start = datetime(2026, 12, 20, 9)
+            svc.clock_in(compliance_user.id, at_time=start)
+            svc.clock_out(compliance_user.id, at_time=start + timedelta(hours=1))
 
-            today = date.today()
+            work_date = start.date()
             rows = svc.belgium_inspector_rows(
-                start_date=today,
-                end_date=today,
+                start_date=work_date,
+                end_date=work_date,
                 user_id=compliance_user.id,
             )
             assert len(rows) >= 1
@@ -250,11 +249,12 @@ class TestAttendanceComplianceService:
     def test_list_days_with_work_periods(self, app, compliance_user):
         with app.app_context():
             svc = AttendanceComplianceService()
-            svc.clock_in(compliance_user.id)
-            svc.clock_out(compliance_user.id)
+            start = datetime(2026, 12, 20, 9)
+            svc.clock_in(compliance_user.id, at_time=start)
+            svc.clock_out(compliance_user.id, at_time=start + timedelta(hours=1))
 
-            today = date.today()
-            records = svc.list_days(compliance_user.id, today, today)
+            work_date = start.date()
+            records = svc.list_days(compliance_user.id, work_date, work_date)
             assert len(records) == 1
             assert records[0].work_periods.count() == 1
 

@@ -172,11 +172,15 @@ def _try_client_portal_login(username: str, password: str):
     )
 
 
-def _finalize_login_after_verification(user: User, *, log_auth_method: str):
-    """After successful local or LDAP verification: 2FA gate or establish session and redirect."""
+def _finalize_login_after_verification(
+    user: User, *, log_auth_method: str, next_page: str | None = None, remember: bool = True
+):
+    """After successful local, LDAP, SSO, or kiosk verification: 2FA gate or establish session and redirect."""
+    if next_page is None:
+        next_page = request.args.get("next")
     if getattr(user, "two_factor_enabled", False):
         session["pre_2fa_user_id"] = user.id
-        next_page = request.args.get("next")
+        session["pre_2fa_remember"] = bool(remember)
         if next_page and is_safe_next_url(next_page):
             session["pre_2fa_next"] = next_page
         else:
@@ -186,7 +190,7 @@ def _finalize_login_after_verification(user: User, *, log_auth_method: str):
     from app.telemetry.otel_setup import business_span
 
     with business_span("auth.login", user_id=user.id, auth_method=log_auth_method):
-        login_user(user, remember=True)
+        login_user(user, remember=remember)
 
         if not user.roles and user.role:
             from app.utils.role_migration import migrate_single_user
@@ -212,7 +216,8 @@ def _finalize_login_after_verification(user: User, *, log_auth_method: str):
 
     threading.Thread(target=track_login_async, daemon=True).start()
 
-    if user.password_change_required:
+    # SSO users may have no local password, so there is nothing for them to change.
+    if user.password_change_required and log_auth_method not in ("oidc", "saml"):
         flash(_("You must change your password before continuing."), "warning")
         return redirect(url_for("auth.change_password"))
 
@@ -226,7 +231,7 @@ def _finalize_login_after_verification(user: User, *, log_auth_method: str):
         flash(_("Administrator accounts must enable two-factor authentication."), "warning")
         return redirect(url_for("auth.two_factor_setup"))
 
-    next_page = _resolve_post_login_url(user, request.args.get("next"))
+    next_page = _resolve_post_login_url(user, next_page)
     current_app.logger.info("Redirecting '%s' to %s", user.username, next_page)
     flash(_("Welcome back, %(username)s!", username=user.username), "success")
     # next_page produced by safe_redirect_target
@@ -755,7 +760,7 @@ def two_factor():
         # Success: finalize login
         session.pop("pre_2fa_user_id", None)
         next_page = session.pop("pre_2fa_next", None)
-        login_user(user, remember=True)
+        login_user(user, remember=bool(session.pop("pre_2fa_remember", True)))
         log_event("auth.login_2fa", user_id=user.id)
 
         return redirect(_resolve_post_login_url(user, next_page))
@@ -1411,48 +1416,44 @@ def oidc_callback():
             }
             current_app.logger.debug("OIDC callback: Token info: %s", token_info)
 
-        # Parse ID token claims
+        # Parse a verified ID token. Userinfo-only login is not allowed.
         claims = {}
         id_token_parsed = False
         try:
             current_app.logger.info("OIDC callback: Attempting to parse ID token")
             # Authlib already validates and parses the ID token during authorize_access_token()
             # The parsed claims should be available in the token dict under 'userinfo' key
-            if isinstance(token, dict) and "userinfo" in token:
-                claims = token.get("userinfo", {})
+            if isinstance(token, dict) and token.get("userinfo"):
+                claims = dict(token.get("userinfo") or {})
                 id_token_parsed = True
                 current_app.logger.info(
                     "OIDC callback: ID token claims available from token, claims keys: %s", list(claims.keys())
                 )
             else:
-                # If not available, parse it manually with nonce from session
-                # Authlib stores the nonce in session during authorize_redirect()
+                # Fallback parse must re-validate nonce from the authorize redirect.
                 nonce = session.get("_oidc_authlib_nonce_")
                 current_app.logger.debug("OIDC callback: Nonce from session: %s", "present" if nonce else "missing")
-                parsed = client.parse_id_token(token, nonce=nonce)
-                if parsed:
-                    claims = parsed
-                    id_token_parsed = True
-                    current_app.logger.info(
-                        "OIDC callback: ID token parsed successfully, claims keys: %s", list(claims.keys())
-                    )
+                if not nonce:
+                    current_app.logger.warning("OIDC callback: missing nonce for fallback ID token parse")
                 else:
-                    current_app.logger.warning("OIDC callback: parse_id_token returned None/empty")
+                    parsed = client.parse_id_token(token, nonce=nonce)
+                    if parsed:
+                        claims = dict(parsed)
+                        id_token_parsed = True
+                        current_app.logger.info(
+                            "OIDC callback: ID token parsed successfully, claims keys: %s", list(claims.keys())
+                        )
+                    else:
+                        current_app.logger.warning("OIDC callback: parse_id_token returned None/empty")
         except Exception as e:
             current_app.logger.error("OIDC callback: Failed to parse ID token: %s - %s", type(e).__name__, str(e))
-            # Try to decode the token manually to debug
-            try:
-                if isinstance(token, dict) and "id_token" in token:
-                    import jwt
 
-                    # Decode without verification to inspect claims (for debugging only)
-                    unverified = jwt.decode(token["id_token"], options={"verify_signature": False})
-                    current_app.logger.info("OIDC callback: Unverified ID token claims: %s", list(unverified.keys()))
-                    current_app.logger.debug("OIDC callback: Unverified token content: %s", unverified)
-            except Exception as decode_err:
-                current_app.logger.error("OIDC callback: Could not decode ID token for debugging: %s", str(decode_err))
+        if not id_token_parsed or not claims:
+            current_app.logger.info("OIDC callback redirect to login: reason=id_token_unverified")
+            flash(_("Authentication failed: the identity token could not be verified."), "error")
+            return redirect(url_for("auth.login"))
 
-        # Fetch userinfo endpoint as fallback or supplement
+        # Fetch userinfo endpoint as a supplement only. Subject must match the ID token.
         userinfo = {}
         userinfo_fetched = False
         try:
@@ -1462,34 +1463,24 @@ def oidc_callback():
                 userinfo = fetched
                 userinfo_fetched = True
                 current_app.logger.info("OIDC callback: Userinfo fetched successfully, keys: %s", list(userinfo.keys()))
-                # If ID token parsing failed but userinfo succeeded, use userinfo for critical fields
-                if not id_token_parsed and userinfo:
-                    current_app.logger.warning(
-                        "OIDC callback: ID token parsing failed, using userinfo as primary source"
-                    )
-                    claims = userinfo
             else:
                 current_app.logger.warning("OIDC callback: userinfo endpoint returned None/empty")
         except Exception as e:
             current_app.logger.error("OIDC callback: Failed to fetch userinfo: %s - %s", type(e).__name__, str(e))
 
-        # Resolve fields from claims/userinfo
-        issuer = (claims.get("iss") or userinfo.get("iss") or "").strip()
-        sub = (claims.get("sub") or userinfo.get("sub") or "").strip()
+        id_token_sub = (claims.get("sub") or "").strip()
+        userinfo_sub = (userinfo.get("sub") or "").strip() if userinfo else ""
+        if userinfo_sub and id_token_sub and userinfo_sub != id_token_sub:
+            current_app.logger.info("OIDC callback redirect to login: reason=userinfo_sub_mismatch")
+            flash(_("Authentication failed: identity subject mismatch."), "error")
+            return redirect(url_for("auth.login"))
 
-        # Fallback: OIDC UserInfo often has sub but not iss (e.g. Authelia). Use configured issuer.
+        issuer = (claims.get("iss") or "").strip()
+        sub = id_token_sub
+
+        # Some IdPs omit iss on the ID token; use the configured issuer after verification.
         if sub and not issuer:
             issuer = (getattr(Config, "OIDC_ISSUER", None) or "").strip()
-        # Second fallback: get iss from id_token without verification when parsing failed
-        if not issuer and isinstance(token, dict) and token.get("id_token"):
-            try:
-                import jwt
-
-                unverified = jwt.decode(token["id_token"], options={"verify_signature": False})
-                if unverified.get("iss"):
-                    issuer = (unverified.get("iss") or "").strip()
-            except Exception:
-                current_app.logger.debug("Could not read iss from id_token without verification", exc_info=True)
 
         username_claim = getattr(Config, "OIDC_USERNAME_CLAIM", "preferred_username")
         full_name_claim = getattr(Config, "OIDC_FULL_NAME_CLAIM", "name")
@@ -1508,6 +1499,9 @@ def oidc_callback():
         email = claims.get(email_claim) or userinfo.get(email_claim) or None
         if email:
             email = email.strip().lower()
+        email_verified = claims.get("email_verified")
+        if email_verified is None:
+            email_verified = userinfo.get("email_verified")
         full_name = claims.get(full_name_claim) or userinfo.get(full_name_claim) or None
         if isinstance(full_name, str):
             full_name = full_name.strip()
@@ -1562,6 +1556,7 @@ def oidc_callback():
             admin_emails=admin_emails,
             admin_groups=[admin_group] if admin_group else None,
             username=username,
+            email_verified=email_verified,
         )
         if not provision.user:
             reason = provision.error or "provision_failed"
@@ -1663,50 +1658,8 @@ def oidc_callback():
         except Exception:
             current_app.logger.debug("Could not cache OIDC id_token server-side", exc_info=True)
 
-        from app.telemetry.otel_setup import business_span
-
-        with business_span("auth.login", user_id=user.id, auth_method="oidc"):
-            login_user(user, remember=True)
-
-            # Auto-migrate user from legacy role to new role system if needed
-            if not user.roles and user.role:
-                from app.utils.role_migration import migrate_single_user
-
-                if migrate_single_user(user.id):
-                    current_app.logger.info(
-                        "Auto-migrated OIDC user '%s' from legacy role '%s' to new role system",
-                        user.username,
-                        user.role,
-                    )
-
-            try:
-                user.update_last_login()
-            except Exception:
-                current_app.logger.debug("update_last_login failed after OIDC login", exc_info=True)
-
-            # Track successful OIDC login (log_event is fast, track_event is deferred to avoid blocking)
-            log_event("auth.login", user_id=user.id, auth_method="oidc")
-        # Defer track_event to avoid blocking redirect - PostHog calls can be slow/timeout
-        import threading
-
-        def track_login_async():
-            try:
-                track_event(user.id, "auth.login", {"auth_method": "oidc"})
-            except Exception:
-                current_app.logger.debug("Async track_event OIDC auth.login failed", exc_info=True)
-
-        threading.Thread(target=track_login_async, daemon=True).start()
-
-        # Note: identify_user_with_segments and set_super_properties are deferred to dashboard
-        # to avoid blocking the OIDC redirect. The dashboard calls update_user_segments_if_needed
-        # which has caching logic and will handle this efficiently.
-
-        # Redirect to intended page or dashboard
-        next_page = _resolve_post_login_url(user, session.pop("oidc_next", None) or request.args.get("next"))
-        flash(_("Welcome back, %(username)s!", username=user.username), "success")
-        # next_page produced by safe_redirect_target
-        # codeql[py/url-redirection]
-        return redirect(next_page)
+        next_page = session.pop("oidc_next", None) or request.args.get("next")
+        return _finalize_login_after_verification(user, log_auth_method="oidc", next_page=next_page)
 
     except Exception as e:
         current_app.logger.exception("OIDC callback error: %s", e)

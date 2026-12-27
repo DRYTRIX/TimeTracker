@@ -458,6 +458,17 @@ class TimeEntry(db.Model):
         return cls.query.filter_by(user_id=user_id, end_time=None).first()
 
     @classmethod
+    def for_client(cls, client_id):
+        """SQL condition: the entry belongs to this client, directly or through its project.
+
+        Time logged on a project has no ``client_id`` of its own, so ``client_id == x`` alone misses it.
+        """
+        from .project import Project
+
+        project_ids = db.session.query(Project.id).filter(Project.client_id == client_id)
+        return db.or_(cls.client_id == client_id, cls.project_id.in_(project_ids))
+
+    @classmethod
     def get_entries_for_period(cls, start_date=None, end_date=None, user_id=None, project_id=None, client_id=None):
         """Get time entries for a specific period with optional filters"""
         query = cls.query.filter(cls.end_time.isnot(None))
