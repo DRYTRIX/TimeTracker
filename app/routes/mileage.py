@@ -12,6 +12,7 @@ from app.constants import SUPPORTED_CURRENCIES
 from app.models import Client, Expense, Mileage, Project, Settings
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import client_options, project_options
 from app.utils.spreadsheet_safe import csv_writer
 
 mileage_bp = Blueprint("mileage", __name__)
@@ -87,8 +88,8 @@ def list_mileage():
     )
 
     # Get filter options
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     only_one_client = len(clients) == 1
     single_client = clients[0] if only_one_client else None
 
@@ -322,8 +323,8 @@ def export_mileage_pdf():
 def create_mileage():
     """Create a new mileage entry"""
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user)
+        clients = client_options(current_user)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         default_rates = Mileage.get_default_rates()
@@ -469,8 +470,8 @@ def edit_mileage(mileage_id):
         return redirect(url_for("mileage.view_mileage", mileage_id=mileage_id))
 
     if request.method == "GET":
-        projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-        clients = Client.get_active_clients()
+        projects = project_options(current_user, include_id=mileage.project_id)
+        clients = client_options(current_user, include_id=mileage.client_id)
         only_one_client = len(clients) == 1
         single_client = clients[0] if only_one_client else None
         default_rates = Mileage.get_default_rates()
@@ -813,8 +814,8 @@ def mark_reimbursed(mileage_id):
 @module_enabled("mileage")
 def gps_tracking_page():
     """GPS mileage tracking helper page."""
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
-    clients = Client.get_active_clients()
+    projects = project_options(current_user)
+    clients = client_options(current_user)
     return render_template("mileage/gps.html", projects=projects, clients=clients)
 
 

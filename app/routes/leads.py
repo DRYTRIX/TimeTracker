@@ -11,6 +11,7 @@ from app import db
 from app.models import Client, Deal, Lead, LeadActivity
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import client_options
 from app.utils.timezone import parse_local_datetime_from_string
 
 
@@ -352,7 +353,7 @@ def convert_to_deal(lead_id):
             flash(_("Error converting lead: %(error)s", error=str(e)), "error")
 
     # Get clients for selection
-    clients = Client.query.filter_by(status="active").order_by(Client.name).all()
+    clients = client_options(current_user)
 
     return render_template(
         "leads/convert_to_deal.html",

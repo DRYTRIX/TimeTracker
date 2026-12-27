@@ -14,6 +14,7 @@ from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload,
 from app.utils.permissions import admin_or_permission_required, permission_required
 from app.utils.quote_access import quote_list_scope_user_id
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.scope_filter import client_options
 
 quotes_bp = Blueprint("quotes", __name__)
 
@@ -646,7 +647,9 @@ def edit_quote(quote_id):
         except (InvalidOperation, ValueError):
             flash(_("Invalid tax rate format"), "error")
             inv = _quote_form_inventory_context()
-            return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+            return render_template(
+                "quotes/edit.html", quote=quote, clients=client_options(current_user, include_id=quote.client_id), **inv
+            )
 
         # Validate discount fields
         discount_amount_decimal = None
@@ -664,7 +667,12 @@ def edit_quote(quote_id):
             except (InvalidOperation, ValueError):
                 flash(_("Invalid discount amount format"), "error")
                 inv = _quote_form_inventory_context()
-                return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+                return render_template(
+                    "quotes/edit.html",
+                    quote=quote,
+                    clients=client_options(current_user, include_id=quote.client_id),
+                    **inv,
+                )
 
         # Parse valid_until date
         valid_until_date = None
@@ -674,7 +682,12 @@ def edit_quote(quote_id):
             except ValueError:
                 flash(_("Invalid date format for valid until"), "error")
                 inv = _quote_form_inventory_context()
-                return render_template("quotes/edit.html", quote=quote, clients=Client.get_active_clients(), **inv)
+                return render_template(
+                    "quotes/edit.html",
+                    quote=quote,
+                    clients=client_options(current_user, include_id=quote.client_id),
+                    **inv,
+                )
 
         # Update quote
         quote.title = title
@@ -939,7 +952,7 @@ def edit_quote(quote_id):
             return render_template(
                 "quotes/edit.html",
                 quote=quote,
-                clients=Client.get_active_clients(),
+                clients=client_options(current_user, include_id=quote.client_id),
                 **inv,
             )
 
@@ -953,7 +966,7 @@ def edit_quote(quote_id):
     return render_template(
         "quotes/edit.html",
         quote=quote,
-        clients=Client.get_active_clients(),
+        clients=client_options(current_user, include_id=quote.client_id),
         **inv,
     )
 

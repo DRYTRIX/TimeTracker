@@ -16,6 +16,7 @@ from app import db, log_event, track_event
 from app.models import Activity, Project, Task, TimeEntryTemplate
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import project_options
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ def create_template():
             flash(_("Template name is required"), "error")
             return render_template(
                 "time_entry_templates/create.html",
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user),
             )
 
         # Check for duplicate name
@@ -67,7 +68,7 @@ def create_template():
             flash(f'Template "{name}" already exists', "error")
             return render_template(
                 "time_entry_templates/create.html",
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user),
                 form_data=request.form,
             )
 
@@ -93,7 +94,7 @@ def create_template():
             flash(_("Could not create template due to a database error"), "error")
             return render_template(
                 "time_entry_templates/create.html",
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user),
                 form_data=request.form,
             )
 
@@ -127,7 +128,7 @@ def create_template():
         return redirect(url_for("time_entry_templates.list_templates"))
 
     # GET request
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     return render_template("time_entry_templates/create.html", projects=projects)
 
 
@@ -168,7 +169,7 @@ def edit_template(template_id):
             return render_template(
                 "time_entry_templates/edit.html",
                 template=template,
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user, include_id=template.project_id),
             )
 
         # Check for duplicate name (excluding current template)
@@ -183,7 +184,7 @@ def edit_template(template_id):
             return render_template(
                 "time_entry_templates/edit.html",
                 template=template,
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user, include_id=template.project_id),
             )
 
         # Convert duration to float
@@ -206,7 +207,7 @@ def edit_template(template_id):
             return render_template(
                 "time_entry_templates/edit.html",
                 template=template,
-                projects=Project.query.filter_by(status="active").order_by(Project.name).all(),
+                projects=project_options(current_user, include_id=template.project_id),
             )
 
         # Log activity
@@ -230,7 +231,7 @@ def edit_template(template_id):
         return redirect(url_for("time_entry_templates.list_templates"))
 
     # GET request
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user, include_id=template.project_id)
     return render_template("time_entry_templates/edit.html", template=template, projects=projects)
 
 

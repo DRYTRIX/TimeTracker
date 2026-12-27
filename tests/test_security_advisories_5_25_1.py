@@ -603,3 +603,29 @@ def test_portal_only_account_has_no_inventory_permission(app):
     user.portal_only = True
     db.session.commit()
     assert not api_user_has_permission(user, "view_inventory")
+
+
+@pytest.mark.parametrize(
+    "url", ["/expenses/create", "/mileage/create", "/per-diem/create", "/tasks", "/timer/bulk", "/gantt", "/calendar"]
+)
+def test_form_lists_do_not_name_foreign_projects_or_clients(client, app, url):
+    _enable_modules("expenses", "mileage", "per_diem", "gantt", "calendar")
+    _project_bundle(_make_user("list_owner", admin=True), "Titan Hidden")
+    _login(client, _make_user("list_reader"))
+    page = client.get(url, follow_redirects=True)
+    assert page.status_code == 200
+    assert b"Titan Hidden" not in page.data
+
+
+def test_edit_form_keeps_a_project_the_owner_may_no_longer_see(client, app):
+    from app.models import Expense
+
+    _enable_modules("expenses")
+    user = _make_user("keeps_target")
+    c, p = _project_bundle(_make_user("keeps_owner", admin=True), "Kept")
+    row = Expense(user_id=user.id, title="Taxi", category="travel", amount=10, expense_date=date.today())
+    row.project_id, row.client_id = p.id, c.id
+    db.session.add(row)
+    db.session.commit()
+    _login(client, user)
+    assert b"Kept Proj" in client.get(f"/expenses/{row.id}/edit").data

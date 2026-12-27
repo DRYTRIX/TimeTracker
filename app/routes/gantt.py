@@ -11,6 +11,7 @@ from flask_login import current_user, login_required
 from app.models import Project
 from app.services.gantt_service import GanttService
 from app.utils.module_helpers import module_enabled
+from app.utils.scope_filter import project_options
 
 gantt_bp = Blueprint("gantt", __name__)
 
@@ -21,7 +22,7 @@ gantt_bp = Blueprint("gantt", __name__)
 def gantt_view():
     """Main Gantt chart view."""
     project_id = request.args.get("project_id", type=int)
-    projects = Project.query.filter_by(status="active").order_by(Project.name).all()
+    projects = project_options(current_user)
     return render_template("gantt/view.html", projects=projects, selected_project_id=project_id)
 
 
