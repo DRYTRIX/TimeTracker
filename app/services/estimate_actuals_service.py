@@ -64,24 +64,42 @@ class EstimateActualsService:
                 }
             )
 
+        projects = project_query.all()
+        project_ids = [p.id for p in projects]
+
+        actual_by_project: Dict[int, float] = {}
+        if project_ids:
+            rows = (
+                db.session.query(TimeEntry.project_id, func.sum(TimeEntry.duration_seconds))
+                .filter(TimeEntry.project_id.in_(project_ids), TimeEntry.end_time.isnot(None))
+                .group_by(TimeEntry.project_id)
+                .all()
+            )
+            actual_by_project = {pid: round((secs or 0) / 3600.0, 2) for pid, secs in rows}
+
         project_rows: List[Dict[str, Any]] = []
-        for project in project_query.all():
+        for project in projects:
             project_tasks = [r for r in task_rows if r["project_id"] == project.id]
             task_estimated_sum = sum(r["estimated_hours"] or 0 for r in project_tasks)
-            task_actual_sum = sum(r["actual_hours"] for r in project_tasks)
             project_estimated = float(project.estimated_hours) if project.estimated_hours is not None else None
             effective_estimate = (
                 project_estimated
                 if project_estimated is not None
                 else (round(task_estimated_sum, 2) if task_estimated_sum else None)
             )
-            variance = round(task_actual_sum - effective_estimate, 2) if effective_estimate is not None else None
+            # All time on the project, with or without a task, as on the project dashboard.
+            # An estimate added up from the tasks covers only the tasks, so it is compared with their time.
+            if project_estimated is None and effective_estimate is not None:
+                actual = round(sum(r["actual_hours"] for r in project_tasks), 2)
+            else:
+                actual = actual_by_project.get(project.id, 0.0)
+            variance = round(actual - effective_estimate, 2) if effective_estimate is not None else None
             project_rows.append(
                 {
                     "project_id": project.id,
                     "project_name": project.name,
                     "estimated_hours": effective_estimate,
-                    "actual_hours": round(task_actual_sum, 2),
+                    "actual_hours": actual,
                     "variance_hours": variance,
                     "task_count": len(project_tasks),
                 }
