@@ -7,18 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- New logo: a T built from time blocks, with the running one in copper. It replaces the old clock and check in the web app, favicons, browser extension, desktop and mobile apps, and link previews. The extension icon turns copper while a timer runs.
-- Buttons, links, checkboxes and charts that still used the old indigo now use the steel blue brand colour. The desktop app, mobile app and browser extension use the same palette.
-
-### Fixed
-
-- Links, the active menu item and other blue text are readable in dark mode.
-- The sign-in card is centred in the window again.
-- iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.
-
-## [5.25.1] - 2026-12-25
+## [5.25.1] - 2026-12-27
 
 ### Security
 
@@ -62,6 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Links, the active menu item and other blue text are readable in dark mode.
+- The sign-in card is centred in the window again.
+- iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.
 - **Estimates vs Actuals left out time without a task** — A project's actual hours added up its tasks only, so 100 hours estimated with 60 logged on tasks and 70 on the project itself read as 40 under the estimate instead of 30 over. The report page, its API routes and the MCP tool `report_budget` now count all finished time of the project, as the project list and dashboard do. A project without its own estimate is still compared by its tasks: the sum of their estimates against the time on them.
 - **Bank reconciliation misread CSV files from many banks** — A line dated 14.03.2026 or with an amount such as 1'250.00 was dropped without a word, 1,500 was imported as 1.50, and a file with semicolons gave "No transactions found in file". Dates, amounts and separators are now read as banks write them, including (50.00) and 50.00- for money out, and whether day or month comes first is decided once per file. The page lists the lines it could not read, and the dates and amounts the file leaves in doubt. Lines imported earlier are not changed.
 - **Bank reconciliation took money out for money received** — A supplier payment of -500.00 was suggested for a customer's open invoice of 500.00, and Confirm recorded it as received and marked the invoice paid. A line of USD 500 did the same for a EUR 500 invoice. Now only money received, in the invoice's currency, is suggested and can be confirmed; other lines stay in the queue and can be ignored. A CAMT.053 receipt with a bank charge in its details is no longer read as money out, and lines from a file without a currency get the currency from Settings instead of EUR. Payments already recorded are not changed: look under Matched for negative amounts and other currencies and compare them with the bank statement, since a CAMT.053 receipt with a charge was stored as negative too. Refund Payment on a wrong payment reopens its invoice.
@@ -95,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- New logo: a T built from time blocks, with the running one in copper. It replaces the old clock and check in the web app, favicons, browser extension, desktop and mobile apps, and link previews. The extension icon turns copper while a timer runs.
+- Buttons, links, checkboxes and charts that still used the old indigo now use the steel blue brand colour. The desktop app, mobile app and browser extension use the same palette.
 - **Usage statistics: country** — The census receiver now looks up a country from the IP address of the ping, on the server itself, and stores only the country, never the address. The Usage statistics page and the privacy pages say so.
 - **Time entries inline edit errors** — When toasts are unavailable, duration and notes errors on the time entries list now use the shared `ttAlert` dialog instead of the browser's native `alert()` (#1077).
 
