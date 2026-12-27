@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Links, the active menu item and other blue text are readable in dark mode.
 - The sign-in card is centred in the window again.
 - iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.
-- **Inventory turnover** — The report and its API now use the average of the stock at the start and at the end of the period, over all warehouses. Until now they used today's stock, so an item in stock at the start and then sold out showed a turnover of 0 and "Very Slow".
+- **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
 
 ## [5.25.1] - 2026-12-25
 

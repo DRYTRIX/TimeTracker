@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, func
 from sqlalchemy.orm import joinedload
 
 from app import db
@@ -281,11 +281,11 @@ class InventoryReportService:
         self, item_ids: Iterable[int], start_date: datetime, end_date: datetime
     ) -> Dict[int, Decimal]:
         """
-        Average stock per item over all warehouses: the mean of the stock at the start and at the end of a period.
+        Average stock per item over all warehouses, each level weighted by how long it lasted in the period.
 
-        Only the current stock is stored, so the stock at an earlier time is the current stock minus everything
-        that moved since. Movements at ``start_date`` and at ``end_date`` belong to the period. A stock below zero,
-        possible when stock and movements do not match, counts as 0.
+        Only the current stock is stored, so the stock at the start is the current stock minus everything that moved
+        since. From there each movement sets the next level. Time that has not happened yet is not counted. A level
+        below zero, possible when stock and movements do not match, counts as 0.
         """
         item_ids = list(item_ids)
         if not item_ids:
@@ -297,23 +297,29 @@ class InventoryReportService:
             .group_by(WarehouseStock.stock_item_id)
             .all()
         )
-        moved = {
-            item_id: (since_start, since_end)
-            for item_id, since_start, since_end in db.session.query(
-                StockMovement.stock_item_id,
-                func.sum(StockMovement.quantity),
-                func.sum(case((StockMovement.moved_at > end_date, StockMovement.quantity), else_=0)),
-            )
+        moved = defaultdict(list)
+        for item_id, moved_at, quantity in (
+            db.session.query(StockMovement.stock_item_id, StockMovement.moved_at, StockMovement.quantity)
             .filter(StockMovement.stock_item_id.in_(item_ids), StockMovement.moved_at >= start_date)
-            .group_by(StockMovement.stock_item_id)
-            .all()
-        }
+            .order_by(StockMovement.moved_at)
+        ):
+            moved[item_id].append((moved_at, Decimal(str(quantity))))
 
+        zero = Decimal("0")
+        end = min(end_date, datetime.utcnow())
         averages = {}
         for item_id in item_ids:
-            now = Decimal(str(on_hand.get(item_id) or 0))
-            since_start, since_end = (Decimal(str(quantity or 0)) for quantity in moved.get(item_id, (0, 0)))
-            averages[item_id] = (max(now - since_start, Decimal("0")) + max(now - since_end, Decimal("0"))) / 2
+            level = Decimal(str(on_hand.get(item_id) or 0)) - sum((quantity for _at, quantity in moved[item_id]), zero)
+            since, total = start_date, zero
+            for moved_at, quantity in moved[item_id]:
+                if moved_at > end:
+                    break
+                total += max(level, zero) * Decimal(str((moved_at - since).total_seconds()))
+                level += quantity
+                since = moved_at
+            total += max(level, zero) * Decimal(str((end - since).total_seconds()))
+            length = Decimal(str((end - start_date).total_seconds()))
+            averages[item_id] = total / length if length > 0 else max(level, zero)
         return averages
 
     def get_movement_history(
