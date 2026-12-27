@@ -107,16 +107,19 @@ class MentionsInput {
         const rect = this.textarea.getBoundingClientRect();
         const position = this.getCaretPosition();
 
+        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
         this.mentionsList.innerHTML = users.map((user, index) => {
             const isSelected = index === this.selectedIndex ? 'selected' : '';
+            const display = user.display_name || user.username || '';
+            const avatar = user.avatar_url && String(user.avatar_url).startsWith('/') ? esc(user.avatar_url) : '';
             return `
-                <div class="mention-item ${isSelected}" data-index="${index}" data-user-id="${user.id}" data-username="${user.username}">
+                <div class="mention-item ${isSelected}" data-index="${index}" data-user-id="${esc(user.id)}" data-username="${esc(user.username)}">
                     <div class="mention-avatar">
-                        ${user.avatar_url ? `<img src="${user.avatar_url}" alt="${user.display_name || user.username}">` : `<div class="mention-initials">${(user.display_name || user.username).substring(0, 2).toUpperCase()}</div>`}
+                        ${avatar ? `<img src="${avatar}" alt="${esc(display)}">` : `<div class="mention-initials">${esc(display.substring(0, 2).toUpperCase())}</div>`}
                     </div>
                     <div class="mention-info">
-                        <div class="mention-name">${this.highlightMatch(user.display_name || user.username, this.mentionQuery)}</div>
-                        <div class="mention-username">@${user.username}</div>
+                        <div class="mention-name">${this.highlightMatch(display, this.mentionQuery)}</div>
+                        <div class="mention-username">@${esc(user.username)}</div>
                     </div>
                 </div>
             `;
@@ -231,9 +234,12 @@ class MentionsInput {
     }
 
     highlightMatch(text, query) {
-        if (!query) return text;
-        const regex = new RegExp(`(${query})`, 'gi');
-        return text.replace(regex, '<strong>$1</strong>');
+        const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+        const safe = esc(text || '');
+        if (!query) return safe;
+        const escapedQuery = String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${escapedQuery})`, 'gi');
+        return safe.replace(regex, '<strong>$1</strong>');
     }
 }
 

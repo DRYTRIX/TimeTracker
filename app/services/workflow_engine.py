@@ -166,27 +166,74 @@ class WorkflowEngine:
                 "error": "Workflow execution failed",
             }
 
+    PROJECT_UPDATE_ALLOWLIST = frozenset(
+        {
+            "name",
+            "description",
+            "status",
+            "billable",
+            "hourly_rate",
+            "billing_ref",
+            "code",
+            "estimated_hours",
+            "budget_amount",
+            "budget_threshold_percent",
+            "custom_fields",
+            "color",
+        }
+    )
+
+    @staticmethod
+    def _rule_owner(rule: WorkflowRule) -> User:
+        owner = User.query.get(rule.user_id)
+        if not owner:
+            raise ValueError("Workflow owner not found")
+        return owner
+
+    @staticmethod
+    def _require_owner_can_edit_project(owner: User, project: Project) -> None:
+        from app.utils.permissions import user_can_edit_project
+        from app.utils.scope_filter import user_can_access_project
+
+        if not project or not user_can_access_project(owner, project.id) or not user_can_edit_project(owner, project):
+            raise ValueError("Workflow owner cannot edit this project")
+
+    @staticmethod
+    def _require_owner_can_edit_task(owner: User, task: Task) -> None:
+        project = task.project if task and task.project_id else None
+        if project is None and task and task.project_id:
+            project = Project.query.get(task.project_id)
+        WorkflowEngine._require_owner_can_edit_project(owner, project)
+
+    @staticmethod
+    def _require_owner_can_use_context(owner: User, context: Dict[str, Any]) -> None:
+        from app.utils.scope_filter import user_can_access_project
+
+        project_id = context.get("project_id")
+        if project_id and not user_can_access_project(owner, int(project_id)):
+            raise ValueError("Workflow owner cannot access this project")
+
     @staticmethod
     def _perform_action(action: Dict[str, Any], context: Dict[str, Any], rule: WorkflowRule) -> Any:
-        """Perform a single action"""
+        """Perform a single action as the rule owner."""
         action_type = action.get("type")
 
         if action_type == "log_time":
             return WorkflowEngine._action_log_time(action, context, rule)
         elif action_type == "send_notification":
-            return WorkflowEngine._action_send_notification(action, context)
+            return WorkflowEngine._action_send_notification(action, context, rule)
         elif action_type == "update_status":
-            return WorkflowEngine._action_update_status(action, context)
+            return WorkflowEngine._action_update_status(action, context, rule)
         elif action_type == "assign_task":
-            return WorkflowEngine._action_assign_task(action, context)
+            return WorkflowEngine._action_assign_task(action, context, rule)
         elif action_type == "create_task":
-            return WorkflowEngine._action_create_task(action, context)
+            return WorkflowEngine._action_create_task(action, context, rule)
         elif action_type == "update_project":
-            return WorkflowEngine._action_update_project(action, context)
+            return WorkflowEngine._action_update_project(action, context, rule)
         elif action_type == "send_email":
-            return WorkflowEngine._action_send_email(action, context)
+            return WorkflowEngine._action_send_email(action, context, rule)
         elif action_type == "webhook":
-            return WorkflowEngine._action_webhook(action, context)
+            return WorkflowEngine._action_webhook(action, context, rule)
         else:
             raise ValueError(f"Unknown action type: {action_type}")
 
@@ -206,6 +253,13 @@ class WorkflowEngine:
         if not project_id:
             raise ValueError("project_id is required for log_time action")
 
+        owner = WorkflowEngine._rule_owner(rule)
+        project = Project.query.get(int(project_id))
+        from app.utils.scope_filter import user_can_access_project
+
+        if not project or not user_can_access_project(owner, project.id):
+            raise ValueError("Workflow owner cannot log time on this project")
+
         # Calculate start/end time from duration
         from datetime import timedelta
 
@@ -213,7 +267,7 @@ class WorkflowEngine:
         start_time = end_time - timedelta(hours=float(duration) if duration else 0)
 
         result = service.create_manual_entry(
-            user_id=context.get("user_id") or rule.user_id,
+            user_id=rule.user_id,
             project_id=int(project_id),
             start_time=start_time,
             end_time=end_time,
@@ -225,18 +279,22 @@ class WorkflowEngine:
         return result
 
     @staticmethod
-    def _action_send_notification(action: Dict, context: Dict) -> Dict:
+    def _action_send_notification(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Send notification"""
         from app.utils.notification_service import NotificationService
 
+        owner = WorkflowEngine._rule_owner(rule)
+        WorkflowEngine._require_owner_can_use_context(owner, context)
         service = NotificationService()
 
         title = WorkflowEngine._resolve_template(action.get("title", ""), context)
         message = WorkflowEngine._resolve_template(action.get("message", ""), context)
-        user_id = WorkflowEngine._resolve_template(action.get("user_id"), context) or context.get("user_id")
+        user_id = WorkflowEngine._resolve_template(action.get("user_id"), context) or owner.id
 
         if not user_id:
             raise ValueError("user_id is required for send_notification action")
+        if int(user_id) != owner.id and not owner.is_admin:
+            raise ValueError("Workflow owner cannot notify this user")
 
         service.send_notification(
             user_id=int(user_id),
@@ -249,8 +307,9 @@ class WorkflowEngine:
         return {"sent": True, "user_id": user_id}
 
     @staticmethod
-    def _action_update_status(action: Dict, context: Dict) -> Dict:
+    def _action_update_status(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Update task/project status"""
+        owner = WorkflowEngine._rule_owner(rule)
         entity_type = action.get("entity_type")  # 'task' or 'project'
         entity_id = WorkflowEngine._resolve_template(action.get("entity_id"), context)
         status = action.get("status")
@@ -258,6 +317,7 @@ class WorkflowEngine:
         if entity_type == "task":
             task = Task.query.get(entity_id)
             if task:
+                WorkflowEngine._require_owner_can_edit_task(owner, task)
                 task.status = status
                 if not safe_commit("workflow_update_task_status", {"task_id": entity_id, "status": status}):
                     db.session.rollback()
@@ -266,6 +326,7 @@ class WorkflowEngine:
         elif entity_type == "project":
             project = Project.query.get(entity_id)
             if project:
+                WorkflowEngine._require_owner_can_edit_project(owner, project)
                 project.status = status
                 if not safe_commit("workflow_update_project_status", {"project_id": entity_id, "status": status}):
                     db.session.rollback()
@@ -275,14 +336,16 @@ class WorkflowEngine:
         raise ValueError(f"Entity not found: {entity_type} {entity_id}")
 
     @staticmethod
-    def _action_assign_task(action: Dict, context: Dict) -> Dict:
+    def _action_assign_task(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Assign task to user"""
+        owner = WorkflowEngine._rule_owner(rule)
         task_id = WorkflowEngine._resolve_template(action.get("task_id"), context)
         user_id = WorkflowEngine._resolve_template(action.get("user_id"), context)
 
         task = Task.query.get(task_id)
         if not task:
             raise ValueError(f"Task not found: {task_id}")
+        WorkflowEngine._require_owner_can_edit_task(owner, task)
 
         task.set_assignees([int(user_id)])
         if not safe_commit("workflow_assign_task", {"task_id": task_id, "user_id": user_id}):
@@ -292,14 +355,17 @@ class WorkflowEngine:
         return {"assigned": True, "task_id": task_id, "user_id": user_id}
 
     @staticmethod
-    def _action_create_task(action: Dict, context: Dict) -> Dict:
+    def _action_create_task(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Create a new task"""
+        owner = WorkflowEngine._rule_owner(rule)
         project_id = WorkflowEngine._resolve_template(action.get("project_id"), context)
         name = WorkflowEngine._resolve_template(action.get("name"), context)
         description = WorkflowEngine._resolve_template(action.get("description", ""), context)
 
         if not project_id or not name:
             raise ValueError("project_id and name are required for create_task action")
+        project = Project.query.get(int(project_id))
+        WorkflowEngine._require_owner_can_edit_project(owner, project)
 
         task = Task(
             project_id=int(project_id),
@@ -316,16 +382,20 @@ class WorkflowEngine:
         return {"created": True, "task_id": task.id}
 
     @staticmethod
-    def _action_update_project(action: Dict, context: Dict) -> Dict:
+    def _action_update_project(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Update project"""
+        owner = WorkflowEngine._rule_owner(rule)
         project_id = WorkflowEngine._resolve_template(action.get("project_id"), context)
         updates = action.get("updates", {})
 
         project = Project.query.get(project_id)
         if not project:
             raise ValueError(f"Project not found: {project_id}")
+        WorkflowEngine._require_owner_can_edit_project(owner, project)
 
         for key, value in updates.items():
+            if key not in WorkflowEngine.PROJECT_UPDATE_ALLOWLIST:
+                continue
             if hasattr(project, key):
                 resolved_value = WorkflowEngine._resolve_template(value, context)
                 setattr(project, key, resolved_value)
@@ -337,10 +407,12 @@ class WorkflowEngine:
         return {"updated": True, "project_id": project_id}
 
     @staticmethod
-    def _action_send_email(action: Dict, context: Dict) -> Dict:
+    def _action_send_email(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Send email"""
         from app.utils.email import send_template_email
 
+        owner = WorkflowEngine._rule_owner(rule)
+        WorkflowEngine._require_owner_can_use_context(owner, context)
         to = WorkflowEngine._resolve_template(action.get("to"), context)
         subject = WorkflowEngine._resolve_template(action.get("subject"), context)
         template = action.get("template")
@@ -354,11 +426,16 @@ class WorkflowEngine:
         return {"sent": True, "to": to}
 
     @staticmethod
-    def _action_webhook(action: Dict, context: Dict) -> Dict:
+    def _action_webhook(action: Dict, context: Dict, rule: WorkflowRule) -> Dict:
         """Trigger webhook"""
         import requests
 
         from app.utils.outbound_url import UnsafeOutboundURL, validate_outbound_url
+
+        owner = WorkflowEngine._rule_owner(rule)
+        WorkflowEngine._require_owner_can_use_context(owner, context)
+        if not owner.is_admin:
+            raise ValueError("Only admin workflow owners can trigger webhooks")
 
         url = action.get("url")
         method = action.get("method", "POST")

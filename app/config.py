@@ -148,6 +148,8 @@ class Config:
     OIDC_GROUPS_CLAIM = os.getenv("OIDC_GROUPS_CLAIM", "groups")
     OIDC_ADMIN_GROUP = os.getenv("OIDC_ADMIN_GROUP")  # optional
     OIDC_ADMIN_EMAILS = [e.strip().lower() for e in os.getenv("OIDC_ADMIN_EMAILS", "").split(",") if e.strip()]
+    # Optional: link an existing local account by verified IdP email. Default off.
+    SSO_LINK_BY_VERIFIED_EMAIL = os.getenv("SSO_LINK_BY_VERIFIED_EMAIL", "false").lower() == "true"
     OIDC_POST_LOGOUT_REDIRECT_URI = os.getenv("OIDC_POST_LOGOUT_REDIRECT_URI")
 
     # OIDC group -> RBAC Role name mapping (JSON object).
@@ -423,6 +425,8 @@ class Config:
     SAML_CLOCK_SKEW_SECONDS = int(os.getenv("SAML_CLOCK_SKEW_SECONDS", "120"))
     SAML_ADMIN_GROUP = os.getenv("SAML_ADMIN_GROUP", "").strip() or None
     SAML_ADMIN_EMAILS = [e.strip().lower() for e in os.getenv("SAML_ADMIN_EMAILS", "").split(",") if e.strip()]
+    # IdP-initiated SSO (unsolicited ACS responses). Default off; SP-initiated requires InResponseTo.
+    SAML_ALLOW_IDP_INITIATED = os.getenv("SAML_ALLOW_IDP_INITIATED", "false").lower() == "true"
 
     # Password reset
     PASSWORD_RESET_TOKEN_MAX_AGE_SECONDS = max(300, int(os.getenv("PASSWORD_RESET_TOKEN_MAX_AGE_SECONDS", "3600")))

@@ -9,6 +9,7 @@ from flask_login import current_user, login_required
 from app import db
 from app.models.time_off import CompanyHoliday, LeaveType, TimeOffRequest
 from app.services.workforce_governance_service import WorkforceGovernanceService
+from app.utils.spreadsheet_safe import csv_dict_writer, csv_writer, sanitize_workbook
 
 workforce_bp = Blueprint("workforce", __name__)
 
@@ -594,7 +595,7 @@ def payroll_export_csv():
     )
 
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
     writer.writerow(columns)
     for row in rows:
         writer.writerow([row.get(col, "") for col in columns])
@@ -655,6 +656,7 @@ def payroll_export_xlsx():
         ws.append([row.get(col, "") for col in columns])
 
     buf = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(buf)
     buf.seek(0)
     filename = f"payroll_export_{start.isoformat()}_{end.isoformat()}.xlsx"
@@ -697,7 +699,7 @@ def capacity_export_csv():
     rows = service.capacity_report(start_date=start, end_date=end, team_user_ids=team_user_ids)
 
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
     writer.writerow(
         [
             "user_id",
@@ -743,7 +745,7 @@ def locked_periods_export_csv():
     rows = service.locked_periods_report(start_date=start, end_date=end)
 
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
     writer.writerow(
         [
             "id",
@@ -797,7 +799,7 @@ def audit_events_export_csv():
     rows = service.compliance_audit_events(start_date=start, end_date=end, user_id=user_id)
 
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
     writer.writerow(
         [
             "id",
@@ -866,11 +868,11 @@ def _labor_compliance_csv_response(preset_id: str):
 
     output = io.StringIO()
     if rows:
-        writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
+        writer = csv_dict_writer(output, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
     else:
-        writer = csv.writer(output)
+        writer = csv_writer(output)
         writer.writerow(["message"])
         writer.writerow(["No records in range"])
 

@@ -51,6 +51,7 @@ from app.utils.posthog_funnels import (
 )
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
 from app.utils.timezone import convert_app_datetime_to_user
+from app.utils.spreadsheet_safe import csv_writer
 
 _project_service = ProjectService()
 
@@ -261,7 +262,7 @@ def export_projects():
 
     # Create CSV in memory
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
 
     # Write header
     writer.writerow(

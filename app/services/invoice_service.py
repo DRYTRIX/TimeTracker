@@ -109,10 +109,21 @@ class InvoiceService:
         if not project:
             return {"success": False, "message": "Invalid project", "error": "invalid_project"}
 
+        from app.models import User
+        from app.utils.scope_filter import user_can_access_client, user_can_access_project
+        from app.utils.time_entry_access import filter_time_entries_for_invoicing
+
+        caller = User.query.get(created_by)
+        if not caller or not user_can_access_project(caller, project_id):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+        if project.client_id and not user_can_access_client(caller, project.client_id):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+
         # Get time entries
         entries = TimeEntry.query.filter(
             TimeEntry.id.in_(time_entry_ids), TimeEntry.project_id == project_id, TimeEntry.billable == True
         ).all()
+        entries = filter_time_entries_for_invoicing(caller, entries)
 
         if not entries:
             return {"success": False, "message": "No billable time entries found", "error": "no_entries"}
@@ -1776,6 +1787,17 @@ class InvoiceService:
             TimeEntry.project_id == invoice.project_id,
             TimeEntry.billable == True,
         ).all()
+
+        from app.models import User
+        from app.utils.scope_filter import user_can_access_client, user_can_access_project
+        from app.utils.time_entry_access import filter_time_entries_for_invoicing
+
+        caller = User.query.get(user_id)
+        if invoice.project_id and (not caller or not user_can_access_project(caller, invoice.project_id)):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+        if invoice.client_id and caller and not user_can_access_client(caller, invoice.client_id):
+            return {"success": False, "message": "Permission denied", "error": "forbidden"}
+        entries = filter_time_entries_for_invoicing(caller, entries)
         if not entries:
             return {"success": False, "message": "No billable time entries found", "error": "no_entries"}
 

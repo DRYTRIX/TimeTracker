@@ -94,10 +94,16 @@ def create_deal():
         except Exception:
             return error_response("Invalid value", status_code=400)
     expected_close_date = _parse_date(data.get("expected_close_date"))
+    deal_client_id = data.get("client_id")
+    if deal_client_id:
+        from app.utils.scope_filter import user_can_access_client
+
+        if not user_can_access_client(g.api_user, int(deal_client_id)):
+            return forbidden_response("Access denied")
     deal = Deal(
         name=name,
         created_by=g.api_user.id,
-        client_id=data.get("client_id"),
+        client_id=deal_client_id,
         contact_id=data.get("contact_id"),
         lead_id=data.get("lead_id"),
         description=(data.get("description") or "").strip() or None,

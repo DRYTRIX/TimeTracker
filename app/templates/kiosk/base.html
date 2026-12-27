@@ -452,6 +452,7 @@
         window.toggleFullscreen = toggleFullscreen;
         window.switchToTab = switchToTab;
     </script>
+    <script src="{{ url_for('static', filename='js/escape-html.js') }}"></script>
     {% block extra_scripts %}{% endblock %}
 </body>
 </html>

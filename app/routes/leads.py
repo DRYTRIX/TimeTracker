@@ -252,6 +252,9 @@ def convert_to_client(lead_id):
         return redirect(url_for("leads.view_lead", lead_id=lead_id))
 
     if request.method == "POST":
+        if not current_user.is_admin and not current_user.has_permission("create_clients"):
+            flash(_("You do not have permission to create clients."), "error")
+            return redirect(url_for("leads.view_lead", lead_id=lead_id))
         try:
             # Create new client from lead
             from app.models import Client

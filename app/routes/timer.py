@@ -18,6 +18,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import safe_log
 from app.utils.posthog_funnels import track_onboarding_first_time_entry, track_onboarding_first_timer
 from app.utils.scope_filter import user_can_access_client, user_can_access_project
+from app.utils.spreadsheet_safe import csv_writer
 from app.utils.timezone import (
     parse_local_datetime,
     parse_user_local_datetime,
@@ -3273,7 +3274,7 @@ def export_time_entries_csv():
         settings = Settings.get_settings()
         delimiter = getattr(settings, "export_delimiter", ",") or ","
         output = io.StringIO()
-        writer = csv.writer(output, delimiter=delimiter)
+        writer = csv_writer(output, delimiter=delimiter)
 
         writer.writerow(
             [

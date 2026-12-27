@@ -49,6 +49,7 @@ from app.utils.backup import is_database_restore_in_progress
 from app.utils.db import safe_commit
 from app.utils.invoice_currency import sum_by_currency
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.spreadsheet_safe import csv_writer
 
 client_portal_bp = Blueprint("client_portal", __name__)
 
@@ -1698,7 +1699,7 @@ def _reports_csv_response(client, report_data, date_range_days):
     from flask import Response
 
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
     writer.writerow([_("Client Report"), client.name, _("Last %(days)s days") % {"days": date_range_days}])
     writer.writerow([])
     writer.writerow([_("Summary")])

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.25.1] - 2026-12-25
+
+### Security
+
+- Closed open authorization and IDOR reports: invoice SDI send, inventory API role checks, workflow actions, time-entry reassignment, invoicing from time entries, deal contacts, Peppol inbox, API comments, kiosk project lists, lead conversion, report builder lists, invoice pay, and quote comments.
+- Hardened the same class of gaps on invoice approval, invoice-unbilled, API project/client create, recurring invoices, expenses, mileage, quotes, kanban reads, report dropdowns, and kiosk inventory reads.
+- Quote, filter-chip, Gantt, search, mention, report, kiosk, purchase-order, and client-message XSS sinks now keep untrusted values as text.
+- CSV and Excel exports neutralize formula injection through shared helpers. Text that starts with `=`, `+`, `-`, `@`, tab, or CR is stored as text.
+- SSO account matching is issuer + subject only. Optional verified-email linking is behind `SSO_LINK_BY_VERIFIED_EMAIL` (default off) and never auto-links admin accounts.
+- SAML SP-initiated login binds ACS responses to the AuthnRequest ID. IdP-initiated login requires `SAML_ALLOW_IDP_INITIATED=true`. Consumed assertion IDs are tracked to block replay.
+- OIDC login requires a verified ID token, nonce on the fallback parse path, and matching `userinfo.sub`. SAML and OIDC logins use the same 2FA gate as local login.
+
 ### Added
 
 - **Receivables aging report** — Reports → Receivables Aging (`/reports/receivables-aging`) shows what each client still owes, per currency, split into not due, 1-30, 31-60, 61-90 and over 90 days past due, with CSV export. Amounts are net of payments and credits and include late fees; different currencies are never added together. Admins see all invoices, other users the ones they created.

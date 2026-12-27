@@ -76,6 +76,9 @@ def create_gateway():
 def pay_invoice(invoice_id):
     """Pay an invoice (staff)"""
     invoice = Invoice.query.get_or_404(invoice_id)
+    if not current_user.is_admin and invoice.created_by != current_user.id:
+        flash(_("You do not have permission to pay this invoice."), "error")
+        return redirect(url_for("invoices.list_invoices"))
     checkout = CheckoutService()
     gateway = checkout.get_checkout_gateway()
 

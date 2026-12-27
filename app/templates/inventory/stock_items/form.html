@@ -154,7 +154,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let suppliersHtml = '<option value="">{{ _("Select Supplier") }}</option>';
         suppliers.forEach(supplier => {
-            suppliersHtml += '<option value="' + supplier.id + '">' + supplier.code + ' - ' + supplier.name + '</option>';
+            const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
+            suppliersHtml += '<option value="' + esc(supplier.id) + '">' + esc(supplier.code) + ' - ' + esc(supplier.name) + '</option>';
         });
 
         row.innerHTML =

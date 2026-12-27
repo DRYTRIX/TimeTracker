@@ -104,7 +104,7 @@ async function updateTimerDisplay(useCache = false) {
             timerDisplay.innerHTML = `
                 <i class="fas fa-clock"></i>
                 <span id="timer-time" class="font-mono">${timeString}</span>
-                <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">${data.timer.project_name || ''}</span>
+                <span class="text-sm font-normal text-text-muted-light dark:text-text-muted-dark">${(window.escapeHtml || String)(data.timer.project_name || '')}</span>
             `;
 
             // Update timer controls section
@@ -114,8 +114,8 @@ async function updateTimerDisplay(useCache = false) {
                     <div class="bg-background-light dark:bg-gray-700 rounded-xl p-10 mb-6 text-center border-2 border-border-light dark:border-border-dark">
                         <p class="font-semibold text-xl mb-4 text-text-light dark:text-text-dark">Active Timer</p>
                         <p class="text-5xl font-bold text-primary mb-4 font-mono" id="timer-display">${timeString}</p>
-                        <p class="text-xl text-text-light dark:text-text-dark mb-2 font-medium">${data.timer.project_name || ''}</p>
-                        ${data.timer.task_name ? `<p class="text-text-muted-light dark:text-text-muted-dark">${data.timer.task_name}</p>` : ''}
+                        <p class="text-xl text-text-light dark:text-text-dark mb-2 font-medium">${(window.escapeHtml || String)(data.timer.project_name || '')}</p>
+                        ${data.timer.task_name ? `<p class="text-text-muted-light dark:text-text-muted-dark">${(window.escapeHtml || String)(data.timer.task_name)}</p>` : ''}
                     </div>
                     <button onclick="stopTimer()" class="btn btn-danger w-full py-4 text-lg font-semibold rounded-lg">
                         <i class="fas fa-stop mr-2"></i>
@@ -162,7 +162,7 @@ async function updateTimerDisplay(useCache = false) {
                         let projectOptions = '';
                         if (projects.length > 0) {
                             projectOptions = projects.map(p =>
-                                `<option value="${p.id}">${p.name}</option>`
+                                `<option value="${(window.escapeHtml || String)(p.id)}">${(window.escapeHtml || String)(p.name)}</option>`
                             ).join('');
                         } else {
                             projectOptions = '<option value="" disabled>No projects available</option>';

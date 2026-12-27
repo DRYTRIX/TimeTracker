@@ -248,7 +248,9 @@
                         {% set nav_active_budget = ep.startswith('budget_alerts.') %}
                         {% if is_module_enabled('invoices') %}
                         <li>{{ nav_sub(url_for('invoices.list_invoices'), _('Invoices'), nav_active_invoices and 'peppol_inbox' not in ep) }}</li>
+                        {% if current_user.is_admin or has_permission('manage_invoices') %}
                         <li>{{ nav_sub(url_for('invoices.peppol_inbox'), _('Peppol Inbox'), 'peppol_inbox' in ep) }}</li>
+                        {% endif %}
                         {% endif %}
                         {% if is_module_enabled('invoice_approvals') %}
                         <li>{{ nav_sub(url_for('invoice_approvals.list_approvals'), _('Invoice Approvals'), nav_active_invoice_approvals) }}</li>

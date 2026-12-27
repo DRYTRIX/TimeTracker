@@ -61,6 +61,7 @@ from app.models.time_entry_approval import ApprovalStatus, TimeEntryApproval
 from app.services.global_search_service import run_global_search
 from app.services.shared_report_service import SharedReportService
 from app.utils.api_auth import require_api_token
+from app.utils.api_permissions import require_inventory_api
 from app.utils.api_responses import (
     error_response,
     forbidden_response,
@@ -980,6 +981,11 @@ def list_kanban_columns():
         type: integer
     """
     project_id = request.args.get("project_id", type=int)
+    if project_id:
+        from app.utils.scope_filter import user_can_access_project
+
+        if not user_can_access_project(g.api_user, project_id):
+            return forbidden_response("Access denied")
     cols = KanbanColumn.get_all_columns(project_id=project_id)
     return jsonify({"columns": [c.to_dict() for c in cols]})
 
@@ -1395,13 +1401,22 @@ def list_comments():
         in: query
         type: integer
     """
+    from app.utils.scope_filter import user_can_access_project
+
     project_id = request.args.get("project_id", type=int)
     task_id = request.args.get("task_id", type=int)
     if not project_id and not task_id:
         return jsonify({"error": "project_id or task_id is required"}), 400
     if project_id:
+        if not user_can_access_project(g.api_user, project_id):
+            return forbidden_response("Access denied")
         comments = Comment.get_project_comments(project_id)
     else:
+        task = Task.query.get(task_id)
+        if not task:
+            return not_found_response("Task")
+        if task.project_id and not user_can_access_project(g.api_user, task.project_id):
+            return forbidden_response("Access denied")
         comments = Comment.get_task_comments(task_id)
     return jsonify({"comments": [c.to_dict() for c in comments]})
 
@@ -1422,6 +1437,17 @@ def create_comment():
         return jsonify({"error": "content is required"}), 400
     if (not project_id and not task_id) or (project_id and task_id):
         return jsonify({"error": "Provide either project_id or task_id"}), 400
+    from app.utils.scope_filter import user_can_access_project
+
+    if project_id:
+        if not user_can_access_project(g.api_user, int(project_id)):
+            return forbidden_response("Access denied")
+    else:
+        task = Task.query.get(task_id)
+        if not task:
+            return not_found_response("Task")
+        if task.project_id and not user_can_access_project(g.api_user, task.project_id):
+            return forbidden_response("Access denied")
     cmt = Comment(
         content=content, user_id=g.api_user.id, project_id=project_id, task_id=task_id, parent_id=data.get("parent_id")
     )
@@ -1530,6 +1556,12 @@ def create_quote():
 
     if not client_id or not title:
         return jsonify({"error": "client_id and title are required"}), 400
+    if not g.api_user.is_admin and not g.api_user.has_permission("create_quotes"):
+        return forbidden_response("You do not have permission to create quotes")
+    from app.utils.scope_filter import user_can_access_client
+
+    if not user_can_access_client(g.api_user, int(client_id)):
+        return forbidden_response("Access denied")
 
     # Parse valid_until if provided
     valid_until = None
@@ -2853,6 +2885,12 @@ def create_recurring_invoice():
     next_date = _parse_date(data.get("next_run_date"))
     if not next_date:
         return jsonify({"error": "Invalid next_run_date (YYYY-MM-DD)"}), 400
+    from app.utils.scope_filter import user_can_access_client, user_can_access_project
+
+    if not user_can_access_project(g.api_user, int(data["project_id"])) or not user_can_access_client(
+        g.api_user, int(data["client_id"])
+    ):
+        return forbidden_response("Access denied")
     start_date = _parse_date(data.get("start_date")) or next_date
     ri = RecurringInvoice(
         name=data["name"],
@@ -4024,7 +4062,8 @@ def list_webhook_events():
 
 
 @api_v1_bp.route("/inventory/items", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def list_stock_items_api():
     """List stock items"""
     search = request.args.get("search", "").strip()
@@ -4050,7 +4089,8 @@ def list_stock_items_api():
 
 
 @api_v1_bp.route("/inventory/items/<int:item_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_stock_item_api(item_id):
     """Get stock item details"""
     item = StockItem.query.get_or_404(item_id)
@@ -4058,7 +4098,8 @@ def get_stock_item_api(item_id):
 
 
 @api_v1_bp.route("/inventory/items", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_items")
 def create_stock_item_api():
     """Create a stock item"""
     from decimal import Decimal
@@ -4094,7 +4135,8 @@ def create_stock_item_api():
 
 
 @api_v1_bp.route("/inventory/items/<int:item_id>", methods=["PUT", "PATCH"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_items")
 def update_stock_item_api(item_id):
     """Update a stock item"""
     from decimal import Decimal
@@ -4134,7 +4176,8 @@ def update_stock_item_api(item_id):
 
 
 @api_v1_bp.route("/inventory/items/<int:item_id>", methods=["DELETE"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_items")
 def delete_stock_item_api(item_id):
     """Delete (deactivate) a stock item"""
     item = StockItem.query.get_or_404(item_id)
@@ -4151,7 +4194,8 @@ def delete_stock_item_api(item_id):
 
 
 @api_v1_bp.route("/inventory/items/<int:item_id>/availability", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_stock_levels")
 def get_stock_availability_api(item_id):
     """Get stock availability for an item across warehouses"""
     item = StockItem.query.get_or_404(item_id)
@@ -4181,7 +4225,8 @@ def get_stock_availability_api(item_id):
 
 
 @api_v1_bp.route("/inventory/warehouses", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def list_warehouses_api():
     """List warehouses"""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4201,7 +4246,8 @@ def list_warehouses_api():
 
 
 @api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_warehouse_api(warehouse_id):
     """Get a single warehouse"""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4213,7 +4259,8 @@ def get_warehouse_api(warehouse_id):
 
 
 @api_v1_bp.route("/inventory/warehouses", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_warehouses")
 def create_warehouse_api():
     """Create a warehouse"""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4252,7 +4299,8 @@ def create_warehouse_api():
 
 
 @api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["PUT", "PATCH"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_warehouses")
 def update_warehouse_api(warehouse_id):
     """Update a warehouse"""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4294,7 +4342,8 @@ def update_warehouse_api(warehouse_id):
 
 
 @api_v1_bp.route("/inventory/warehouses/<int:warehouse_id>", methods=["DELETE"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_warehouses")
 def delete_warehouse_api(warehouse_id):
     """Deactivate a warehouse (soft delete). Hard-delete only when empty and ?hard=true."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4331,7 +4380,8 @@ def delete_warehouse_api(warehouse_id):
 
 
 @api_v1_bp.route("/inventory/stock-levels", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_stock_levels")
 def get_stock_levels_api():
     """Get stock levels"""
     warehouse_id = request.args.get("warehouse_id", type=int)
@@ -4368,7 +4418,8 @@ def get_stock_levels_api():
 
 
 @api_v1_bp.route("/inventory/movements", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_stock_history")
 def list_stock_movements_api():
     """List stock movements with optional filters and pagination."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4401,7 +4452,8 @@ def list_stock_movements_api():
 
 
 @api_v1_bp.route("/inventory/movements", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_movements")
 def create_stock_movement_api():
     """Create a stock movement with optional devaluation support for return/waste movements"""
     from decimal import Decimal, InvalidOperation
@@ -4652,7 +4704,8 @@ def create_stock_movement_api():
 
 
 @api_v1_bp.route("/inventory/transfers", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_stock_history")
 def list_transfers_api():
     """List stock transfers (grouped by reference_id) with optional date filter and pagination."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4733,7 +4786,8 @@ def list_transfers_api():
 
 
 @api_v1_bp.route("/inventory/transfers", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("transfer_stock")
 def create_transfer_api():
     """Create a stock transfer between warehouses."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4841,7 +4895,8 @@ def create_transfer_api():
 
 
 @api_v1_bp.route("/inventory/transfers/<int:reference_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_stock_history")
 def get_transfer_api(reference_id):
     """Get a single transfer by reference_id (returns the pair of movements)."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4880,7 +4935,8 @@ def get_transfer_api(reference_id):
 
 
 @api_v1_bp.route("/inventory/reports/valuation", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory_reports")
 def get_inventory_valuation_report_api():
     """Get stock valuation report. Optional filters: warehouse_id, category, currency_code."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4902,7 +4958,8 @@ def get_inventory_valuation_report_api():
 
 
 @api_v1_bp.route("/inventory/reports/movement-history", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory_reports")
 def get_inventory_movement_history_report_api():
     """Get movement history report with optional filters and pagination."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4934,7 +4991,8 @@ def get_inventory_movement_history_report_api():
 
 
 @api_v1_bp.route("/inventory/reports/turnover", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory_reports")
 def get_inventory_turnover_report_api():
     """Get inventory turnover report. Optional filters: start_date, end_date, item_id."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4965,7 +5023,8 @@ def get_inventory_turnover_report_api():
 
 
 @api_v1_bp.route("/inventory/reports/low-stock", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory_reports")
 def get_inventory_low_stock_report_api():
     """Get low-stock report (items below reorder point). Optional filter: warehouse_id."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -4984,7 +5043,8 @@ def get_inventory_low_stock_report_api():
 
 
 @api_v1_bp.route("/inventory/suppliers", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def list_suppliers_api():
     """List suppliers"""
     from sqlalchemy import or_
@@ -5010,7 +5070,8 @@ def list_suppliers_api():
 
 
 @api_v1_bp.route("/inventory/suppliers/<int:supplier_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_supplier_api(supplier_id):
     """Get supplier details"""
     from app.models import Supplier
@@ -5020,7 +5081,8 @@ def get_supplier_api(supplier_id):
 
 
 @api_v1_bp.route("/inventory/suppliers", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_suppliers")
 def create_supplier_api():
     """Create a supplier"""
     from app.models import Supplier
@@ -5059,7 +5121,8 @@ def create_supplier_api():
 
 
 @api_v1_bp.route("/inventory/suppliers/<int:supplier_id>", methods=["PUT", "PATCH"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_suppliers")
 def update_supplier_api(supplier_id):
     """Update a supplier"""
     from app.models import Supplier
@@ -5101,7 +5164,8 @@ def update_supplier_api(supplier_id):
 
 
 @api_v1_bp.route("/inventory/suppliers/<int:supplier_id>", methods=["DELETE"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_suppliers")
 def delete_supplier_api(supplier_id):
     """Delete (deactivate) a supplier"""
     from app.models import Supplier
@@ -5120,7 +5184,8 @@ def delete_supplier_api(supplier_id):
 
 
 @api_v1_bp.route("/inventory/suppliers/<int:supplier_id>/stock-items", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_supplier_stock_items_api(supplier_id):
     """Get stock items from a supplier"""
     from app.models import Supplier, SupplierStockItem
@@ -5145,7 +5210,8 @@ def get_supplier_stock_items_api(supplier_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def list_purchase_orders_api():
     """List purchase orders"""
     from sqlalchemy import or_
@@ -5170,7 +5236,8 @@ def list_purchase_orders_api():
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_purchase_order_api(po_id):
     """Get purchase order details"""
     from app.models import PurchaseOrder
@@ -5180,7 +5247,8 @@ def get_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def create_purchase_order_api():
     """Create a purchase order"""
     from app.models import PurchaseOrder, PurchaseOrderItem, Supplier
@@ -5293,7 +5361,8 @@ def create_purchase_order_api():
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>", methods=["PUT", "PATCH"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def update_purchase_order_api(po_id):
     """Update a purchase order (only if status is 'draft')"""
     from datetime import datetime
@@ -5384,7 +5453,8 @@ def update_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>", methods=["DELETE"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def delete_purchase_order_api(po_id):
     """Delete (cancel) a purchase order (only if status is 'draft')"""
     from app.models import PurchaseOrder
@@ -5418,7 +5488,8 @@ def delete_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/receive", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def receive_purchase_order_api(po_id):
     """Receive a purchase order into a warehouse and optionally post project cost."""
     from datetime import datetime
@@ -5471,7 +5542,8 @@ def receive_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/send", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def send_purchase_order_api(po_id):
     """Mark a draft purchase order as sent."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5493,7 +5565,8 @@ def send_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/cancel", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def cancel_purchase_order_api(po_id):
     """Cancel a purchase order that has not been received."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5515,7 +5588,8 @@ def cancel_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/pdf", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def purchase_order_pdf_api(po_id):
     """Download purchase order PDF."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5537,7 +5611,8 @@ def purchase_order_pdf_api(po_id):
 
 
 @api_v1_bp.route("/inventory/purchase-orders/<int:po_id>/email", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_purchase_orders")
 def email_purchase_order_api(po_id):
     """Email the purchase order PDF to the supplier (or override recipient)."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5577,7 +5652,8 @@ def email_purchase_order_api(po_id):
 
 
 @api_v1_bp.route("/inventory/reservations", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def list_reservations_api():
     """List stock reservations with optional status filter."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5607,7 +5683,8 @@ def list_reservations_api():
 
 
 @api_v1_bp.route("/inventory/reservations/<int:reservation_id>", methods=["GET"])
-@require_api_token(("read:inventory", "read:projects"))
+@require_api_token("read:inventory")
+@require_inventory_api("view_inventory")
 def get_reservation_api(reservation_id):
     """Get a single stock reservation."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5619,7 +5696,8 @@ def get_reservation_api(reservation_id):
 
 
 @api_v1_bp.route("/inventory/reservations/<int:reservation_id>/fulfill", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_reservations")
 def fulfill_reservation_api(reservation_id):
     """Fulfill a reserved stock reservation."""
     blocked = _require_module_enabled_for_api("inventory")
@@ -5642,7 +5720,8 @@ def fulfill_reservation_api(reservation_id):
 
 
 @api_v1_bp.route("/inventory/reservations/<int:reservation_id>/cancel", methods=["POST"])
-@require_api_token(("write:inventory", "write:projects"))
+@require_api_token("write:inventory")
+@require_inventory_api("manage_stock_reservations")
 def cancel_reservation_api(reservation_id):
     """Cancel a stock reservation and release reserved quantity."""
     blocked = _require_module_enabled_for_api("inventory")

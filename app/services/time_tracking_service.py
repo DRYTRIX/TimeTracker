@@ -220,6 +220,12 @@ class TimeTrackingService:
                     "error": "task_not_allowed",
                 }
 
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(user_id, project_id=project_id, client_id=client_id)
+        if denied:
+            return denied
+
         # Validate time entry requirements (task, description)
         settings = Settings.get_settings()
         err = validate_time_entry_requirements(
@@ -558,6 +564,12 @@ class TimeTrackingService:
 
             project.touch_last_used()
 
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(user_id, project_id=project_id, client_id=client_id)
+        if denied:
+            return denied
+
         # Validate client if provided
         client = None
         if client_id:
@@ -833,6 +845,11 @@ class TimeTrackingService:
             project = self.project_repo.get_by_id(project_id)
             if not project:
                 return {"success": False, "message": "Invalid project", "error": "invalid_project"}
+            from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+            denied = deny_if_cannot_assign_time_entry(user_id, project_id=project_id, is_admin=is_admin)
+            if denied:
+                return denied
             entry.project_id = project_id
             # Clear client_id when setting project_id
             entry.client_id = None
@@ -845,6 +862,11 @@ class TimeTrackingService:
             client = client_repo.get_by_id(client_id)
             if not client:
                 return {"success": False, "message": "Invalid client", "error": "invalid_client"}
+            from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+            denied = deny_if_cannot_assign_time_entry(user_id, client_id=client_id, is_admin=is_admin)
+            if denied:
+                return denied
             entry.client_id = client_id
             # Clear project_id and task_id when setting client_id
             entry.project_id = None

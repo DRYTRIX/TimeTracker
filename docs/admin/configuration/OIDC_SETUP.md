@@ -7,6 +7,7 @@ This guide explains how to enable Single Sign-On (SSO) with OpenID Connect for T
 - Set `AUTH_METHOD=oidc` (SSO only), `AUTH_METHOD=both` (SSO + local password), or `AUTH_METHOD=all` (local + SSO + LDAP; LDAP is documented separately).
 - Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI`.
 - Optional: Configure admin mapping via `OIDC_ADMIN_GROUP` or `OIDC_ADMIN_EMAILS`.
+- SSO accounts are matched by issuer + subject only. Optional verified-email linking is off unless `SSO_LINK_BY_VERIFIED_EMAIL=true`.
 - Restart the app. The login page will show an “Sign in with SSO” button when enabled.
 
 ### Prerequisites
@@ -48,6 +49,10 @@ OIDC_GROUPS_CLAIM=groups
 
 # Optional admin mapping
 OIDC_ADMIN_GROUP=timetracker-admins      # If your IdP issues a groups claim
+
+# Optional: link an existing local user when the IdP asserts a verified email.
+# Default is false. Username matching is never used. Admin accounts are never auto-linked.
+# SSO_LINK_BY_VERIFIED_EMAIL=false
 OIDC_ADMIN_EMAILS=alice@company.com,bob@company.com
 
 # Optional: RP-Initiated Logout (set only if your provider supports end_session_endpoint)
@@ -102,8 +107,13 @@ Also ensure the standard app settings are configured (database, secret key, etc.
 ### 4) Behavior and Mapping
 
 - When a user completes SSO:
-  - We parse ID token and/or fetch userinfo to get `preferred_username`, `name`, `email` and optional `groups`.
+  - Login requires a verified ID token. Userinfo is supplementary; `userinfo.sub` must match the ID token.
+  - We read `preferred_username`, `name`, `email` and optional `groups` from the verified token (and matching userinfo).
+  - Existing accounts are matched only by `oidc_issuer` + `oidc_sub` (or generic external issuer + subject).
+  - Optional verified-email linking (`SSO_LINK_BY_VERIFIED_EMAIL=true`) requires `email_verified`, refuses accounts already bound to another identity, and never auto-links admin / super-admin accounts.
+  - Username matching is not used. A linked user's email is not overwritten from an unverified or mismatched IdP claim.
   - We upsert a local user record with `username`, `full_name`, `email`, and store OIDC linkage in `oidc_issuer` + `oidc_sub`.
+  - SSO logins use the same 2FA / admin-2FA gate as local login.
   - If `ALLOW_SELF_REGISTER=true` (default), unknown users are created on first login; otherwise they’re blocked.
   - Admin role can be granted if user’s groups contains `OIDC_ADMIN_GROUP` or if user’s email is in `OIDC_ADMIN_EMAILS`.
 

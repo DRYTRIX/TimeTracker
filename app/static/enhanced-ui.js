@@ -326,10 +326,11 @@ class LiveSearch {
         if (results.length === 0) {
             this.resultsDropdown.innerHTML = '<div class="p-4 text-center text-gray-500">No results found</div>';
         } else {
+            const esc = window.escapeHtml || function (v) { return String(v == null ? '' : v); };
             this.resultsDropdown.innerHTML = results.map(result => `
-                <a href="${result.url}" class="search-result-item block">
-                    <div class="font-medium text-gray-900 dark:text-gray-100">${result.title}</div>
-                    ${result.subtitle ? `<div class="text-sm text-gray-500">${result.subtitle}</div>` : ''}
+                <a href="${esc(result.url)}" class="search-result-item block">
+                    <div class="font-medium text-gray-900 dark:text-gray-100">${esc(result.title)}</div>
+                    ${result.subtitle ? `<div class="text-sm text-gray-500">${esc(result.subtitle)}</div>` : ''}
                 </a>
             `).join('');
         }
@@ -491,13 +492,20 @@ class FilterManager {
         this.activeFilters.forEach((filter, key) => {
             const chip = document.createElement('span');
             chip.className = 'inline-flex items-center px-3 py-1 rounded-full text-sm bg-primary/10 dark:bg-primary/20 text-primary border border-primary/20 dark:border-primary/30';
-            chip.innerHTML = `
-                <span class="font-medium">${filter.label}:</span>
-                <span class="ml-1">${filter.value}</span>
-                <button type="button" class="ml-2 hover:text-red-600 transition-colors" data-remove-filter="${key}">
-                    <i class="fas fa-times"></i>
-                </button>
-            `;
+            const labelEl = document.createElement('span');
+            labelEl.className = 'font-medium';
+            labelEl.textContent = String(filter.label || '') + ':';
+            const valueEl = document.createElement('span');
+            valueEl.className = 'ml-1';
+            valueEl.textContent = String(filter.value || '');
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'ml-2 hover:text-red-600 transition-colors';
+            removeBtn.setAttribute('data-remove-filter', key);
+            removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+            chip.appendChild(labelEl);
+            chip.appendChild(valueEl);
+            chip.appendChild(removeBtn);
             this.chipsContainer.appendChild(chip);
         });
 

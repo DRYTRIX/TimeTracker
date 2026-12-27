@@ -19,6 +19,20 @@ from app.utils.permissions import admin_or_permission_required
 kiosk_bp = Blueprint("kiosk", __name__)
 
 
+def _kiosk_can_view_inventory():
+    return bool(
+        getattr(current_user, "is_admin", False)
+        or current_user.has_permission("view_inventory")
+        or current_user.has_permission("view_stock_levels")
+    )
+
+
+def _require_kiosk_inventory():
+    if _kiosk_can_view_inventory():
+        return None
+    return jsonify({"error": "Permission denied"}), 403
+
+
 @kiosk_bp.route("/kiosk")
 @login_required
 @module_enabled("kiosk")
@@ -45,24 +59,25 @@ def kiosk_dashboard():
     # Get default warehouse (from session or first active)
     # Note: WarehouseRepository doesn't exist yet, using direct query for now
     default_warehouse = None
-    default_warehouse_id = session.get("kiosk_default_warehouse_id")
-    if default_warehouse_id:
-        default_warehouse = Warehouse.query.get(default_warehouse_id)
+    warehouses = []
+    if _kiosk_can_view_inventory():
+        default_warehouse_id = session.get("kiosk_default_warehouse_id")
+        if default_warehouse_id:
+            default_warehouse = Warehouse.query.get(default_warehouse_id)
 
-    if not default_warehouse:
-        default_warehouse = Warehouse.query.filter_by(is_active=True).first()
+        if not default_warehouse:
+            default_warehouse = Warehouse.query.filter_by(is_active=True).first()
 
-    # Get active warehouses
-    warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
+        # Get active warehouses
+        warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
 
-    # Get active projects for timer (use service for consistency)
-    project_service = ProjectService()
-    active_projects_result = project_service.list_projects(status="active", page=1, per_page=1000)
-    active_projects = active_projects_result.get("projects", [])
+    from app.utils.scope_filter import get_active_projects_for_user
+
+    active_projects = get_active_projects_for_user(current_user)
 
     # Get recent items (last 10 used by this user - stored in session)
     recent_items = []
-    recent_item_ids = session.get("kiosk_recent_items", [])
+    recent_item_ids = session.get("kiosk_recent_items", []) if _kiosk_can_view_inventory() else []
     if recent_item_ids:
         try:
             recent_items = StockItem.query.filter(
@@ -195,6 +210,9 @@ def kiosk_logout():
 @module_enabled("kiosk")
 def barcode_lookup():
     """Look up stock item by barcode or SKU"""
+    denied = _require_kiosk_inventory()
+    if denied:
+        return denied
     data = request.get_json() or {}
     barcode = data.get("barcode", "").strip()
 
@@ -624,6 +642,9 @@ def kiosk_timer_status():
 @module_enabled("kiosk")
 def kiosk_warehouses():
     """Get list of active warehouses"""
+    denied = _require_kiosk_inventory()
+    if denied:
+        return denied
     warehouses = Warehouse.query.filter_by(is_active=True).order_by(Warehouse.code).all()
 
     return jsonify({"warehouses": [{"id": w.id, "name": w.name, "code": w.code} for w in warehouses]})
@@ -641,12 +662,9 @@ def kiosk_projects():
 
         # Query projects with client relationship eager loaded
         # Note: Client model uses backref='client_obj', not 'client'
-        projects = (
-            Project.query.options(joinedload(Project.client_obj))
-            .filter_by(status="active")
-            .order_by(Project.name)
-            .all()
-        )
+        from app.utils.scope_filter import get_active_projects_for_user
+
+        projects = get_active_projects_for_user(current_user)
 
         projects_data = []
         for p in projects:

@@ -9,6 +9,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from app.utils.invoice_currency import single_currency_totals, sum_by_currency
+from app.utils.spreadsheet_safe import sanitize_workbook
 from app.utils.timezone import convert_app_datetime_to_user
 
 logger = logging.getLogger(__name__)
@@ -213,6 +214,7 @@ def create_time_entries_excel(entries, filename_prefix="timetracker_export", col
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -328,6 +330,7 @@ def create_project_report_excel(projects_data, start_date, end_date):
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -405,6 +408,7 @@ def create_invoice_excel(invoice, items):
 
     # Save
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -546,6 +550,7 @@ def create_invoices_list_excel(invoices):
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 
@@ -670,6 +675,7 @@ def create_payments_list_excel(payments):
 
     # Save to BytesIO
     output = io.BytesIO()
+    sanitize_workbook(wb)
     wb.save(output)
     output.seek(0)
 

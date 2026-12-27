@@ -55,6 +55,7 @@ from app.utils.posthog_funnels import (
 )
 from app.utils.prepaid_hours import PrepaidHoursAllocator
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
+from app.utils.spreadsheet_safe import csv_writer
 
 invoices_bp = Blueprint("invoices", __name__)
 logger = logging.getLogger(__name__)
@@ -2152,7 +2153,7 @@ def export_invoice_csv(invoice_id):
 
     # Create CSV output
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
 
     # Write header
     writer.writerow(["Invoice Number", invoice.invoice_number])
@@ -2741,6 +2742,12 @@ def send_invoice_sdi_route(invoice_id):
     if not current_user.is_admin and invoice.created_by != current_user.id:
         return jsonify({"error": "Permission denied"}), 403
 
+    from app.utils.sdi_send import invoice_already_sent_via_sdi, sdi_resend_requested
+
+    payload = request.get_json(silent=True) or {}
+    if invoice_already_sent_via_sdi(invoice) and not sdi_resend_requested(payload, request.args) and request.form.get("resend") != "true":
+        return jsonify({"error": "Invoice was already sent via SDI", "error_code": "sdi_already_sent"}), 409
+
     try:
         from app.services import SdiService
 
@@ -3149,11 +3156,30 @@ def get_invoice_image_base64(invoice_id, image_id):
         return jsonify({"error": "Error serving image file"}), 500
 
 
+def _can_manage_peppol_inbox():
+    return bool(getattr(current_user, "is_admin", False) or current_user.has_permission("manage_invoices"))
+
+
+def _require_peppol_inbox_access():
+    """Same rule as poll: admin or manage_invoices, and the inbox feature must be on."""
+    if not _can_manage_peppol_inbox():
+        flash(_("You do not have permission to view the Peppol inbox."), "error")
+        return redirect(url_for("invoices.list_invoices"))
+    settings = Settings.get_settings()
+    if not bool(getattr(settings, "peppol_inbox_enabled", False)):
+        flash(_("Peppol inbox is not enabled."), "error")
+        return redirect(url_for("invoices.list_invoices"))
+    return None
+
+
 @invoices_bp.route("/invoices/peppol-inbox")
 @login_required
 @module_enabled("invoices")
 def peppol_inbox():
     """List inbound Peppol documents received via the bridge inbox."""
+    denied = _require_peppol_inbox_access()
+    if denied:
+        return denied
     status = (request.args.get("status") or "").strip().lower()
     query = PeppolInboundDocument.query.order_by(PeppolInboundDocument.created_at.desc())
     if status in {"new", "acknowledged", "error"}:
@@ -3170,6 +3196,9 @@ def peppol_inbox():
 @login_required
 @module_enabled("invoices")
 def peppol_inbox_detail(doc_id: int):
+    denied = _require_peppol_inbox_access()
+    if denied:
+        return denied
     doc = PeppolInboundDocument.query.get_or_404(doc_id)
     return render_template("invoices/peppol_inbox_detail.html", document=doc)
 
@@ -3178,6 +3207,9 @@ def peppol_inbox_detail(doc_id: int):
 @login_required
 @module_enabled("invoices")
 def peppol_inbox_download_ubl(doc_id: int):
+    denied = _require_peppol_inbox_access()
+    if denied:
+        return denied
     doc = PeppolInboundDocument.query.get_or_404(doc_id)
     if not doc.ubl_xml:
         flash(_("No UBL XML is stored for this document."), "error")
@@ -3193,9 +3225,9 @@ def peppol_inbox_download_ubl(doc_id: int):
 @module_enabled("invoices")
 def peppol_inbox_poll_now():
     """Manually trigger an inbox poll (admins / invoice managers)."""
-    if not (getattr(current_user, "is_admin", False) or current_user.has_permission("manage_invoices")):
-        flash(_("You do not have permission to poll the Peppol inbox."), "error")
-        return redirect(url_for("invoices.peppol_inbox"))
+    denied = _require_peppol_inbox_access()
+    if denied:
+        return denied
     try:
         from app.services.peppol_inbound_service import PeppolInboundService
 

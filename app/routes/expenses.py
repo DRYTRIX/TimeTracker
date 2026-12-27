@@ -27,6 +27,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_file_remove
 from app.utils.module_helpers import module_enabled
 from app.utils.ocr import get_suggested_expense_data, is_ocr_available, scan_receipt
+from app.utils.spreadsheet_safe import csv_writer
 
 expenses_bp = Blueprint("expenses", __name__)
 
@@ -366,6 +367,15 @@ def create_expense():
                 flash(_("Selected project does not match the locked client."), "error")
                 return redirect(url_for("expenses.create_expense"))
 
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=project_id, client_id=client_id, is_admin=current_user.is_admin
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.create_expense"))
+
         # Parse payment date if provided
         payment_date_obj = None
         if payment_date:
@@ -640,8 +650,18 @@ def edit_expense(expense_id):
         expense.expense_date = expense_date_obj
 
         # Optional fields
-        expense.project_id = request.form.get("project_id", type=int)
-        expense.client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        next_project_id = request.form.get("project_id", type=int)
+        next_client_id = enforce_locked_client_id(request.form.get("client_id", type=int))
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(
+            current_user.id, project_id=next_project_id, client_id=next_client_id, is_admin=current_user.is_admin
+        )
+        if denied:
+            flash(_("You do not have access to the selected project or client."), "error")
+            return redirect(url_for("expenses.edit_expense", expense_id=expense_id))
+        expense.project_id = next_project_id
+        expense.client_id = next_client_id
         expense.payment_method = request.form.get("payment_method", "").strip()
         expense.vendor = request.form.get("vendor", "").strip()
         expense.receipt_number = request.form.get("receipt_number", "").strip()
@@ -1168,7 +1188,7 @@ def export_expenses():
 
     # Create CSV
     output = io.StringIO()
-    writer = csv.writer(output)
+    writer = csv_writer(output)
 
     # Write header
     writer.writerow(

@@ -14,6 +14,7 @@ from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
+from app.utils.spreadsheet_safe import csv_writer
 
 per_diem_bp = Blueprint("per_diem", __name__)
 
@@ -167,7 +168,7 @@ def export_per_diem_csv():
     settings = Settings.get_settings()
     delimiter = getattr(settings, "export_delimiter", ",") or ","
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=delimiter)
+    writer = csv_writer(output, delimiter=delimiter)
 
     writer.writerow(
         [

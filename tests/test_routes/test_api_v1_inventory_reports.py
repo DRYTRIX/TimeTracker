@@ -8,16 +8,18 @@ from decimal import Decimal
 
 from app import db
 from app.models import ApiToken, StockItem, StockMovement, Warehouse, WarehouseStock
+from tests.conftest import grant_permissions
 
 
 @pytest.fixture
 def api_token(db_session, test_user):
-    """Create an API token with read:projects (used for inventory reports)."""
+    """Create an API token with read:inventory for inventory reports."""
+    grant_permissions(test_user, "view_inventory", "view_inventory_reports")
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Inventory Reports Test Token",
         description="For inventory report API tests",
-        scopes="read:projects",
+        scopes="read:inventory",
     )
     db.session.add(token)
     db.session.commit()
@@ -60,6 +62,7 @@ class TestInventoryScopes:
 
     def test_read_inventory_only_can_access_inventory(self, client, db_session, test_user):
         """Token with only read:inventory can GET inventory endpoints."""
+        grant_permissions(test_user, "view_inventory", "view_inventory_reports")
         token, plain = ApiToken.create_token(user_id=test_user.id, name="Inv Only", scopes="read:inventory")
         db.session.add(token)
         db.session.commit()
@@ -74,10 +77,28 @@ class TestInventoryScopes:
         response = client.get("/api/v1/projects", headers=_auth_headers(plain))
         assert response.status_code == 403
 
-    def test_read_projects_still_grants_inventory(self, client, api_token):
-        """Token with only read:projects can still GET inventory (backward compatibility)."""
-        response = client.get("/api/v1/inventory/reports/valuation", headers=_auth_headers(api_token))
-        assert response.status_code == 200
+    def test_read_projects_does_not_grant_inventory(self, client, db_session, test_user):
+        """Token with only read:projects cannot GET inventory."""
+        token, plain = ApiToken.create_token(user_id=test_user.id, name="Projects Only", scopes="read:projects")
+        db.session.add(token)
+        db.session.commit()
+        response = client.get("/api/v1/inventory/reports/valuation", headers=_auth_headers(plain))
+        assert response.status_code == 403
+
+    def test_viewer_cannot_mutate_inventory(self, client, db_session, test_user):
+        """A viewer token/role cannot write inventory even with write:inventory."""
+        grant_permissions(test_user, "view_inventory")
+        token, plain = ApiToken.create_token(
+            user_id=test_user.id, name="Inv Write No Role", scopes="read:inventory,write:inventory"
+        )
+        db.session.add(token)
+        db.session.commit()
+        response = client.post(
+            "/api/v1/inventory/items",
+            headers={**_auth_headers(plain), "Content-Type": "application/json"},
+            json={"sku": "NOPE-1", "name": "Denied Item"},
+        )
+        assert response.status_code == 403
 
 
 class TestValuationReportAPI:

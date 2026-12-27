@@ -120,6 +120,7 @@ def get_accessible_project_and_client_ids_for_user(user_id: int) -> Tuple[Set[in
 
     time_entry_repo = TimeEntryRepository()
     user_project_ids = set(time_entry_repo.get_distinct_project_ids_for_user(user_id))
+    from app.models import User
     from app.services.task_service import task_assigned_to_user_clause
 
     task_project_rows = (
@@ -131,6 +132,12 @@ def get_accessible_project_and_client_ids_for_user(user_id: int) -> Tuple[Set[in
     )
     task_project_ids = {r[0] for r in task_project_rows}
     all_accessible_project_ids = user_project_ids | task_project_ids
+    # Time entries alone are not proof of access: keep only projects the user may already see.
+    user = User.query.get(user_id)
+    allowed = get_allowed_project_ids(user) if user else []
+    if allowed is not None:
+        allowed_set = set(allowed)
+        all_accessible_project_ids &= allowed_set
     if not all_accessible_project_ids:
         return set(), set()
     client_rows = (

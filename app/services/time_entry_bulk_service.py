@@ -80,6 +80,11 @@ def apply_bulk_time_entry_actions(
         project = Project.query.get(project_id)
         if project is None:
             return {"success": False, "error": "Project not found", "http_status": 404}
+        from app.utils.time_entry_access import deny_if_cannot_assign_time_entry
+
+        denied = deny_if_cannot_assign_time_entry(user_id, project_id=project.id, is_admin=is_admin)
+        if denied:
+            return {"success": False, "error": "Access denied", "http_status": 403}
 
     task: Optional[Task] = None
     clear_task = False

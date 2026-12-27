@@ -48,8 +48,8 @@
         wrap.className = 'flex ' + (m.sender_type === 'team' ? 'justify-end' : 'justify-start');
         wrap.innerHTML = '<div class="max-w-[80%] rounded-xl px-4 py-2 ' +
           (m.sender_type === 'team' ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-800') +
-          '"><div class="text-xs opacity-75 mb-1">' + (m.sender_name || m.sender_type) +
-          '</div><div class="text-sm whitespace-pre-wrap"></div></div>';
+          '"><div class="text-xs opacity-75 mb-1"></div><div class="text-sm whitespace-pre-wrap"></div></div>';
+        wrap.querySelector('.text-xs').textContent = m.sender_name || m.sender_type;
         wrap.querySelector('.text-sm').textContent = m.body;
         list.appendChild(wrap);
         list.scrollTop = list.scrollHeight;

@@ -1,6 +1,6 @@
 # Inventory REST API
 
-Inventory endpoints live under `/api/v1/inventory/*`. They require the **inventory** module to be enabled and accept either `read:inventory` / `write:inventory` or the legacy `read:projects` / `write:projects` scopes.
+Inventory endpoints live under `/api/v1/inventory/*`. They require the **inventory** module, `read:inventory` / `write:inventory`, and the matching role permission used by the web UI.
 
 Full reference: [docs/api/REST_API.md](../api/REST_API.md) (Inventory section). Scope notes: [docs/api/API_TOKEN_SCOPES.md](../api/API_TOKEN_SCOPES.md).
 

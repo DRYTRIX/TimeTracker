@@ -12,16 +12,26 @@ from flask import url_for
 
 from app import db
 from app.models import ApiToken, StockItem, StockLot, StockMovement, User, Warehouse, WarehouseStock
+from tests.conftest import grant_permissions
 
 
 @pytest.fixture
 def api_token(db_session, test_user):
-    """Create an API token with write:projects (used for inventory movements)."""
+    """Create an API token with inventory write scopes and manage permissions."""
+    grant_permissions(
+        test_user,
+        "view_inventory",
+        "view_stock_levels",
+        "view_stock_history",
+        "manage_stock_movements",
+        "manage_stock_items",
+        "manage_warehouses",
+    )
     token, plain_token = ApiToken.create_token(
         user_id=test_user.id,
         name="Inventory Test Token",
         description="For inventory API tests",
-        scopes="read:projects,write:projects",
+        scopes="read:inventory,write:inventory",
     )
     db.session.add(token)
     db.session.commit()
