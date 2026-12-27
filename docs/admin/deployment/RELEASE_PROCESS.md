@@ -9,8 +9,8 @@
 3. Review the opened PR (`Release vX.Y.Z` from `rc/vX.Y.Z` → `main`).
 4. Wait for **`ci-pass`**, then merge.
 5. **Finalize Release** (automatic on merge):
-   - Tags `vX.Y.Z` (triggers **CD - Release Build**)
-   - Back-merges `main` → `develop`
+   - Tags `vX.Y.Z` and starts **CD - Release Build**
+   - Back-merges `main` → `develop`, or opens a PR for it when the token may not push to `develop`
    - Deletes the `rc` branch
 6. Watch **CD - Release Build** publish Docker images (GHCR + Docker Hub), desktop/mobile/extension artifacts, and GitHub Release notes from `CHANGELOG.md`.
 
@@ -21,7 +21,7 @@
 | `RELEASE_PAT` | Fine-grained PAT with `contents` + `pull_requests` so tag/PR events trigger other workflows |
 | `APP_ID` + `APP_PRIVATE_KEY` | Alternative to `RELEASE_PAT` (GitHub App installation token) |
 
-`GITHUB_TOKEN` alone will create the tag/PR but **will not** trigger `cd-release.yml`. Prefer `RELEASE_PAT` or the App.
+Neither is required. With `GITHUB_TOKEN` alone, Finalize Release starts `cd-release.yml` itself, but CI does not run by itself on the PRs the workflows open (rc and back-merge): close and reopen them to start it.
 
 ## Version bumps
 
