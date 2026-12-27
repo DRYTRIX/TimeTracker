@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Links, the active menu item and other blue text are readable in dark mode.
 - The sign-in card is centred in the window again.
 - iPhones and iPads get a proper home-screen icon from the kiosk, client portal and setup pages.
+- **Budget cost trend showed steady spending as a fall** — "Change" on a project's budget page compared the running week with a first week cut off by the 90-day window, so 200 on every working day read as -75% on a Monday. The change and the trend now compare whole weeks only (whole days or months in the API). The chart, the average and the weeks listed are calculated as before, but "today" is now the date in the time zone from Settings. With fewer than two whole weeks the page shows "N/A" and `/api/budget/cost-trends/<project_id>` returns `null` instead of 0.
 
 ## [5.25.1] - 2026-12-25
 

@@ -176,7 +176,7 @@
             {{ _('Average') }}: {{ cost_trends.average_cost_per_period|format_currency }}
         </span>
         <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400">
-            {{ _('Change') }}: {{ "%.1f"|format(cost_trends.trend_percentage) }}%
+            {{ _('Change') }}: {% if cost_trends.trend_percentage is not none %}{{ "%.1f"|format(cost_trends.trend_percentage) }}%{% else %}{{ _('N/A') }}{% endif %}
         </span>
     </div>
     <div class="chart-container" style="position: relative; height: 300px;">
