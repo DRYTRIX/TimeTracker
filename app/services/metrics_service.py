@@ -22,7 +22,12 @@ class MetricsService:
         user_id: Optional[int] = None,
         is_admin: bool = True,
     ) -> List[Dict[str, Any]]:
-        """Revenue minus labor and direct costs per project."""
+        """Revenue minus labor and direct costs per project.
+
+        Non-admins get their own figures only: their time, expenses and costs, and
+        payments on invoices they created.
+        """
+        own_only = not is_admin
         entry_q = db.session.query(
             TimeEntry.project_id.label("project_id"),
             func.sum(TimeEntry.duration_seconds).label("seconds"),
@@ -31,7 +36,7 @@ class MetricsService:
             TimeEntry.start_time >= start_date,
             TimeEntry.start_time <= end_date,
         )
-        if not is_admin and user_id:
+        if own_only:
             entry_q = entry_q.filter(TimeEntry.user_id == user_id)
         entry_q = entry_q.group_by(TimeEntry.project_id)
 
@@ -50,6 +55,8 @@ class MetricsService:
             .filter(Expense.expense_date >= start_date, Expense.expense_date <= end_date)
             .group_by(Expense.project_id)
         )
+        if own_only:
+            expense_q = expense_q.filter(Expense.user_id == user_id)
         expenses_by_project = {
             row.project_id: Decimal(str(row.total or 0)) for row in expense_q.all() if row.project_id
         }
@@ -59,6 +66,8 @@ class MetricsService:
             .filter(ProjectCost.cost_date >= start_date, ProjectCost.cost_date <= end_date)
             .group_by(ProjectCost.project_id)
         )
+        if own_only:
+            cost_q = cost_q.filter(ProjectCost.user_id == user_id)
         costs_by_project = {row.project_id: Decimal(str(row.total or 0)) for row in cost_q.all() if row.project_id}
 
         payment_q = (
@@ -67,6 +76,8 @@ class MetricsService:
             .filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date)
             .group_by(Invoice.project_id)
         )
+        if own_only:
+            payment_q = payment_q.filter(Invoice.created_by == user_id)
         revenue_by_project = {row.project_id: Decimal(str(row.total or 0)) for row in payment_q.all() if row.project_id}
 
         project_ids = set(labor_by_project) | set(expenses_by_project) | set(costs_by_project) | set(revenue_by_project)
