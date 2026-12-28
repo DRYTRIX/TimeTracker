@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import requests
 from sqlalchemy.orm import joinedload
@@ -147,6 +148,21 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "xindu": {
+        "base_url": "https://xindu.xyz/v1",
+        "requires_key": True,
+        "default_model": "deepseek-v3.2",
+        "suggested_models": [
+            "deepseek-v3.2",
+            "gpt-5.4",
+            "gpt-5.4-mini",
+            "claude-sonnet-4-6",
+            "claude-opus-4-6",
+            "gemini-2.5-pro",
+            "gemini-2.5-flash",
+        ],
+        "chat_path": "/v1/chat/completions",
+    },
     # Routed in-process through the LiteLLM SDK instead of a raw HTTP POST, so the model string
     # picks the upstream (e.g. "bedrock/...", "vertex_ai/...", "azure/..."). The base URL is optional
     # and only needed to point at a LiteLLM proxy; the API key falls back to provider env vars.
@@ -184,6 +200,52 @@ HOSTED_PROVIDERS = {name for name, preset in PROVIDER_PRESETS.items() if preset.
 # Providers called through an SDK rather than the OpenAI-compatible HTTP path; base URL is optional.
 SDK_PROVIDERS = {name for name, preset in PROVIDER_PRESETS.items() if preset.get("sdk")}
 ROUTING_STRATEGIES = {"cost", "quality", "balanced"}
+
+
+def _normalize_api_key(raw_key: Any) -> str:
+    """Strip CR/LF, surrounding whitespace, and any leading 'Bearer' auth scheme prefix."""
+    if raw_key is None:
+        return ""
+    cleaned = re.sub(r"[\r\n]+", "", str(raw_key)).strip()
+    cleaned = re.sub(r"^(?:bearer(?:\s+|$))+", "", cleaned, flags=re.IGNORECASE).strip()
+    return cleaned
+
+
+def _has_error_envelope(data: Dict[str, Any]) -> bool:
+    """Return True when an HTTP-200 payload carries a top-level error envelope without valid choices."""
+    choices = data.get("choices")
+    if isinstance(choices, list) and len(choices) > 0:
+        return False
+    err = data.get("error")
+    return err not in (None, False, "", {})
+
+
+def _extract_choice_content(data: Dict[str, Any]) -> str:
+    """Extract assistant text safely across string content and multimodal block lists."""
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    first_choice = choices[0]
+    if not isinstance(first_choice, dict):
+        return ""
+    message = first_choice.get("message")
+    if not isinstance(message, dict):
+        return ""
+    raw_content = message.get("content")
+    if isinstance(raw_content, str) and raw_content:
+        return raw_content
+    if isinstance(raw_content, list):
+        parts: List[str] = []
+        for item in raw_content:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict) and isinstance(item.get("text"), str):
+                parts.append(item["text"])
+        joined = "".join(parts)
+        if joined:
+            return joined
+    # Reasoning fields are the model's private working, not its answer, so they are never shown as one.
+    return ""
 
 
 class AIServiceError(Exception):
@@ -231,11 +293,16 @@ class AIProviderConfig:
     def chat_completions_url(self) -> str:
         preset = PROVIDER_PRESETS.get(self.provider) or PROVIDER_PRESETS["openai_compatible"]
         path = preset.get("chat_path") or "/v1/chat/completions"
-        base = (self.base_url or "").rstrip("/")
+        base = (self.base_url or "").strip().rstrip("/")
         if not base:
             raise AIServiceError("AI helper is not fully configured.", "ai_not_configured", 400)
-        # Avoid doubling /v1 when the stored base URL already includes it.
-        if path.startswith("/v1/") and base.endswith("/v1"):
+        parsed = urlsplit(base)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+            raise AIServiceError("AI helper base URL must use http or https.", "ai_not_configured", 400)
+        # Avoid doubling /chat/completions or /v1 when the stored base URL already includes them.
+        if base.lower().endswith("/chat/completions") and path.lower().endswith("/chat/completions"):
+            return base
+        if path.startswith("/v1/") and base.lower().endswith("/v1"):
             path = path[len("/v1") :]
         return f"{base}{path}"
 
@@ -254,9 +321,9 @@ class LLMService:
         if not self.config.enabled:
             raise AIServiceError("AI helper is disabled.", "ai_disabled", 503)
         provider = self.config.provider
-        if not self.config.model or (not self.config.base_url and provider not in SDK_PROVIDERS):
+        if not self.config.model or (not (self.config.base_url or "").strip() and provider not in SDK_PROVIDERS):
             raise AIServiceError("AI helper is not fully configured.", "ai_not_configured", 400)
-        if provider in HOSTED_PROVIDERS and not self.config.api_key:
+        if provider in HOSTED_PROVIDERS and not _normalize_api_key(self.config.api_key):
             raise AIServiceError("Hosted AI provider requires an API key.", "ai_missing_api_key", 400)
 
     def test_connection(self) -> Dict[str, Any]:
@@ -453,13 +520,14 @@ class LLMService:
             return self._litellm_completion(messages, max_tokens)
         url = self.config.chat_completions_url()
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
-        if self.config.provider in HOSTED_PROVIDERS and self.config.api_key:
-            headers["Authorization"] = f"Bearer {self.config.api_key}"
+        clean_api_key = _normalize_api_key(self.config.api_key)
+        if self.config.provider in HOSTED_PROVIDERS and clean_api_key:
+            headers["Authorization"] = f"Bearer {clean_api_key}"
         if self.config.provider == "orcarouter" and self.config.routing_strategy in ROUTING_STRATEGIES:
             headers["x-routing-strategy"] = self.config.routing_strategy
         if self.config.provider == "trustedrouter":
             headers["X-Title"] = "TimeTracker"
-        if self.config.provider == "anthropic" and self.config.api_key:
+        if self.config.provider == "anthropic" and clean_api_key:
             # Anthropic OpenAI-compatible gateways often still want the Anthropic version header.
             headers.setdefault("anthropic-version", "2023-06-01")
         payload = {
@@ -482,10 +550,12 @@ class LLMService:
         except (ValueError, requests.RequestException) as exc:
             raise AIServiceError("AI provider returned an invalid response.", "ai_invalid_response", 502) from exc
 
-        choices = data.get("choices") or []
-        content = ""
-        if choices:
-            content = ((choices[0] or {}).get("message") or {}).get("content") or ""
+        if not isinstance(data, dict):
+            raise AIServiceError("AI provider returned an invalid response.", "ai_invalid_response", 502)
+        if _has_error_envelope(data):
+            raise AIServiceError("AI provider rejected the request.", "ai_provider_error", 502)
+
+        content = _extract_choice_content(data)
         return {"content": content, "raw": data}
 
     def _litellm_completion(self, messages: List[Dict[str, str]], max_tokens: int) -> Dict[str, Any]:
@@ -508,8 +578,9 @@ class LLMService:
             "drop_params": True,
         }
         # Blank key or base URL: let LiteLLM use the provider's own env vars (OPENAI_API_KEY, AWS_*, ...).
-        if self.config.api_key:
-            kwargs["api_key"] = self.config.api_key
+        clean_api_key = _normalize_api_key(self.config.api_key)
+        if clean_api_key:
+            kwargs["api_key"] = clean_api_key
         if self.config.base_url:
             kwargs["api_base"] = self.config.base_url
 
@@ -525,10 +596,7 @@ class LLMService:
             raise AIServiceError("AI provider rejected the request.", "ai_provider_error", status) from exc
 
         data = response.model_dump() if hasattr(response, "model_dump") else dict(response)
-        choices = data.get("choices") or []
-        content = ""
-        if choices:
-            content = ((choices[0] or {}).get("message") or {}).get("content") or ""
+        content = _extract_choice_content(data)
         return {"content": content, "raw": data}
 
     def _build_messages(

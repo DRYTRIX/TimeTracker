@@ -514,20 +514,24 @@ class Settings(db.Model):
 
         preset = PROVIDER_PRESETS.get(provider) or {}
         stored_base = (getattr(self, "ai_base_url", "") or "").strip()
+        env_provider = (cfg("AI_PROVIDER", "ollama") or "ollama").strip().lower()
+        if env_provider == "custom":
+            env_provider = "openai_compatible"
+        env_matches_provider = env_provider == provider
         env_base = (cfg("AI_BASE_URL", "") or "").strip()
         # SDK providers (LiteLLM) route by model string and treat a blank base URL as "call the upstream
-        # directly", so they must not inherit the Ollama fallbacks, nor AI_BASE_URL / AI_MODEL when those
-        # describe a different env-configured provider.
+        # directly", so they must not inherit the Ollama fallbacks. Named presets that define their own
+        # base_url / default_model must likewise not inherit AI_BASE_URL / AI_MODEL from a different
+        # env-configured provider (such as the default AI_PROVIDER=ollama / AI_MODEL=llama3.1 in .env).
         sdk_provider = bool(preset.get("sdk"))
-        ignore_env = sdk_provider and (cfg("AI_PROVIDER", "") or "").strip().lower() != provider
-        if ignore_env:
+        if not env_matches_provider and (sdk_provider or preset.get("base_url")):
             env_base = ""
         default_base = "" if sdk_provider else "http://127.0.0.1:11434"
         base_url = stored_base or env_base or (preset.get("base_url") or default_base)
 
         stored_model = (getattr(self, "ai_model", "") or "").strip()
         env_model = (cfg("AI_MODEL", "") or "").strip()
-        if ignore_env:
+        if not env_matches_provider and (sdk_provider or preset.get("default_model")):
             env_model = ""
         default_model = "" if sdk_provider else "llama3.1"
         model = stored_model or env_model or (preset.get("default_model") or default_model)
