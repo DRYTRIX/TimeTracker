@@ -86,6 +86,7 @@ def test_rejecting_an_expense_frees_the_budget_on_the_page(admin_authenticated_c
 
     client.post(f"/expenses/{expense_id}/reject", data={"rejection_reason": "Not agreed"})
 
+    db.session.expire_all()
     assert db.session.get(Expense, expense_id).status == "rejected"
     assert _page(client, project_id) == ("60.0%", ["Healthy"])
 
