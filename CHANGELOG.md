@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
 - **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
 
 ## [5.25.2] - 2026-12-28
