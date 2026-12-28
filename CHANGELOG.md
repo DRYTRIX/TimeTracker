@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
+- **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
+
+## [5.25.2] - 2026-12-28
+
 ### Security
 
 - Payment totals on the Reports page and in the payment analytics include only payments on invoices the user created, as on the payments list. Until now they covered every project the user had logged time on, and counted a payment once per time entry. The payment method filter lists only methods from the user's own payments.
@@ -14,9 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
-- **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
 - **Budget cost trend showed steady spending as a fall** — "Change" on a project's budget page compared the running week with a first week cut off by the 90-day window, so 200 on every working day read as -75% on a Monday. The change and the trend now compare whole weeks only (whole days or months in the API). The chart, the average and the weeks listed are calculated as before, but "today" is now the date in the time zone from Settings. With fewer than two whole weeks the page shows "N/A" and `/api/budget/cost-trends/<project_id>` returns `null` instead of 0.
+- The iOS app builds again; it now needs iOS 15 or newer.
+- Desktop: updated the bundled `semver` 7 dependency to 7.8.6 to resolve a reported vulnerability.
+
+### Added
+
+- The About page shows "Made in Belgium by DryTrix" with a link.
 
 ## [5.25.1] - 2026-12-27
 
