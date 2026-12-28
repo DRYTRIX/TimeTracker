@@ -26,7 +26,7 @@ class ProjectHealthService:
         extra_costs = float(project.total_costs or 0)
         expenses_total = float(
             db.session.query(func.coalesce(func.sum(Expense.amount + func.coalesce(Expense.tax_amount, 0)), 0))
-            .filter(Expense.project_id == project.id)
+            .filter(Expense.project_id == project.id, Expense.status != "rejected")
             .scalar()
             or 0
         )

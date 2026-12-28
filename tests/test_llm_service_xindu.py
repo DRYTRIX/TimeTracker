@@ -148,7 +148,7 @@ def test_non_object_json_payload_raises_invalid_response(monkeypatch, malformed_
     assert exc.value.status_code == 502
 
 
-def test_structured_content_blocks_and_reasoning_content_fallback(monkeypatch):
+def test_structured_content_blocks_are_joined_and_reasoning_is_not_the_answer(monkeypatch):
     post = Mock()
     post.return_value.json.return_value = {
         "choices": [
@@ -166,6 +166,6 @@ def test_structured_content_blocks_and_reasoning_content_fallback(monkeypatch):
     assert LLMService(_xindu()).test_connection()["reply"] == "TimeTracker connected."
 
     post.return_value.json.return_value = {
-        "choices": [{"message": {"content": None, "reasoning_content": "  Confirmed via reasoning.  "}}]
+        "choices": [{"message": {"content": None, "reasoning_content": "  Let me think.  "}}]
     }
-    assert LLMService(_xindu()).test_connection()["reply"] == "Confirmed via reasoning."
+    assert LLMService(_xindu()).test_connection()["reply"] == ""

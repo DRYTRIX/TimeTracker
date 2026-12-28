@@ -221,7 +221,7 @@ def _has_error_envelope(data: Dict[str, Any]) -> bool:
 
 
 def _extract_choice_content(data: Dict[str, Any]) -> str:
-    """Extract assistant text safely across string content, multimodal block lists, and reasoning fields."""
+    """Extract assistant text safely across string content and multimodal block lists."""
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices:
         return ""
@@ -244,10 +244,7 @@ def _extract_choice_content(data: Dict[str, Any]) -> str:
         joined = "".join(parts)
         if joined:
             return joined
-    for fallback_field in ("reasoning_content", "reasoning"):
-        fallback_val = message.get(fallback_field)
-        if isinstance(fallback_val, str) and fallback_val:
-            return fallback_val
+    # Reasoning fields are the model's private working, not its answer, so they are never shown as one.
     return ""
 
 

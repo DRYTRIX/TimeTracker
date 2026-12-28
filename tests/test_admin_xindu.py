@@ -89,3 +89,13 @@ def test_switch_to_or_from_xindu_keeps_the_stored_key(admin_authenticated_client
         saved = Settings.get_settings().get_ai_config(include_secrets=True)
         assert saved["provider"] == old, "the provider switch is refused"
         assert saved["api_key"] == "stored-key", "the stored key is neither moved nor dropped"
+
+
+@pytest.mark.integration
+def test_blank_model_keeps_following_the_env_model_of_the_same_provider(admin_authenticated_client, app):
+    app.config.update(AI_PROVIDER="xindu", AI_BASE_URL="", AI_MODEL="gpt-5.4")
+    form = {"ai_provider": "xindu", "ai_model": "", "ai_api_key": "xindu-key", "timezone": "UTC"}
+    assert admin_authenticated_client.post("/admin/settings", data=form).status_code == 302
+
+    with app.app_context():
+        assert Settings.get_settings().get_ai_config()["model"] == "gpt-5.4"
