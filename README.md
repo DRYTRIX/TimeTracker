@@ -34,7 +34,7 @@ docker compose -f docker-compose.nas.yml up -d
 # open http://localhost:8080 — first login creates the admin
 ```
 
-**Latest release: v5.25.1** — see [CHANGELOG.md](CHANGELOG.md).
+**Latest release: v5.25.2** — see [CHANGELOG.md](CHANGELOG.md).
 
 ### First 5 minutes
 
@@ -749,3 +749,16 @@ If TimeTracker saves you money, **[a star on GitHub](https://github.com/drytrix/
 Built with care for the time-tracking community
 
 </div>
+
+---
+
+<p align="center">
+  <a href="https://drytrix.com/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=timetracker">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://drytrix.com/assets/images/drytrix-logo-dark.svg?v=2">
+      <img src="https://drytrix.com/assets/images/drytrix-logo.svg?v=2" alt="DryTrix" height="32">
+    </picture>
+  </a>
+  <br>
+  <sub>Made in Belgium by <a href="https://drytrix.com/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=timetracker">DryTrix</a>: free, open-source software.</sub>
+</p>

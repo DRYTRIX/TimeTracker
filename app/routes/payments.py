@@ -99,8 +99,10 @@ def list_payments():
     }
 
     # Get unique payment methods for filter dropdown
-    payment_methods = db.session.query(Payment.method).distinct().filter(Payment.method.isnot(None)).all()
-    payment_methods = [method[0] for method in payment_methods]
+    methods_query = db.session.query(Payment.method).distinct().filter(Payment.method.isnot(None))
+    if not current_user.is_admin:
+        methods_query = methods_query.join(Invoice).filter(Invoice.created_by == current_user.id)
+    payment_methods = [method[0] for method in methods_query.all()]
 
     # Track event
     track_event(

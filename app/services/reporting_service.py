@@ -134,9 +134,8 @@ class ReportingService:
         ).filter(Payment.payment_date >= datetime.utcnow() - timedelta(days=30), Payment.status == "completed")
 
         if not is_admin and user_id:
-            payment_query = (
-                payment_query.join(Invoice).join(Project).join(TimeEntry).filter(TimeEntry.user_id == user_id)
-            )
+            # Same rule as the payments list: only payments on invoices the user created
+            payment_query = payment_query.join(Invoice).filter(Invoice.created_by == user_id)
 
         payment_result = payment_query.first()
 

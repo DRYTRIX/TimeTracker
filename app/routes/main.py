@@ -422,15 +422,15 @@ def dashboard():
     from app.utils.module_helpers import is_module_enabled
 
     if is_module_enabled("invoices") and (current_user.is_admin or current_user.has_permission("create_invoices")):
-        overdue_rows = (
-            Invoice.query.filter(
-                Invoice.status.in_(["sent", "issued", "overdue"]),
-                Invoice.due_date < today_date,
-                Invoice.payment_status.in_(["unpaid", "partially_paid"]),
-            )
-            .order_by(Invoice.due_date.asc())
-            .all()
+        overdue_query = Invoice.query.filter(
+            Invoice.status.in_(["sent", "issued", "overdue"]),
+            Invoice.due_date < today_date,
+            Invoice.payment_status.in_(["unpaid", "partially_paid"]),
         )
+        if not current_user.is_admin:
+            # Same rule as the invoice list this banner links to
+            overdue_query = overdue_query.filter(Invoice.created_by == current_user.id)
+        overdue_rows = overdue_query.order_by(Invoice.due_date.asc()).all()
         # Amounts in different currencies are never added together.
         overdue_totals = {}
         overdue_count = 0

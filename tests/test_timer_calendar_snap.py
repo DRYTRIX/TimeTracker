@@ -182,6 +182,8 @@ def test_timer_calendar_agenda_labels_follow_user_language(
     with catalog_path.open(encoding="utf-8") as source, compiled_path.open("wb") as target:
         write_mo(target, read_po(source))
     monkeypatch.setattr(app.extensions["babel"], "translation_directories", [str(tmp_path)])
+    # An earlier test may have cached an empty German catalog in this process.
+    monkeypatch.setattr(app.extensions["babel"].instance.domain_instance, "cache", {})
 
     with app.app_context():
         user.preferred_language = language

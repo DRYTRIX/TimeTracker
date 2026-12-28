@@ -71,17 +71,45 @@ def update_package_lock(path: Path, version: str) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def merge_changelog_sections(target: str, source: str) -> str:
+    """Add the entries of source to target, under the same ### headings."""
+    for part in re.split(r"^(?=### )", source.strip("\n"), flags=re.M):
+        if not part.strip():
+            continue
+        heading, _, entries = part.partition("\n")
+        heading, entries = heading.strip(), entries.strip("\n")
+        if not heading.startswith("### "):
+            raise SystemExit("CHANGELOG.md: Unreleased entries must be under a '### ' heading")
+        if not entries.strip():
+            continue
+        existing = re.search(rf"^{re.escape(heading)}[ \t]*\n+", target, re.M)
+        if existing:
+            target = f"{target[: existing.end()]}{entries}\n{target[existing.end() :]}"
+        else:
+            target = f"{target.rstrip()}\n\n{heading}\n\n{entries}\n\n"
+    return target
+
+
 def promote_changelog(version: str, release_date: str | None = None) -> None:
     path = ROOT / "CHANGELOG.md"
     text = path.read_text(encoding="utf-8")
     day = release_date or date.today().isoformat()
-    # Already promoted?
-    if re.search(rf"^## \[{re.escape(version)}\]", text, re.M):
-        return
-    replacement = f"## [Unreleased]\n\n## [{version}] - {day}"
-    new, n = re.subn(r"^## \[Unreleased\]\s*$", replacement, text, count=1, flags=re.M)
-    if n == 0:
+    unreleased = re.search(r"^## \[Unreleased\][ \t]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+    if not unreleased:
         raise SystemExit("CHANGELOG.md: could not find '## [Unreleased]' heading")
+    section = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+    if section:
+        # The section was started before the release: add what came in since.
+        if not unreleased.group(1).strip():
+            return
+        merged = merge_changelog_sections(section.group(1), unreleased.group(1))
+        new = (
+            f"{text[: unreleased.start()]}## [Unreleased]\n\n"
+            f"{text[unreleased.end() : section.start()]}## [{version}] - {day}\n{merged}{text[section.end() :]}"
+        )
+    else:
+        heading = f"## [Unreleased]\n\n## [{version}] - {day}\n"
+        new = text[: unreleased.start()] + heading + text[unreleased.start(1) :]
     path.write_text(new, encoding="utf-8")
 
 
