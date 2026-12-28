@@ -5,7 +5,7 @@ Service for inventory reports and analytics.
 from collections import defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from sqlalchemy import and_, func
 from sqlalchemy.orm import joinedload
@@ -229,7 +229,8 @@ class InventoryReportService:
         if item_id:
             query = query.filter(StockMovement.stock_item_id == item_id)
 
-        movements = query.all()
+        movements = query.options(joinedload(StockMovement.stock_item)).all()
+        average_stock = self.get_average_stock({m.stock_item_id for m in movements}, start_date, end_date)
 
         # Aggregate by item
         item_turnover: Dict[int, Dict[str, Any]] = {}
@@ -242,15 +243,12 @@ class InventoryReportService:
                 if not item:
                     continue
 
-                # Get average stock level during period
-                avg_stock = self._calculate_average_stock(item_id, start_date, end_date)
-
                 item_turnover[item_id] = {
                     "item_id": item_id,
                     "sku": item.sku,
                     "name": item.name,
                     "quantity_sold": Decimal("0"),
-                    "avg_stock": avg_stock,
+                    "avg_stock": average_stock[item_id],
                     "turnover_rate": Decimal("0"),
                     "days_on_hand": Decimal("0"),
                 }
@@ -279,33 +277,50 @@ class InventoryReportService:
             "items": list(item_turnover.values()),
         }
 
-    def _calculate_average_stock(self, item_id: int, start_date: datetime, end_date: datetime) -> Decimal:
-        """Calculate average stock level for an item during a period."""
-        # Get stock levels at start and end
-        start_stock = self._get_stock_at_date(item_id, start_date)
-        end_stock = self._get_stock_at_date(item_id, end_date)
+    def get_average_stock(
+        self, item_ids: Iterable[int], start_date: datetime, end_date: datetime
+    ) -> Dict[int, Decimal]:
+        """
+        Average stock per item over all warehouses, each level weighted by how long it lasted in the period.
 
-        # Simple average (can be enhanced with more data points)
-        return (start_stock + end_stock) / 2
+        Only the current stock is stored, so the stock at the start is the current stock minus everything that moved
+        since. From there each movement sets the next level. Time that has not happened yet is not counted. A level
+        below zero, possible when stock and movements do not match, counts as 0.
+        """
+        item_ids = list(item_ids)
+        if not item_ids:
+            return {}
 
-    def _get_stock_at_date(self, item_id: int, date: datetime) -> Decimal:
-        """Get stock level for an item at a specific date."""
-        # Get the most recent movement before or at the date
-        movement = (
-            StockMovement.query.filter(StockMovement.stock_item_id == item_id, StockMovement.moved_at <= date)
-            .order_by(StockMovement.moved_at.desc())
-            .first()
+        on_hand = dict(
+            db.session.query(WarehouseStock.stock_item_id, func.sum(WarehouseStock.quantity_on_hand))
+            .filter(WarehouseStock.stock_item_id.in_(item_ids))
+            .group_by(WarehouseStock.stock_item_id)
+            .all()
         )
+        moved = defaultdict(list)
+        for item_id, moved_at, quantity in (
+            db.session.query(StockMovement.stock_item_id, StockMovement.moved_at, StockMovement.quantity)
+            .filter(StockMovement.stock_item_id.in_(item_ids), StockMovement.moved_at >= start_date)
+            .order_by(StockMovement.moved_at)
+        ):
+            moved[item_id].append((moved_at, Decimal(str(quantity))))
 
-        if movement:
-            # Get stock after this movement
-            # This is simplified - in reality, we'd need to track historical stock levels
-            stock = WarehouseStock.query.filter_by(stock_item_id=item_id).first()
-            return stock.quantity_on_hand if stock else Decimal("0")
-
-        # No movements, get current stock
-        stock = WarehouseStock.query.filter_by(stock_item_id=item_id).first()
-        return stock.quantity_on_hand if stock else Decimal("0")
+        zero = Decimal("0")
+        end = min(end_date, datetime.utcnow())
+        averages = {}
+        for item_id in item_ids:
+            level = Decimal(str(on_hand.get(item_id) or 0)) - sum((quantity for _at, quantity in moved[item_id]), zero)
+            since, total = start_date, zero
+            for moved_at, quantity in moved[item_id]:
+                if moved_at > end:
+                    break
+                total += max(level, zero) * Decimal(str((moved_at - since).total_seconds()))
+                level += quantity
+                since = moved_at
+            total += max(level, zero) * Decimal(str((end - since).total_seconds()))
+            length = Decimal(str((end - start_date).total_seconds()))
+            averages[item_id] = total / length if length > 0 else max(level, zero)
+        return averages
 
     def get_movement_history(
         self,

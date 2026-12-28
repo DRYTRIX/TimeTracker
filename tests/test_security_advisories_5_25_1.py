@@ -629,3 +629,176 @@ def test_edit_form_keeps_a_project_the_owner_may_no_longer_see(client, app):
     db.session.commit()
     _login(client, user)
     assert b"Kept Proj" in client.get(f"/expenses/{row.id}/edit").data
+
+
+@pytest.fixture
+def shared_project_payments(app):
+    """One project with an admin's payment and the worker's own; three of the worker's entries on it."""
+    from app.models import Payment
+
+    _enable_modules("analytics", "reports", "payments")
+    admin, worker = _make_user("pay_admin", admin=True), _make_user("pay_worker")
+    customer = Client(name="Payment client")
+    db.session.add(customer)
+    db.session.flush()
+    project = Project(name="Shared", client_id=customer.id)
+    db.session.add(project)
+    db.session.flush()
+    today = datetime.now().date()
+    for creator, amount, fee, method in ((admin, 1000, 30, "paypal"), (worker, 5000, 150, "cash")):
+        invoice = Invoice(
+            invoice_number=f"PAY-{creator.username}",
+            project_id=project.id,
+            client_name=customer.name,
+            client_id=customer.id,
+            due_date=today,
+            created_by=creator.id,
+        )
+        db.session.add(invoice)
+        db.session.flush()
+        db.session.add(
+            Payment(
+                invoice_id=invoice.id,
+                amount=amount,
+                gateway_fee=fee,
+                net_amount=amount - fee,
+                payment_date=today,
+                method=method,
+                status="completed",
+            )
+        )
+    start = datetime.now() - timedelta(days=1)
+    for hours in range(3):
+        db.session.add(
+            TimeEntry(
+                user_id=worker.id,
+                project_id=project.id,
+                start_time=start - timedelta(hours=hours + 1),
+                end_time=start - timedelta(hours=hours),
+                duration_seconds=3600,
+            )
+        )
+    db.session.commit()
+    return admin, worker
+
+
+def test_reports_summary_counts_only_own_invoice_payments(shared_project_payments):
+    from app.services import ReportingService
+
+    admin, worker = shared_project_payments
+    own = ReportingService().get_reports_summary(user_id=worker.id, is_admin=False)["summary"]
+    assert (own["total_payments"], own["payment_count"], own["payment_fees"]) == (5000, 1, 150)
+    everything = ReportingService().get_reports_summary(user_id=admin.id, is_admin=True)["summary"]
+    assert (everything["total_payments"], everything["payment_count"]) == (6000, 2)
+
+
+def test_payment_analytics_count_only_own_invoice_payments(client, shared_project_payments):
+    _, worker = shared_project_payments
+    _login(client, worker)
+
+    def get(name):
+        response = client.get(f"/api/analytics/{name}")
+        assert response.status_code == 200, name
+        return response.get_json()
+
+    comparison = get("summary-with-comparison")
+    assert (comparison["total_payments"], comparison["payment_count"]) == (5000, 1)
+    assert sum(get("payments-over-time")["datasets"][0]["data"]) == 5000
+    by_status = get("payments-by-status")
+    assert (by_status["count_dataset"]["data"], by_status["amount_dataset"]["data"]) == ([1], [5000])
+    by_method = get("payments-by-method")
+    assert (by_method["labels"], by_method["datasets"][0]["data"]) == (["Cash"], [5000])
+    summary = get("payment-summary")
+    assert (summary["total_amount"], summary["payment_count"], summary["completed_amount"]) == (5000, 1, 5000)
+    assert get("revenue-vs-payments")["actual_payments"] == 5000
+
+
+def test_payment_method_filter_lists_only_own_methods(client, shared_project_payments):
+    from flask import template_rendered
+
+    _, worker = shared_project_payments
+    _login(client, worker)
+    seen = []
+
+    def record(sender, template, context, **extra):
+        if template.name == "payments/list.html":
+            seen.append(context["payment_methods"])
+
+    with template_rendered.connected_to(record, client.application):
+        assert client.get("/payments").status_code == 200
+    assert seen == [["cash"]]
+
+
+def test_profitability_shows_non_admins_only_their_own_figures(client, shared_project_payments):
+    from app.models import Expense, ProjectCost
+
+    admin, worker = shared_project_payments
+    project = Project.query.filter_by(name="Shared").one()
+    other = Project(name="Admin only", client_id=project.client_id)
+    db.session.add(other)
+    db.session.flush()
+    today = datetime.now().date()
+    for project_id, user, amount in ((project.id, admin, 700), (project.id, worker, 20), (other.id, admin, 900)):
+        db.session.add(
+            Expense(
+                user_id=user.id,
+                title="Expense",
+                category="travel",
+                amount=amount,
+                expense_date=today,
+                project_id=project_id,
+            )
+        )
+        db.session.add(
+            ProjectCost(
+                project_id=project_id,
+                user_id=user.id,
+                description="Cost",
+                category="materials",
+                amount=amount,
+                cost_date=today,
+            )
+        )
+    db.session.commit()
+
+    _login(client, worker)
+    rows = client.get("/api/analytics/profitability").get_json()["projects"]
+    assert [row["project_id"] for row in rows] == [project.id]
+    assert (rows[0]["revenue"], rows[0]["expenses"], rows[0]["project_costs"]) == (5000, 20, 20)
+
+
+def test_overdue_banner_counts_only_invoices_the_user_can_open(client, app):
+    from flask import template_rendered
+
+    _enable_modules("invoices")
+    admin, manager = _make_user("due_admin", admin=True), _make_user("due_manager", role="manager")
+    customer = Client(name="Late client")
+    db.session.add(customer)
+    db.session.flush()
+    project = Project(name="Late project", client_id=customer.id)
+    db.session.add(project)
+    db.session.flush()
+    for creator, total in ((admin, 1000), (manager, 250)):
+        invoice = Invoice(
+            invoice_number=f"DUE-{creator.username}",
+            project_id=project.id,
+            client_name=customer.name,
+            client_id=customer.id,
+            due_date=date.today() - timedelta(days=10),
+            created_by=creator.id,
+            total_amount=total,
+        )
+        invoice.status = "sent"
+        db.session.add(invoice)
+    db.session.commit()
+
+    _login(client, manager)
+    seen = []
+
+    def record(sender, template, context, **extra):
+        if template.name == "main/dashboard.html":
+            seen.append(context["overdue_invoices_summary"])
+
+    with template_rendered.connected_to(record, client.application):
+        assert client.get("/dashboard").status_code == 200
+    assert seen[0]["count"] == 1

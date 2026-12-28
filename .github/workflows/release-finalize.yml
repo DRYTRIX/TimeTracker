@@ -1,8 +1,8 @@
 name: Finalize Release
 
 # When an rc/v* PR is merged into main:
-# 1. Tag vX.Y.Z (triggers cd-release.yml)
-# 2. Back-merge main into develop
+# 1. Tag vX.Y.Z and start cd-release.yml for it
+# 2. Back-merge main into develop (as a PR when develop does not accept the push)
 # 3. Delete the rc branch
 #
 # Also supports a one-shot cleanup of stale remote rc/* branches.
@@ -20,6 +20,7 @@ on:
         default: true
 
 permissions:
+  actions: write # start cd-release.yml
   contents: write
   pull-requests: write
 
@@ -43,7 +44,7 @@ jobs:
             echo "token=$RELEASE_PAT" >> "$GITHUB_OUTPUT"
           else
             echo "token=$GITHUB_TOKEN" >> "$GITHUB_OUTPUT"
-            echo "::warning::Using GITHUB_TOKEN — cd-release may not trigger. Prefer RELEASE_PAT."
+            echo "Using GITHUB_TOKEN — cd-release is started by a later step."
           fi
 
       - name: Checkout main
@@ -73,6 +74,7 @@ jobs:
           fi
 
       - name: Create annotated tag
+        id: tag
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |
@@ -83,30 +85,52 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
+      # A tag pushed with GITHUB_TOKEN triggers no workflows, but workflow_dispatch does.
+      # With RELEASE_PAT the tag push has already started the release build.
+      - name: Start release build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_PAT: ${{ secrets.RELEASE_PAT }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          if [ -n "$RELEASE_PAT" ]; then
+            echo "Started by the tag push"
+          else
+            # Tests already ran on the rc PR
+            gh workflow run cd-release.yml --ref "$TAG" -f version="$TAG" -f skip_tests=true
+          fi
+
       - name: Back-merge main into develop
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
           set -euo pipefail
+          BRANCH="chore/back-merge-$TAG"
           git fetch origin develop
-          git checkout -B develop origin/develop
-          if git merge --no-ff origin/main -m "chore: back-merge ${{ steps.ver.outputs.tag }} into develop"; then
-            git push origin develop
+          git checkout -B "$BRANCH" origin/develop
+          if git merge --no-ff origin/main -m "chore: back-merge $TAG into develop"; then
+            # develop requires ci-pass, so this push only works with a token that may bypass it
+            if git push origin "HEAD:develop"; then
+              exit 0
+            fi
+            NOTE="CI does not start by itself on a PR opened by the workflow token: close and reopen this PR to run it, then merge."
           else
-            echo "::warning::Back-merge conflict — opening a PR instead"
-            git merge --abort || true
-            git checkout -B "chore/back-merge-${{ steps.ver.outputs.tag }}" origin/develop
-            git merge --no-ff origin/main -m "chore: back-merge ${{ steps.ver.outputs.tag }} into develop" || true
-            git push origin "HEAD:chore/back-merge-${{ steps.ver.outputs.tag }}" --force
-            gh pr create \
-              --base develop \
-              --head "chore/back-merge-${{ steps.ver.outputs.tag }}" \
-              --title "chore: back-merge ${{ steps.ver.outputs.tag }} into develop" \
-              --body "Automated back-merge after releasing ${{ steps.ver.outputs.tag }}. Resolve conflicts and merge." \
-              || true
+            git merge --abort
+            # Leave the conflict for the PR: propose main as it is
+            git reset --hard origin/main
+            NOTE="This back-merge has conflicts. Resolve them on this branch, then merge."
           fi
+          echo "::warning::Could not push to develop — opening a PR instead"
+          git push origin "HEAD:$BRANCH"
+          gh pr create \
+            --base develop \
+            --head "$BRANCH" \
+            --title "chore: back-merge $TAG into develop" \
+            --body "Automated back-merge after releasing $TAG. $NOTE"
 
       - name: Delete rc branch
+        if: ${{ !cancelled() && steps.tag.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
         run: |

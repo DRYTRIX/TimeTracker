@@ -15,6 +15,7 @@ from sqlalchemy import func
 
 from app import db
 from app.models import Project, ProjectCost, TimeEntry, User
+from app.utils.timezone import now_in_app_timezone
 
 
 def calculate_burn_rate(project_id: int, days: int = 30) -> Optional[Dict]:
@@ -245,6 +246,10 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
     """
     Analyze cost trends over time for a project.
 
+    The direction and the percentage compare whole periods only. The period still
+    running and one cut off by the start of the window are listed, but steady spending
+    would look like a fall or a rise if they were compared with whole ones.
+
     Args:
         project_id: ID of the project
         days: Number of days to analyze (default: 90)
@@ -253,15 +258,18 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
     Returns:
         Dictionary with trend data:
         - periods: List of time periods with costs
-        - trend_direction: 'increasing', 'decreasing', 'stable'
+        - trend_direction: 'increasing', 'decreasing', 'stable', or 'insufficient_data'
+          with fewer than two whole periods
         - average_cost_per_period: Average cost per period
-        - trend_percentage: Percentage change from first to last period
+        - trend_percentage: Percentage change from the first to the last whole period with
+          costs, or None if there are fewer than two or the first one adds up to 0
     """
     project = Project.query.get(project_id)
     if not project:
         return None
 
-    end_date = datetime.now().date()
+    # Entries are stored in the application's time zone, so its date decides which period is over
+    end_date = now_in_app_timezone().date()
     start_date = end_date - timedelta(days=days)
 
     # Get all time entries
@@ -306,18 +314,23 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
 
     periods = [{"period": period, "cost": round(cost, 2)} for period, cost in sorted_periods]
 
+    # Leave out the running period and the one that began before the window
+    partial_periods = {
+        _get_period_key(start_date - timedelta(days=1), granularity),
+        _get_period_key(end_date, granularity),
+    }
+    costs_list = [p["cost"] for p in periods if p["period"] not in partial_periods]
+
     # Calculate trend metrics
-    if len(periods) >= 2:
-        first_cost = periods[0]["cost"]
-        last_cost = periods[-1]["cost"]
+    trend_percentage = None
+    if len(costs_list) >= 2:
+        first_cost = costs_list[0]
+        last_cost = costs_list[-1]
 
         if first_cost > 0:
-            trend_percentage = ((last_cost - first_cost) / first_cost) * 100
-        else:
-            trend_percentage = 0
+            trend_percentage = round(((last_cost - first_cost) / first_cost) * 100, 1)
 
         # Determine trend direction
-        costs_list = [p["cost"] for p in periods]
         avg_first_half = statistics.mean(costs_list[: len(costs_list) // 2]) if len(costs_list) >= 2 else 0
         avg_second_half = statistics.mean(costs_list[len(costs_list) // 2 :]) if len(costs_list) >= 2 else 0
 
@@ -328,7 +341,6 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
         else:
             trend_direction = "stable"
     else:
-        trend_percentage = 0
         trend_direction = "insufficient_data"
 
     average_cost = statistics.mean([p["cost"] for p in periods]) if periods else 0
@@ -337,7 +349,7 @@ def analyze_cost_trends(project_id: int, days: int = 90, granularity: str = "wee
         "periods": periods,
         "trend_direction": trend_direction,
         "average_cost_per_period": round(average_cost, 2),
-        "trend_percentage": round(trend_percentage, 1),
+        "trend_percentage": trend_percentage,
         "granularity": granularity,
         "period_count": len(periods),
         "start_date": start_date.isoformat(),
