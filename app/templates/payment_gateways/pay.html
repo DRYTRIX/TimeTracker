@@ -27,7 +27,11 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <p class="text-sm text-text-muted-light dark:text-text-muted-dark mb-4">
+                {% if gateway.provider == 'nano' %}
+                {{ _('You will see a Nano (XNO) account and the exact amount to send from any Nano wallet. The payment is confirmed automatically.') }}
+                {% else %}
                 {{ _('You will be redirected to a secure %(provider)s payment page to complete your payment.', provider=gateway.provider|title) }}
+                {% endif %}
             </p>
 
             <div class="flex justify-end gap-4">

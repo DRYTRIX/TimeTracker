@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Payment gateways** — Nano (XNO) provider: invoices in XNO, EUR or USD get an exact XNO quote, a pay page with a `nano:` QR code, and automatic confirmation from the Nano ledger (pay page polling plus a scheduled check). The gateway only reads the ledger and never holds a key. See `docs/PAYMENT_TRACKING.md`.
 - **AI Helper** now offers Xindu (`xindu`) in the provider list, with a direct link to https://xindu.xyz, endpoint auto-fill (`https://xindu.xyz/v1`), suggested chat models, and the stored-key switch guard.
 
 ### Fixed
