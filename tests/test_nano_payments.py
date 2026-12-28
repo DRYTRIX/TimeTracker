@@ -16,8 +16,8 @@ from app import db
 from app.models import Payment
 from app.models.payment_gateway import PaymentGateway, PaymentTransaction
 from app.payments.nano_provider import NanoProvider, unique_raw_amount
-from app.services.checkout_service import CheckoutService
 from app.services import nano_checkout
+from app.services.checkout_service import CheckoutService
 from app.utils.nano_currency import RAW_PER_MICRO_XNO, normalize_account, payment_uri, raw_to_xno_str
 
 SHOP = "nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3"
