@@ -1736,10 +1736,13 @@ def process_scheduled_reports():
     Note: This function should be called within an app context.
     Use process_scheduled_reports_with_app() wrapper for scheduled tasks.
     """
+    from app.utils.timezone import now_in_app_timezone
+
     try:
         logger.info("Processing scheduled reports...")
 
-        now = datetime.utcnow()
+        # next_run_at is stored in the app's timezone
+        now = now_in_app_timezone().replace(tzinfo=None)
         due_schedules = ReportEmailSchedule.query.filter(
             ReportEmailSchedule.active == True, ReportEmailSchedule.next_run_at <= now
         ).all()
