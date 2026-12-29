@@ -64,6 +64,9 @@ export function collectPageProblems(page) {
 export async function login(page) {
   if (!USERNAME) return false;
 
+  // On a branch behind the latest release, the update notice would cover the controls under test.
+  await page.route('**/api/version/check', (route) => route.fulfill({ json: { update_available: false } }));
+
   await page.goto('/login', { waitUntil: 'load' });
   await page.fill('input[name="username"]', USERNAME);
   const passwordField = page.locator('input[name="password"]');
