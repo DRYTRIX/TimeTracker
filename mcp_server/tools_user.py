@@ -82,7 +82,7 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
         for p in items_sorted[:50]:
             row = dict(p)
             try:
-                tasks = c.get(f"/api/v1/projects/{p['id']}/tasks", per_page=100)
+                tasks = c.get("/api/v1/tasks", project_id=p["id"], per_page=100)
                 row["tasks"] = tasks.get("tasks") or []
             except Exception:
                 row["tasks"] = []
@@ -107,7 +107,7 @@ def register_user_tools(mcp: FastMCP, *, allow_writes: bool = True) -> None:
         for p in matches[:20]:
             row = {"project": p, "tasks": []}
             try:
-                tasks = c.get(f"/api/v1/projects/{p['id']}/tasks", per_page=100)
+                tasks = c.get("/api/v1/tasks", project_id=p["id"], per_page=100)
                 tlist = tasks.get("tasks") or []
                 if task_query:
                     tq = task_query.lower()
