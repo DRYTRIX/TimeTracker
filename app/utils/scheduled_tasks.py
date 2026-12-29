@@ -734,6 +734,28 @@ def register_scheduled_tasks(scheduler, app=None):
         )
         logger.info("Registered webhook retry task")
 
+        def check_nano_payments_with_app():
+            app_instance = app
+            if app_instance is None:
+                try:
+                    app_instance = current_app._get_current_object()
+                except RuntimeError:
+                    logger.error("No app instance available for Nano payment check")
+                    return
+            with external_url_context(app_instance):
+                check_nano_payments()
+
+        _add_job(
+            scheduler,
+            func=check_nano_payments_with_app,
+            trigger="cron",
+            minute="*/2",
+            id="check_nano_payments",
+            name="Confirm Nano (XNO) invoice payments",
+            replace_existing=True,
+        )
+        logger.info("Registered Nano payment check task")
+
         def poll_peppol_inbox_with_app():
             app_instance = app
             if app_instance is None:
@@ -1788,6 +1810,26 @@ def retry_failed_webhooks():
             logger.info(f"Retried {retried_count} failed webhook deliveries")
     except Exception as e:
         logger.error(f"Error retrying failed webhooks: {e}")
+
+
+def check_nano_payments():
+    """Settle open Nano (XNO) quotes whose payment has reached the ledger.
+
+    Covers customers who pay and close the pay page before it sees the payment.
+    """
+    from app.models.payment_gateway import PaymentTransaction
+    from app.services.nano_checkout import check_open_nano_payments
+
+    if (
+        not PaymentTransaction.query.filter_by(payment_method="nano")
+        .filter(PaymentTransaction.status.in_(("pending", "processing")))
+        .first()
+    ):
+        return 0
+    settled = check_open_nano_payments()
+    if settled:
+        logger.info("Settled %s Nano payment(s)", settled)
+    return settled
 
 
 def poll_peppol_inbox():

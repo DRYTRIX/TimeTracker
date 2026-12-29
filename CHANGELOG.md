@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Payment gateways** — Nano (XNO) provider: invoices in XNO, EUR or USD get an exact XNO quote, a pay page with a `nano:` QR code, and automatic confirmation from the Nano ledger (pay page polling plus a scheduled check). The gateway only reads the ledger and never holds a key. See `docs/PAYMENT_TRACKING.md`.
 - **AI Helper** now offers Xindu (`xindu`) in the provider list, with a direct link to https://xindu.xyz, endpoint auto-fill (`https://xindu.xyz/v1`), suggested chat models, and the stored-key switch guard.
 
 ### Fixed
@@ -17,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
 - **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
 - **Scheduled reports** — "Custom (Cron)" schedules now run at the times entered. Until now they were sent every day at 08:00, whatever the expression. An invalid expression is refused when the schedule is created. All schedules now run at their time in the app's timezone instead of UTC.
+- **Scheduled reports** — "Use previous calendar month as date range" now also works for a monthly report that is not split by a custom field. Until now such a report covered the 30 days before it was sent, or the dates saved in the view every time. Reports split by a custom field are sent again: they failed as soon as a project had time in the period.
 
 ## [5.25.2] - 2026-12-28
 

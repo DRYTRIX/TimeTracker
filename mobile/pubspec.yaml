@@ -26,7 +26,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
 
   # Background Tasks
-  workmanager: ^0.10.10
+  workmanager: ^0.10.11
   flutter_foreground_task: ^11.0.3
 
   # Notifications
