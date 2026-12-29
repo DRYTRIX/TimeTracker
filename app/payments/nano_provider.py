@@ -168,7 +168,7 @@ class NanoProvider(PaymentProvider):
                     candidates.append(block_hash)
         history = self._rpc({"action": "account_history", "account": address, "count": "200", "raw": "true"})
         for entry in history.get("history") or []:
-            if entry.get("subtype") == "receive" and str(entry.get("amount")) == str(raw_amount):
+            if entry.get("subtype") in ("receive", "open") and str(entry.get("amount")) == str(raw_amount):
                 candidates.append(entry.get("link"))  # the send block this receive pocketed
         seen = set()
         for block_hash in candidates:

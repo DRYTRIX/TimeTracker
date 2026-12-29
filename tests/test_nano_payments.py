@@ -56,7 +56,14 @@ class FakeNode:
         if action == "account_history":
             return {
                 "history": [
-                    {"type": "state", "subtype": "receive", "amount": s["amount"], "link": h, "hash": "R" + h[1:]}
+                    {
+                        "type": "state",
+                        # pocketed="open": the receive that opened the account
+                        "subtype": "open" if s["pocketed"] == "open" else "receive",
+                        "amount": s["amount"],
+                        "link": h,
+                        "hash": "R" + h[1:],
+                    }
                     for h, s in self.sends.items()
                     if s["to"] == body["account"] and s["pocketed"]
                 ]
@@ -206,10 +213,11 @@ def test_receivable_payment_settles_invoice(app, node, nano_gateway, eur_invoice
     assert eur_invoice.payment_status == "fully_paid"
 
 
-def test_already_pocketed_payment_is_found_by_its_send_hash(app, node, nano_gateway, eur_invoice):
+@pytest.mark.parametrize("pocketed", [True, "open"])
+def test_already_pocketed_payment_is_found_by_its_send_hash(app, node, nano_gateway, eur_invoice, pocketed):
     _start(app, eur_invoice)
     tx, raw = _quote(eur_invoice)
-    node.add(SEND_A, raw, pocketed=True)
+    node.add(SEND_A, raw, pocketed=pocketed)
     assert nano_checkout.check_nano_transaction(tx, force=True) == "completed"
     assert Payment.query.filter_by(gateway_transaction_id=SEND_A).count() == 1
 
