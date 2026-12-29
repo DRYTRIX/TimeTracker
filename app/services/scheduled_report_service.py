@@ -152,6 +152,8 @@ class ScheduledReportService:
                     "message": "Invalid report configuration. Please check the saved report view.",
                 }
 
+            config = self._with_last_month_dates(schedule, config)
+
             # Generate report data based on config
             report_data = self._generate_report_data(saved_view, config, user_id=schedule.created_by)
 
@@ -206,6 +208,25 @@ class ScheduledReportService:
         if not user or not user.is_active:
             return False
         return saved_view.owner_id == user.id or (saved_view.scope or "private") != "private"
+
+    @staticmethod
+    def _with_last_month_dates(schedule: ReportEmailSchedule, config: Dict[str, Any]) -> Dict[str, Any]:
+        """The config with the previous calendar month as date range, if the schedule asks for it.
+
+        Returns a copy, so the dates never end up in the saved view.
+        """
+        if schedule.cadence != "monthly" or not schedule.use_last_month_dates:
+            return config
+        last_of_prev = now_in_app_timezone().date().replace(day=1) - timedelta(days=1)
+        filters = config.get("filters")
+        return {
+            **config,
+            "filters": {
+                **(filters if isinstance(filters, dict) else {}),
+                "start_date": last_of_prev.replace(day=1).isoformat(),
+                "end_date": last_of_prev.isoformat(),
+            },
+        }
 
     def _generate_report_data(
         self, saved_view: SavedReportView, config: Dict[str, Any], user_id: int
@@ -363,16 +384,7 @@ class ScheduledReportService:
             if not custom_field_name:
                 custom_field_name = schedule.salesman_field_name or saved_view.iterative_custom_field_name or "salesman"
 
-            # Override with previous calendar month when schedule has use_last_month_dates and cadence is monthly
-            if schedule.cadence == "monthly" and getattr(schedule, "use_last_month_dates", False):
-                now = now_in_app_timezone()
-                first_of_this = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-                last_of_prev = first_of_this - timedelta(days=1)
-                first_of_prev = last_of_prev.replace(day=1)
-                if "filters" not in config:
-                    config["filters"] = {}
-                config["filters"]["start_date"] = first_of_prev.strftime("%Y-%m-%d")
-                config["filters"]["end_date"] = last_of_prev.strftime("%Y-%m-%d")
+            config = self._with_last_month_dates(schedule, config)
 
             # Get date range from config or use defaults
             # Config can have filters at top level or nested
@@ -438,8 +450,8 @@ class ScheduledReportService:
             # Also check from time entries (in case client was deleted or field changed)
             for entry in time_entries:
                 client = None
-                if entry.project and entry.project.client:
-                    client = entry.project.client
+                if entry.project and entry.project.client_obj:
+                    client = entry.project.client_obj
                 elif entry.client:
                     client = entry.client
 
