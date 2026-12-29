@@ -361,7 +361,10 @@ def list_lead_email_threads(lead_id):
     lead = Lead.query.filter_by(id=lead_id).first_or_404()
     if not g.api_user.is_admin and lead.owner_id != g.api_user.id:
         return forbidden_response("Access denied")
-    from app.services.email_sync_service import EmailSyncService
+    from app.services.email_sync_service import EmailSyncService, can_view_synced_emails
+
+    if not can_view_synced_emails(g.api_user):
+        return forbidden_response("Access denied")
 
     threads = EmailSyncService().threads_for_lead(lead_id)
     return jsonify({"email_threads": [t.to_dict() for t in threads]})

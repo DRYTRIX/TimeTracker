@@ -12,12 +12,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payment gateways** — Nano (XNO) provider: invoices in XNO, EUR or USD get an exact XNO quote, a pay page with a `nano:` QR code, and automatic confirmation from the Nano ledger (pay page polling plus a scheduled check). The gateway only reads the ledger and never holds a key. See `docs/PAYMENT_TRACKING.md`.
 - **AI Helper** now offers Xindu (`xindu`) in the provider list, with a direct link to https://xindu.xyz, endpoint auto-fill (`https://xindu.xyz/v1`), suggested chat models, and the stored-key switch guard.
 
+### Security
+
+- Only administrators can connect, test, sync or download the export of a global integration (accounting, Slack, mailbox and others). Until now any signed-in user could download the export with the company's invoices, or connect the integration to an account of their own.
+- E-mails synced from the company's mailbox are shown on clients, leads and deals only to administrators and to roles with the new permission "view_synced_emails". The mailbox's own address no longer links an e-mail to a lead or client.
+- SSO: an address that the identity provider marks as unverified no longer gives the admin role through `OIDC_ADMIN_EMAILS` or `SAML_ADMIN_EMAILS`.
+- The client import checks for each row whether the user may create or edit that client. Until now any signed-in user could overwrite existing clients.
+- The activity feed and its live updates show users only their own activities. Administrators still see all of them.
+- Live team chat checks the membership in the right way. Until now users could follow channels they are not in, and members did not get new messages live.
+- A deal can only be linked to clients, contacts, leads, quotes and projects that the user can open, in the web form and in the API. Only administrators can assign a deal to somebody else through the API.
+
 ### Fixed
 
 - **AI Helper** now deduplicates full `/chat/completions` base URLs, rejects non-HTTP(S) schemes and whitespace-only or `Bearer`-prefixed keys cleanly, surfaces HTTP-200 `{"error": ...}` gateway error envelopes and non-object JSON payloads instead of reporting false-positive connections, supports list-formatted content blocks, and keeps named provider presets from inheriting `AI_BASE_URL` / `AI_MODEL` configured for a different `AI_PROVIDER` in `.env`.
 - **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
 - **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
 - **Scheduled reports** — "Use previous calendar month as date range" now also works for a monthly report that is not split by a custom field. Until now such a report covered the 30 days before it was sent, or the dates saved in the view every time. Reports split by a custom field are sent again: they failed as soon as a project had time in the period.
+- **Invoice and quote PDFs** — A long items table now continues on the next page with its header, and the totals and notes follow below it. Until now the rows ran over the page number and out of the first page (#1172).
+- **QuickBooks and Xero** — Invoices of clients without a mapping are sent again. Until now each of them failed, although the sync reported success.
+- **Update notice** — The release notes in it can be scrolled with the keyboard.
 
 ## [5.25.2] - 2026-12-28
 

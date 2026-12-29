@@ -13,6 +13,7 @@ from app.routes.api_v1_common import _parse_date, _require_module_enabled_for_ap
 from app.services.deal_forecast_service import summarize_open_deals
 from app.utils.api_auth import require_api_token
 from app.utils.api_responses import error_response, forbidden_response, validation_error_response
+from app.utils.scope_filter import deal_link_refused
 
 api_v1_deals_bp = Blueprint("api_v1_deals", __name__, url_prefix="/api/v1")
 
@@ -95,11 +96,8 @@ def create_deal():
             return error_response("Invalid value", status_code=400)
     expected_close_date = _parse_date(data.get("expected_close_date"))
     deal_client_id = data.get("client_id")
-    if deal_client_id:
-        from app.utils.scope_filter import user_can_access_client
-
-        if not user_can_access_client(g.api_user, int(deal_client_id)):
-            return forbidden_response("Access denied")
+    if deal_link_refused(g.api_user, data):
+        return forbidden_response("Access denied")
     deal = Deal(
         name=name,
         created_by=g.api_user.id,
@@ -115,7 +113,7 @@ def create_deal():
         status=(data.get("status") or "open").strip(),
         loss_reason=(data.get("loss_reason") or "").strip() or None,
         notes=(data.get("notes") or "").strip() or None,
-        owner_id=data.get("owner_id") or g.api_user.id,
+        owner_id=(data.get("owner_id") if g.api_user.is_admin else None) or g.api_user.id,
         related_quote_id=data.get("related_quote_id"),
         related_project_id=data.get("related_project_id"),
     )
@@ -140,6 +138,10 @@ def update_deal(deal_id):
     if not g.api_user.is_admin and deal.owner_id != g.api_user.id:
         return forbidden_response("Access denied")
     data = request.get_json() or {}
+    if deal_link_refused(g.api_user, data, deal):
+        return forbidden_response("Access denied")
+    if not g.api_user.is_admin and data.get("owner_id", deal.owner_id) != deal.owner_id:
+        return forbidden_response("Only administrators can assign a deal to another user")
     old_stage = deal.stage
     stage_changing = "stage" in data and data["stage"] is not None
     new_stage = None
@@ -385,7 +387,10 @@ def list_deal_email_threads(deal_id):
     deal = Deal.query.filter_by(id=deal_id).first_or_404()
     if not g.api_user.is_admin and deal.owner_id != g.api_user.id:
         return forbidden_response("Access denied")
-    from app.services.email_sync_service import EmailSyncService
+    from app.services.email_sync_service import EmailSyncService, can_view_synced_emails
+
+    if not can_view_synced_emails(g.api_user):
+        return forbidden_response("Access denied")
 
     threads = EmailSyncService().threads_for_deal(deal_id)
     return jsonify({"email_threads": [t.to_dict() for t in threads]})

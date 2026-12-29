@@ -16,7 +16,7 @@ from app.services.deal_forecast_service import summarize_open_deals
 from app.services.deal_results_service import known_loss_reasons, summarize_closed_deals
 from app.utils.db import safe_commit
 from app.utils.module_helpers import module_enabled
-from app.utils.scope_filter import client_options
+from app.utils.scope_filter import client_options, deal_link_refused
 from app.utils.timezone import parse_local_datetime_from_string
 
 
@@ -33,6 +33,13 @@ def _require_deal_access(deal):
         return None
     flash(_("You do not have permission to access this deal."), "error")
     return redirect(url_for("deals.list_deals"))
+
+
+def _flash_refused_link(field):
+    if field == "client_id":
+        flash(_("You do not have access to this client."), "error")
+    else:
+        flash(_("You do not have access to a record linked to this deal."), "error")
 
 
 def _resolve_owner_id(form_value):
@@ -313,12 +320,10 @@ def create_deal():
                     pass
 
             deal_client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
-            if deal_client_id:
-                from app.utils.scope_filter import user_can_access_client
-
-                if not user_can_access_client(current_user, deal_client_id):
-                    flash(_("You do not have access to this client."), "error")
-                    return redirect(url_for("deals.create_deal"))
+            refused = deal_link_refused(current_user, request.form)
+            if refused:
+                _flash_refused_link(refused)
+                return redirect(url_for("deals.create_deal"))
 
             deal = Deal(
                 name=request.form.get("name", "").strip(),
@@ -393,9 +398,10 @@ def view_deal(deal_id):
     )
     email_threads = []
     try:
-        from app.services.email_sync_service import EmailSyncService
+        from app.services.email_sync_service import EmailSyncService, can_view_synced_emails
 
-        email_threads = EmailSyncService().threads_for_deal(deal_id)
+        if can_view_synced_emails(current_user):
+            email_threads = EmailSyncService().threads_for_deal(deal_id)
     except Exception:
         pass
     return render_template(
@@ -415,6 +421,11 @@ def edit_deal(deal_id):
 
     if request.method == "POST":
         try:
+            refused = deal_link_refused(current_user, request.form, deal)
+            if refused:
+                _flash_refused_link(refused)
+                return redirect(url_for("deals.edit_deal", deal_id=deal_id))
+
             # Parse value
             value_str = request.form.get("value", "").strip()
             value = None
@@ -436,12 +447,6 @@ def edit_deal(deal_id):
 
             deal.name = request.form.get("name", "").strip()
             next_client_id = int(request.form.get("client_id")) if request.form.get("client_id") else None
-            if next_client_id and next_client_id != deal.client_id:
-                from app.utils.scope_filter import user_can_access_client
-
-                if not user_can_access_client(current_user, next_client_id):
-                    flash(_("You do not have access to this client."), "error")
-                    return redirect(url_for("deals.edit_deal", deal_id=deal_id))
             deal.client_id = next_client_id
             deal.contact_id = int(request.form.get("contact_id")) if request.form.get("contact_id") else None
             deal.description = request.form.get("description", "").strip() or None

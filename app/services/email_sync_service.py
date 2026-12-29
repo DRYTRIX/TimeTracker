@@ -23,6 +23,14 @@ def extract_emails(text: str) -> List[str]:
     return [m.lower() for m in EMAIL_RE.findall(text)]
 
 
+def can_view_synced_emails(user) -> bool:
+    """Synced e-mails come from a mailbox of the company, so owning the lead or deal is not enough.
+
+    A thread is linked by address, and any user can type any address into a lead or contact.
+    """
+    return bool(user and (user.is_admin or user.has_permission("view_synced_emails")))
+
+
 class EmailSyncService:
     """Ingest provider threads and link them to clients / leads / deals."""
 
@@ -58,7 +66,11 @@ class EmailSyncService:
 
         return None, None, None
 
-    def ingest_threads(self, provider: str, threads: List[Dict[str, Any]]) -> Dict[str, int]:
+    def ingest_threads(
+        self, provider: str, threads: List[Dict[str, Any]], own_address: Optional[str] = None
+    ) -> Dict[str, int]:
+        """Store the threads. *own_address* is the mailbox itself: it is in every thread and says nothing."""
+        own = (own_address or "").strip().lower()
         created = updated = skipped = 0
         for raw in threads:
             external_id = str(raw.get("id") or "")
@@ -74,7 +86,7 @@ class EmailSyncService:
                     participants.extend(extract_emails(t) if isinstance(t, str) else [])
 
             participants = sorted(set(a for a in participants if a))
-            client_id, lead_id, deal_id = self.match_crm(participants)
+            client_id, lead_id, deal_id = self.match_crm([a for a in participants if a != own])
 
             thread = EmailThread.query.filter_by(provider=provider, external_thread_id=external_id).first()
             if not thread:

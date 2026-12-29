@@ -88,6 +88,46 @@ def user_can_access_project(user, project_id):
     return project_id in allowed
 
 
+def deal_link_refused(user, values, deal=None):
+    """Name of the first record in *values* that the user may not link to a deal, or None.
+
+    *values* maps the link fields of a deal to ids. The deal shows the names of the linked records, so
+    the user has to be able to open them. A link that the deal already has may stay.
+    """
+    from app.models import Contact, Lead, Quote
+
+    if user.is_admin:
+        return None
+
+    def allowed(field, record_id):
+        if field == "client_id":
+            return user_can_access_client(user, record_id)
+        if field == "related_project_id":
+            return user_can_access_project(user, record_id)
+        if field == "contact_id":
+            contact = Contact.query.get(record_id)
+            return bool(contact) and user_can_access_client(user, contact.client_id)
+        if field == "lead_id":
+            lead = Lead.query.get(record_id)
+            return bool(lead) and lead.owner_id == user.id
+        quote = Quote.query.get(record_id)
+        return bool(quote) and quote.created_by == user.id
+
+    for field in ("client_id", "contact_id", "lead_id", "related_quote_id", "related_project_id"):
+        value = values.get(field)
+        if not value:
+            continue
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            return field
+        if deal is not None and getattr(deal, field) == value:
+            continue
+        if not allowed(field, value):
+            return field
+    return None
+
+
 def get_active_clients_for_user(user, *, status="active"):
     """Return clients visible to user (respects scope)."""
     from app.models import Client

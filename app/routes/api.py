@@ -2864,7 +2864,12 @@ def save_user_theme():
 def handle_connect():
     """Reject unauthenticated Socket.IO connections (session or client portal)."""
     portal_id = session.get("client_portal_id")
-    if current_user.is_authenticated or portal_id:
+    if current_user.is_authenticated:
+        join_room(f"activity_user_{current_user.id}")
+        if current_user.is_admin:
+            join_room("activity_admins")
+        return True
+    if portal_id:
         return True
     print(f"Rejecting unauthenticated Socket.IO connect: {request.sid}")
     return False

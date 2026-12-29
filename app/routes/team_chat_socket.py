@@ -34,7 +34,7 @@ def handle_chat_join(data):
     except (TypeError, ValueError):
         return
     channel = _chat.get_channel(channel_id)
-    if not channel or not _chat.can_view(channel, user):
+    if not channel or not _chat.can_view(user, channel):
         return
     join_room(f"chat_channel_{channel_id}")
     join_room(f"user_{user.id}")
@@ -70,7 +70,7 @@ def handle_chat_typing(data):
     except (TypeError, ValueError):
         return
     channel = _chat.get_channel(channel_id)
-    if not channel or not _chat.can_view(channel, user):
+    if not channel or not _chat.can_view(user, channel):
         return
 
     key = (user.id, channel_id)

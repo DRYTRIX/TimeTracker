@@ -97,7 +97,12 @@ class Activity(db.Model):
             try:
                 from app import socketio
 
-                socketio.emit("activity_created", {"activity": activity.to_dict(), "user_id": user_id})
+                # Only to the user who did it and to administrators, as in the activity feed
+                socketio.emit(
+                    "activity_created",
+                    {"activity": activity.to_dict(), "user_id": user_id},
+                    to=[f"activity_user_{user_id}", "activity_admins"],
+                )
             except Exception as socket_error:
                 # Don't let WebSocket errors break activity logging
                 import logging
