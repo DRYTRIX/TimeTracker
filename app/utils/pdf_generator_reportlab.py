@@ -28,7 +28,7 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
-from reportlab.platypus import Flowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Flowable, Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.models import Settings
 from app.utils.pdf_fonts import ensure_pdf_fonts_registered, resolve_font
@@ -344,6 +344,10 @@ class ReportLabTemplateRenderer:
                 )
             except Exception:
                 pass
+
+            self._pages = self._plan_pages(self.page_width, self.page_height)
+            for _page in self._pages[1:]:
+                story += [PageBreak(), AbsolutePositionedFlowable({})]
 
             page_cb = make_page_callback(self._on_page, enabled=should_draw_watermark())
             doc.build(story, onFirstPage=page_cb, onLaterPages=page_cb)
@@ -1161,44 +1165,134 @@ class ReportLabTemplateRenderer:
                 print(f"Error processing row template: {e}")
             return str(getattr(item, field, ""))
 
-    def _draw_table_on_canvas(
-        self,
-        canv: canvas.Canvas,
-        element: Dict[str, Any],
-        page_width: float,
-        page_height: float,
-    ) -> None:
-        """Draw a table at template (x, y) using page coordinates (top-left origin for y)."""
+    def _element_box(self, element: Dict[str, Any]) -> Optional[Dict[str, float]]:
+        """Space that an element takes on the page as designed, or None if it isn't drawn at all."""
         try:
             x = float(element.get("x", 0) or 0)
             y = float(element.get("y", 0) or 0)
+            width = float(element.get("width", 0) or 0)
+            height = float(element.get("height", 0) or 0)
         except (TypeError, ValueError):
-            return
+            return None
+        top, bottom = y, y + height
+        if element.get("type") == ElementType.TEXT:
+            # The first line stands on y, so its letters reach above it
+            size = float((element.get("style") or {}).get("size", 10) or 10)
+            text = self._process_template_variables(element.get("text", ""))
+            lines = text.replace("\r\n", "\n").replace("\r", "\n").count("\n") + 1
+            top = y - size
+            bottom = max(y + height, y + (lines - 1) * size * 1.2 + size * 0.3)
+            width = width or 400
+        elif element.get("type") in (ElementType.QR_CODE, ElementType.BARCODE):
+            bottom = max(bottom, y + 50)
+        return {"left": x, "right": x + width, "top": top, "bottom": bottom}
 
-        if x < 0 or y < 0 or x >= page_width or y >= page_height:
-            return
-
-        margins = self._page_margins_pt()
-        max_w = self._table_max_width(element, page_width)
-        avail_height = max(1.0, page_height - y - margins["bottom"])
-
-        element_sized = dict(element)
-        element_sized["width"] = max_w
-        table = self._build_table(element_sized, max_width=max_w)
-
+    def _split_table(self, table: Table, width: float, height: float) -> List[Table]:
+        """Rows that fit into the height, and the rest. Empty if not even the first row fits."""
         try:
-            parts = table.split(max_w, avail_height)
+            return table.split(width, height)
         except Exception:
-            parts = [table]
+            return [table]
 
-        draw_y_top = page_height - y
-        for part in parts:
-            _w, h = part.wrap(max_w, avail_height)
-            if h <= 0:
+    def _plan_pages(self, page_width: float, page_height: float) -> List[Dict[str, List[Any]]]:
+        """Decide on which page and at which height everything is drawn.
+
+        Elements stay where they were designed. Only a table can be longer than designed: it continues on
+        the next page, and what stands below it moves down with it (Issue #1172). Elements in the bottom
+        margin are a footer and appear on every page.
+        """
+        margins = self._page_margins_pt()
+        page_top = margins["top"]
+        page_end = page_height - margins["bottom"]
+        gap = 12.0
+
+        pages: List[Dict[str, List[Any]]] = [{"elements": [], "tables": []}]
+
+        def page(number: int) -> Dict[str, List[Any]]:
+            while len(pages) <= number:
+                pages.append({"elements": [], "tables": []})
+            return pages[number]
+
+        tables = []
+        for element in getattr(self, "table_elements", []):
+            box = None if element.get("hidden") else self._element_box(element)
+            if box and 0 <= box["left"] < page_width and 0 <= box["top"] < page_height:
+                box["right"] = box["left"] + self._table_max_width(element, page_width)
+                tables.append({"table": element, "box": box})
+        first_table_y = min((t["box"]["top"] for t in tables), default=page_height)
+
+        footer = []
+        below = []
+        for data in getattr(self, "absolute_elements", []):
+            element = data["element"]
+            box = None if element.get("hidden") else self._element_box(element)
+            if box is None or box["top"] < first_table_y:
+                page(0)["elements"].append(element)
+            elif box["top"] >= page_end:
+                footer.append(element)
+            else:
+                below.append((element, box))
+
+        # Elements that stand close together, such as the lines of the totals, stay together
+        blocks: List[Dict[str, Any]] = []
+        for element, box in sorted(below, key=lambda item: item[1]["top"]):
+            last = blocks[-1] if blocks else None
+            table_between = last and any(last["box"]["top"] <= t["box"]["top"] <= box["top"] for t in tables)
+            if last and not table_between and box["top"] <= last["box"]["bottom"] + gap:
+                last["elements"].append(element)
+                last["box"] = {
+                    "left": min(last["box"]["left"], box["left"]),
+                    "right": max(last["box"]["right"], box["right"]),
+                    "top": last["box"]["top"],
+                    "bottom": max(last["box"]["bottom"], box["bottom"]),
+                }
+            else:
+                blocks.append({"elements": [element], "box": box})
+
+        placed: List[Dict[str, Any]] = []  # horizontal extent, last page and end on that page
+        for item in sorted(tables + blocks, key=lambda i: i["box"]["top"]):
+            box = item["box"]
+            number, top, moved = 0, box["top"], False
+            for other in placed:
+                if other["left"] >= box["right"] or other["right"] <= box["left"]:
+                    continue
+                if (other["page"], other["end"]) > (number, top):
+                    number, top, moved = other["page"], other["end"] + gap, True
+
+            if "table" not in item:
+                height = box["bottom"] - box["top"]
+                if moved and top + height > page_end:
+                    number, top = number + 1, page_top
+                for element in item["elements"]:
+                    shift = top - box["top"]
+                    page(number)["elements"].append(
+                        {**element, "y": float(element.get("y", 0) or 0) + shift} if shift or number else element
+                    )
+                placed.append({**box, "page": number, "end": top + height})
                 continue
-            part.drawOn(canv, x, draw_y_top - h)
-            draw_y_top -= h
-            avail_height = max(1.0, draw_y_top - margins["bottom"])
+
+            width = box["right"] - box["left"]
+            rest = self._build_table({**item["table"], "width": width}, max_width=width)
+            while rest is not None:
+                parts = self._split_table(rest, width, page_end - top) if top < page_end else []
+                if not parts and top > page_top:
+                    number, top = number + 1, page_top
+                    continue
+                if not parts:
+                    # A single row is higher than a page: split inside the row
+                    rest.splitInRow = 1
+                    parts = self._split_table(rest, width, page_end - top) or [rest]
+                part, rest = parts[0], parts[1] if len(parts) > 1 else None
+                height = part.wrap(width, page_height)[1]
+                page(number)["tables"].append((part, box["left"], top))
+                top += height
+                if rest is not None:
+                    number, top = number + 1, page_top
+            placed.append({**box, "page": number, "end": top})
+
+        for contents in pages:
+            contents["elements"].extend(footer)
+        return pages
 
     def _on_page(self, canv: canvas.Canvas, doc: SimpleDocTemplate):
         """Handle page rendering - draw absolutely positioned elements and page number"""
@@ -1206,8 +1300,12 @@ class ReportLabTemplateRenderer:
         page_width = getattr(self, "page_width", doc.pagesize[0])
         page_height = getattr(self, "page_height", doc.pagesize[1])
 
-        for element_data in getattr(self, "absolute_elements", []):
-            element = element_data["element"]
+        if getattr(self, "_pages", None) is None:
+            self._pages = self._plan_pages(page_width, page_height)
+        number = canv.getPageNumber() - 1
+        contents = self._pages[number] if number < len(self._pages) else {"elements": [], "tables": []}
+
+        for element in contents["elements"]:
             if element.get("hidden"):
                 continue
             element_type = element.get("type")
@@ -1284,11 +1382,10 @@ class ReportLabTemplateRenderer:
                     print(f"Error drawing element {element_type} on canvas: {e}")
 
         # Tables: page-absolute (x, y) — same coordinate model as text (Issue #622)
-        for element in getattr(self, "table_elements", []):
-            if element.get("hidden"):
-                continue
+        for table, x, y in contents["tables"]:
             try:
-                self._draw_table_on_canvas(canv, element, page_width, page_height)
+                _w, height = table.wrap(page_width, page_height)
+                table.drawOn(canv, x, page_height - y - height)
             except Exception as e:
                 if current_app:
                     current_app.logger.error(f"Error drawing table on canvas: {e}")
