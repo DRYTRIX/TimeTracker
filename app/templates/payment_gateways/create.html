@@ -29,6 +29,7 @@
                     <option value="stripe">Stripe</option>
                     <option value="paypal">PayPal</option>
                     <option value="mollie">Mollie</option>
+                    <option value="nano">Nano (XNO)</option>
                 </select>
             </div>
         </div>
@@ -84,6 +85,27 @@
             </div>
         </div>
 
+        <div id="nanoFields" class="hidden border-t border-border-light dark:border-border-dark pt-4 mb-6">
+            <h3 class="text-lg font-semibold mb-4">{{ _('Nano (XNO) Configuration') }}</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label for="nano_address" class="form-label">{{ _('Receiving Nano account') }} *</label>
+                    <input type="text" id="nano_address" name="nano_address" class="form-input font-mono" placeholder="nano_..." autocomplete="off">
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Customers pay to this account. TimeTracker never needs its key: it only reads the ledger to confirm payments.') }}</p>
+                </div>
+                <div>
+                    <label for="nano_node_url" class="form-label">{{ _('Node RPC URL') }}</label>
+                    <input type="url" id="nano_node_url" name="nano_node_url" class="form-input" placeholder="https://rainstorm.city/api">
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Optional. Your own node, or leave empty for a public one.') }}</p>
+                </div>
+                <div>
+                    <label for="nano_quote_minutes" class="form-label">{{ _('Quote valid for (minutes)') }}</label>
+                    <input type="number" id="nano_quote_minutes" name="nano_quote_minutes" class="form-input" min="5" max="1440" placeholder="30">
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1">{{ _('Invoices in XNO, EUR or USD. EUR and USD use the Kraken XNO rate at checkout.') }}</p>
+                </div>
+            </div>
+        </div>
+
         <div class="border-t border-border-light dark:border-border-dark pt-4 mb-6">
             <label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                 <input type="checkbox" id="is_test_mode" name="is_test_mode" class="rounded border-gray-300 text-primary shadow-sm">
@@ -106,12 +128,15 @@ function updateProviderFields() {
     document.getElementById('paypalFields').classList.add('hidden');
 
     document.getElementById('mollieFields').classList.add('hidden');
+    document.getElementById('nanoFields').classList.add('hidden');
     if (provider === 'stripe') {
         document.getElementById('stripeFields').classList.remove('hidden');
     } else if (provider === 'paypal') {
         document.getElementById('paypalFields').classList.remove('hidden');
     } else if (provider === 'mollie') {
         document.getElementById('mollieFields').classList.remove('hidden');
+    } else if (provider === 'nano') {
+        document.getElementById('nanoFields').classList.remove('hidden');
     }
 }
 </script>

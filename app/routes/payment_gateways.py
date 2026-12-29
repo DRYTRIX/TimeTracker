@@ -4,7 +4,7 @@ Routes for payment gateway management and payment processing.
 
 from decimal import Decimal
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
@@ -57,6 +57,19 @@ def create_gateway():
         elif provider == "mollie":
             config = {
                 "api_key": request.form.get("api_key", "").strip(),
+            }
+        elif provider == "nano":
+            from app.payments.nano_provider import DEFAULT_QUOTE_MINUTES
+            from app.utils.nano_currency import normalize_account
+
+            address = normalize_account(request.form.get("nano_address", ""))
+            if not address:
+                flash(_("Enter a valid Nano account address (nano_...)."), "error")
+                return render_template("payment_gateways/create.html")
+            config = {
+                "address": address,
+                "node_url": request.form.get("nano_node_url", "").strip(),
+                "quote_minutes": request.form.get("nano_quote_minutes", "").strip() or DEFAULT_QUOTE_MINUTES,
             }
 
         service = PaymentGatewayService()
@@ -148,3 +161,62 @@ def payment_success(invoice_id):
     """Payment success page"""
     flash(_("Payment processed successfully."), "success")
     return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
+
+
+def _nano_qr_svg(data: str) -> str:
+    """Render ``data`` as an inline SVG QR code (ReportLab is already a dependency)."""
+    from reportlab.graphics import renderSVG
+    from reportlab.graphics.barcode.qr import QrCodeWidget
+    from reportlab.graphics.shapes import Drawing
+
+    widget = QrCodeWidget(data, barLevel="M")
+    x1, y1, x2, y2 = widget.getBounds()
+    size = 220
+    drawing = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
+    drawing.add(widget)
+    svg = renderSVG.drawToString(drawing)
+    return svg[svg.find("<svg") :]
+
+
+@payment_gateways_bp.route("/pay/nano/<token>")
+def nano_pay(token):
+    """Nano (XNO) pay page. Public by design: the unguessable token is the access check,
+    so both staff and client-portal users (who log in differently) can open it."""
+    from app.services.nano_checkout import check_nano_transaction, page_context, transaction_for_token
+
+    tx = transaction_for_token(token)
+    if tx is None:
+        abort(404)
+    if tx.status == "pending":
+        check_nano_transaction(tx)
+    invoice = Invoice.query.get(tx.invoice_id)
+    ctx = page_context(tx)
+    return render_template(
+        "payment_gateways/nano_pay.html",
+        tx=tx,
+        invoice=invoice,
+        token=token,
+        nano=ctx,
+        qr_svg=_nano_qr_svg(ctx["uri"]) if tx.status == "pending" and not ctx["expired"] else "",
+    )
+
+
+@payment_gateways_bp.route("/pay/nano/<token>/status")
+def nano_status(token):
+    """Polled by the pay page; asks the node at most once every few seconds per quote."""
+    from app.services.nano_checkout import check_nano_transaction, page_context, transaction_for_token
+
+    tx = transaction_for_token(token)
+    if tx is None:
+        return jsonify({"error": "not found"}), 404
+    state = check_nano_transaction(tx)
+    ctx = page_context(tx)
+    paid = state == "completed" or tx.status == "completed"
+    return jsonify(
+        {
+            "status": "completed" if paid else state,
+            "paid": paid,
+            "expired": ctx["expired"],
+            "redirect": ctx["success_url"] if paid else None,
+        }
+    )

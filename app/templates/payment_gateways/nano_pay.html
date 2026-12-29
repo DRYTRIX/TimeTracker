@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="{{ current_language_code or 'en' }}" dir="{{ 'rtl' if is_rtl else 'ltr' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>{{ _('Pay with Nano') }} - {{ app_name }}</title>
+    <link href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='dist/output.css') }}?v={{ app_version }}">
+</head>
+<body class="bg-background-light dark:bg-background-dark text-text-light dark:text-text-dark min-h-screen">
+<main class="max-w-lg mx-auto px-4 py-10">
+    <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
+        <div class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ app_name }}</div>
+        <h1 class="text-2xl font-bold mb-4">{{ _('Pay invoice #%(number)s with Nano (XNO)', number=invoice.display_number if invoice else tx.invoice_id) }}</h1>
+
+        <div class="flex justify-between mb-2">
+            <span class="text-text-muted-light dark:text-text-muted-dark">{{ _('Invoice amount') }}:</span>
+            <span class="font-medium">{{ tx.currency }} {{ "%.2f"|format(tx.amount) }}</span>
+        </div>
+
+        {% if tx.status == 'completed' %}
+        <div id="nano-state" class="mt-6 p-4 rounded-lg bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-100">
+            <i class="fas fa-check-circle mr-2"></i>{{ _('Payment received. Thank you!') }}
+            {% if nano.block_hash %}<div class="text-xs mt-2 break-all">{{ _('Block') }}: {{ nano.block_hash }}</div>{% endif %}
+        </div>
+        {% if nano.success_url %}<a href="{{ nano.success_url }}" class="btn btn-primary mt-4 inline-block">{{ _('Continue') }}</a>{% endif %}
+        {% elif nano.expired %}
+        <div id="nano-state" class="mt-6 p-4 rounded-lg bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-100">
+            {{ _('This quote has expired. If you already paid it, the payment will still be recorded; otherwise start a new payment from the invoice.') }}
+        </div>
+        {% if nano.cancel_url %}<a href="{{ nano.cancel_url }}" class="btn btn-primary mt-4 inline-block">{{ _('Back to invoice') }}</a>{% endif %}
+        {% else %}
+        <div class="flex justify-between mb-4">
+            <span class="text-text-muted-light dark:text-text-muted-dark">{{ _('Send exactly') }}:</span>
+            <span class="font-bold text-lg" id="nano-amount">{{ nano.amount_xno }} XNO</span>
+        </div>
+        <div class="flex justify-center my-4 bg-white p-3 rounded-lg" aria-label="{{ _('Nano payment QR code') }}">{{ qr_svg|safe }}</div>
+        <label class="form-label" for="nano-address">{{ _('To this Nano account') }}</label>
+        <input id="nano-address" class="form-input font-mono text-xs w-full" readonly value="{{ nano.address }}">
+        <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-2">
+            {{ _('Scan the code or open the link with a Nano wallet; it fills in the account and the exact amount. The amount identifies your invoice, so send it unchanged in one payment.') }}
+        </p>
+        <a href="{{ nano.uri }}" class="btn btn-primary mt-4 inline-block"><i class="fas fa-wallet mr-2"></i>{{ _('Open in wallet') }}</a>
+        <div id="nano-state" class="mt-6 text-sm text-text-muted-light dark:text-text-muted-dark" role="status" aria-live="polite">
+            <i class="fas fa-spinner fa-spin mr-2"></i>{{ _('Waiting for the payment. This page updates by itself.') }}
+        </div>
+        <script nonce="{{ csp_nonce() }}">
+        (function () {
+            var url = {{ url_for('payment_gateways.nano_status', token=token)|tojson }};
+            var paidText = {{ _('Payment received. Thank you!')|tojson }};
+            function poll() {
+                fetch(url, {headers: {'Accept': 'application/json'}}).then(function (r) { return r.json(); }).then(function (d) {
+                    if (d.paid) {
+                        var el = document.getElementById('nano-state');
+                        el.textContent = paidText;
+                        if (d.redirect) { window.location.href = d.redirect; }
+                        return;
+                    }
+                    if (d.expired) { window.location.reload(); return; }
+                    setTimeout(poll, 6000);
+                }).catch(function () { setTimeout(poll, 15000); });
+            }
+            setTimeout(poll, 6000);
+        })();
+        </script>
+        {% endif %}
+    </div>
+</main>
+</body>
+</html>

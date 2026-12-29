@@ -166,8 +166,33 @@ Supported payment methods include:
 - PayPal (hosted checkout + refunds)
 - Stripe (hosted checkout + refunds)
 - Mollie (hosted checkout + refunds)
+- Nano / XNO (pay page with QR, confirmed from the Nano ledger; see below)
 - Wire Transfer
 - Other
+
+### Nano (XNO) gateway
+
+Nano is a feeless cryptocurrency whose transfers settle in about a second. The Nano gateway
+has no hosted checkout and no webhook, and it never holds a key:
+
+1. Configure it under **Payment Gateways → Configure** with the Nano account that receives
+   payments (`nano_...`; the checksum is verified), optionally your own node's RPC URL
+   (default: a public node) and how long a quote stays valid (default 30 minutes).
+2. At checkout the invoice amount is quoted in XNO: XNO invoices as they are, EUR and USD
+   invoices at Kraken's last trade price. Other currencies are refused. The quote is rounded
+   up to whole micro-XNO and made unique among open quotes (at most 0.000999 XNO more), so
+   the amount alone identifies the invoice.
+3. The customer gets a pay page (`/pay/nano/<token>`, no login needed; the token is the
+   access check) with the amount, the account, a `nano:` link and a QR code that wallets fill
+   in from. The page polls; a scheduled job (`check_nano_payments`, every 2 minutes) also
+   settles quotes whose page was closed.
+4. A payment counts when the node reports a confirmed send of exactly the quoted amount to
+   the account, seen after the quote was made. It is recorded once, under its send block
+   hash, as a Payment in the invoice currency. Payments arriving up to 7 days after a quote
+   expired are still matched.
+
+The gateway reads the ledger only; refunds are sent from your own wallet. Only one gateway is
+active at a time, as for the other providers.
 
 ## Payment Statuses
 
