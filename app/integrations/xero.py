@@ -374,20 +374,16 @@ class XeroConnector(BaseConnector):
 
     def _create_xero_invoice(self, invoice, access_token: str, tenant_id: str) -> Optional[Dict]:
         """Create invoice in Xero"""
-        # Get customer mapping from integration config or invoice metadata
+        # Get customer mapping from integration config
         contact_mapping = self.integration.config.get("contact_mappings", {}) if self.integration else {}
         item_mapping = self.integration.config.get("item_mappings", {}) if self.integration else {}
 
-        # Try to get Xero contact ID from mapping or metadata
+        # Try to get Xero contact ID from mapping
         contact_id = None
         contact_name = invoice.client.name if invoice.client else "Unknown"
 
         if invoice.client_id:
-            # Check mapping first
             contact_id = contact_mapping.get(str(invoice.client_id))
-            # Fallback to invoice metadata
-            if not contact_id and hasattr(invoice, "metadata") and invoice.metadata:
-                contact_id = invoice.metadata.get("xero_contact_id")
 
         # Build Xero invoice structure
         xero_invoice = {
