@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- MCP `list_my_projects` and `find_project` now return project tasks (#1170).
 - **AI Helper** now deduplicates full `/chat/completions` base URLs, rejects non-HTTP(S) schemes and whitespace-only or `Bearer`-prefixed keys cleanly, surfaces HTTP-200 `{"error": ...}` gateway error envelopes and non-object JSON payloads instead of reporting false-positive connections, supports list-formatted content blocks, and keeps named provider presets from inheriting `AI_BASE_URL` / `AI_MODEL` configured for a different `AI_PROVIDER` in `.env`.
 - **Project health** — Rejected expenses no longer count towards the budget burn on a project's health page and in `/api/v1/projects/<project_id>/health`. Until now a rejected expense could turn a project from "Healthy" to "Critical". Pending, approved and reimbursed expenses count as before.
 - **Inventory turnover** — The report and its API now use the average stock during the period, over all warehouses, with each level weighted by how long it lasted. Until now they used today's stock, so a sold-out item showed a turnover of 0 and "Very Slow".
