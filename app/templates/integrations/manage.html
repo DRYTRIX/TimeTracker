@@ -275,7 +275,7 @@
     {% endif %}
 
     <!-- Integration Configuration Section (if connector provides config schema) -->
-    {% if active_integration and config_schema and config_schema.get('fields') %}
+    {% if active_integration and can_manage and config_schema and config_schema.get('fields') %}
     <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
         <h2 class="text-lg font-semibold mb-4">
             <i class="fas fa-cog mr-2"></i>{{ _('Integration Configuration') }}
@@ -532,7 +532,7 @@
 
         {% set active_integration = integration if is_global else user_integration %}
 
-        {% if connector_error %}
+        {% if connector_error and can_manage %}
         <div class="mb-4 p-3 bg-red-100 dark:bg-red-900/20 border border-red-300 dark:border-red-800 rounded-lg">
             <p class="text-sm text-red-800 dark:text-red-200">
                 <i class="fas fa-exclamation-triangle mr-2"></i>
@@ -606,7 +606,7 @@
                     {% endif %}
                 </div>
 
-                {% if active_integration.last_error %}
+                {% if active_integration.last_error and can_manage %}
                 <div class="mt-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
                     <p class="text-sm text-red-800 dark:text-red-200">
                         <i class="fas fa-exclamation-triangle mr-2"></i>
@@ -616,7 +616,7 @@
                 {% endif %}
             </div>
 
-            {% if connector %}
+            {% if connector and can_manage %}
             <div class="flex flex-wrap gap-2">
                 <form method="POST" action="{{ url_for('integrations.test_integration', integration_id=active_integration.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

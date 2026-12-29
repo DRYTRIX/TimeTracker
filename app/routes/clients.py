@@ -591,9 +591,10 @@ def view_client(client_id):
 
     email_threads = []
     try:
-        from app.services.email_sync_service import EmailSyncService
+        from app.services.email_sync_service import EmailSyncService, can_view_synced_emails
 
-        email_threads = EmailSyncService().threads_for_client(client_id)
+        if can_view_synced_emails(current_user):
+            email_threads = EmailSyncService().threads_for_client(client_id)
     except Exception as e:
         current_app.logger.debug("Could not load email threads for client %s: %s", client_id, e)
 

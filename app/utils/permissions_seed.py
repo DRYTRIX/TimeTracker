@@ -57,6 +57,11 @@ DEFAULT_PERMISSIONS = [
     {"name": "delete_own_clients", "description": "Delete own clients", "category": "clients"},
     {"name": "delete_all_clients", "description": "Delete all clients", "category": "clients"},
     {"name": "manage_client_notes", "description": "Manage client notes", "category": "clients"},
+    {
+        "name": "view_synced_emails",
+        "description": "View e-mails synced from the company's mailbox on clients, leads and deals",
+        "category": "clients",
+    },
     # Issue Permissions
     {"name": "view_all_issues", "description": "View all issues from all clients", "category": "issues"},
     {"name": "view_own_issues", "description": "View issues for assigned clients/projects", "category": "issues"},

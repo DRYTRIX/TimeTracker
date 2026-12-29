@@ -60,7 +60,7 @@
                     </dd>
                 </div>
                 {% endif %}
-                {% if integration.last_error %}
+                {% if integration.last_error and can_manage %}
                 <div>
                     <dt class="text-sm font-medium text-text-muted-light dark:text-text-muted-dark">{{ _('Last Error') }}</dt>
                     <dd class="text-text-light dark:text-text-dark text-sm text-red-600 dark:text-red-400">{{ integration.last_error[:100] }}{% if integration.last_error|length > 100 %}...{% endif %}</dd>
@@ -130,6 +130,7 @@
             </div>
             {% endif %}
             <div class="space-y-2">
+                {% if can_manage %}
                 {% if connector %}
                 <form method="POST" action="{{ url_for('integrations.test_integration', integration_id=integration.id) }}" class="mb-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -164,6 +165,7 @@
                         <i class="fas fa-trash mr-2"></i>{{ _('Delete') }}
                     </button>
                 </form>
+                {% endif %}
                 {% if integration.provider == 'caldav_calendar' %}
                 <a href="{{ url_for('integrations.caldav_setup') }}" class="block w-full bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors text-center">
                     <i class="fas fa-cog mr-2"></i>{{ _('Edit Configuration') }}

@@ -34,6 +34,21 @@ logger = logging.getLogger(__name__)
 integrations_bp = Blueprint("integrations", __name__)
 
 
+PER_USER_PROVIDERS = ("google_calendar", "caldav_calendar", "activitywatch")
+
+
+def _refuse_global(is_global):
+    """Redirect for users who are not administrators, or None.
+
+    A global integration belongs to the company: connecting, testing, syncing and exporting it work with
+    its account and with data of all users.
+    """
+    if is_global and not current_user.is_admin:
+        flash(_("Only administrators can use global integrations."), "error")
+        return redirect(url_for("integrations.list_integrations"))
+    return None
+
+
 def has_setup_wizard(provider):
     """Check if a setup wizard template exists for the given provider."""
     import re
@@ -158,16 +173,15 @@ def connect_integration(provider):
         return redirect(url_for("integrations.activitywatch_setup"))
 
     # Google Calendar, CalDAV, and ActivityWatch are per-user, all others are global
-    is_global = provider not in ("google_calendar", "caldav_calendar", "activitywatch")
+    is_global = provider not in PER_USER_PROVIDERS
+    refused = _refuse_global(is_global)
+    if refused:
+        return refused
 
     if is_global:
         # For global integrations, check if one exists
         integration = service.get_global_integration(provider)
         if not integration:
-            # Create global integration (admin only)
-            if not current_user.is_admin:
-                flash(_("Only administrators can set up global integrations."), "error")
-                return redirect(url_for("integrations.list_integrations"))
             result = service.create_integration(provider, user_id=None, is_global=True)
             if not result["success"]:
                 flash(result["message"], "error")
@@ -253,6 +267,9 @@ def oauth_callback(provider):
 
     # Find integration (global or per-user)
     is_global = provider != "google_calendar"
+    refused = _refuse_global(is_global)
+    if refused:
+        return refused
     if is_global:
         integration = service.get_global_integration(provider)
     else:
@@ -859,6 +876,7 @@ def manage_integration(provider):
         config_schema=config_schema,
         current_config=current_config,
         has_setup_wizard=has_setup_wizard,
+        can_manage=current_user.is_admin or not is_global,
     )
 
 
@@ -900,6 +918,12 @@ def view_integration(integration_id):
         .all()
     )
 
+    # The events and errors of a global integration can name the connected account or records of others
+    can_manage = current_user.is_admin or not integration.is_global
+    if not can_manage:
+        recent_events = []
+        connector_error = None
+
     return render_template(
         "integrations/view.html",
         integration=integration,
@@ -907,6 +931,7 @@ def view_integration(integration_id):
         connector_error=connector_error,
         credentials=credentials,
         recent_events=recent_events,
+        can_manage=can_manage,
     )
 
 
@@ -926,6 +951,10 @@ def test_integration(integration_id):
     if not integration:
         flash(_("Integration not found."), "error")
         return redirect(url_for("integrations.list_integrations"))
+
+    refused = _refuse_global(integration.is_global)
+    if refused:
+        return refused
 
     # For test_connection, pass user_id for per-user integrations, None for global
     # For per-user integrations, use the integration's user_id (which matches current_user for non-admins)
@@ -1022,6 +1051,10 @@ def sync_integration(integration_id):
         flash(_("Integration not found."), "error")
         return redirect(url_for("integrations.list_integrations"))
 
+    refused = _refuse_global(integration.is_global)
+    if refused:
+        return refused
+
     connector = service.get_connector(integration)
     if not connector:
         flash(_("Connector not available."), "error")
@@ -1090,6 +1123,10 @@ def download_integration_export(integration_id):
     if not integration:
         flash(_("Integration not found."), "error")
         return redirect(url_for("integrations.list_integrations"))
+
+    refused = _refuse_global(integration.is_global)
+    if refused:
+        return refused
 
     config = integration.config or {}
     filename = config.get("last_export_filename") or "export.bin"
@@ -1778,6 +1815,8 @@ def test_connection_wizard(provider):
 
     # Get integration
     is_global = provider not in ("google_calendar", "caldav_calendar", "activitywatch")
+    if is_global and not current_user.is_admin:
+        return jsonify({"success": False, "error": _("Only administrators can use global integrations.")}), 403
     if is_global:
         integration = service.get_global_integration(provider)
     else:

@@ -31,6 +31,10 @@ def activity_feed():
     # Build query
     query = Activity.query
 
+    # Users see only their own activities, administrators all of them (as in /api/activities)
+    if not current_user.is_admin:
+        user_id = current_user.id
+
     # Apply filters
     if user_id:
         query = query.filter_by(user_id=user_id)
@@ -99,6 +103,10 @@ def api_activity_feed():
 
     # Build query
     query = Activity.query
+
+    # Users see only their own activities, administrators all of them (as in /api/activities)
+    if not current_user.is_admin:
+        user_id = current_user.id
 
     # Apply filters
     if user_id:
