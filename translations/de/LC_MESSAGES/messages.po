@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: drytrix-timetracker\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
 "POT-Creation-Date: 2026-12-04 09:47+0100\n"
-"PO-Revision-Date: 2026-12-27 06:41\n"
+"PO-Revision-Date: 2026-12-30 10:27\n"
 "Last-Translator: \n"
 "Language: de\n"
 "Language-Team: German\n"
@@ -37187,5 +37187,105 @@ msgstr ""
 #: app/routes/bank_reconciliation.py:47
 #, python-format
 msgid "%(date)s can mean day/month or month/day, and nothing in the file settles it. The day was read first: %(read)s"
+msgstr ""
+
+#: app/templates/partials/_tester_banner.html
+msgid "Test the Android app"
+msgstr ""
+
+#: app/templates/partials/_tester_banner.html
+msgid "Help us launch the Android app"
+msgstr ""
+
+#: app/templates/partials/_tester_banner.html
+msgid "We need a few testers for 14 days. Joining takes two minutes."
+msgstr ""
+
+#: app/templates/partials/_tester_banner.html
+msgid "I'll help"
+msgstr ""
+
+#: app/templates/partials/_tester_banner.html
+msgid "Not now"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Help us launch TimeTracker on Android"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Join the closed test of the TimeTracker app for Android."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Before Google lets a new app into the Play Store, at least 12 people have to test it for 14 days in a row. Would you be one of them? It is free and takes two minutes."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "You get the real app: start and stop timers, log time, and see your projects and invoices on your phone."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Join the tester group"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Use the Google account that is on your Android phone. This is what gives you access."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Join the group"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Accept the test invitation"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Open this link on your phone and tap \"Become a tester\"."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Become a tester"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Install TimeTracker from Google Play"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "It can take a few minutes after accepting before the app shows up."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Open Google Play"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Sign in, or try the demo"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Use the address and sign-in of your own TimeTracker. No server? Tap \"Try the demo\" in the app."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Keep it for 14 days"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Leave the app installed and use it now and then. That is all Google needs."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "You can leave the test at any time with the same invitation link. On an iPhone? That app comes later; the website works on your phone too."
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Share this page"
+msgstr ""
+
+#: app/templates/main/testers.html
+msgid "Back to TimeTracker"
 msgstr ""
 
