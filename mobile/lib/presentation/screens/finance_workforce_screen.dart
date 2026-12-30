@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:timetracker_mobile/utils/money_format.dart';
 
 import '../providers/api_provider.dart';
 import '../providers/finance_workforce_providers.dart';
@@ -59,35 +61,55 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
       return const _FinanceWorkforceData.empty();
     }
 
-    final invoicesRes = await client.getInvoices(page: _invoicePage, perPage: 20);
-    final expensesRes = await client.getExpenses(page: _expensePage, perPage: 20);
+    // Only the projects are required. Without access to a part (or with its
+    // module off) that part stays empty; any other failure is named on screen.
+    final failed = <String>[];
+    Future<Map<String, dynamic>> optional(
+      String name,
+      Future<Map<String, dynamic>> request,
+    ) async {
+      try {
+        return await request;
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 403) failed.add(name);
+      } catch (_) {
+        failed.add(name);
+      }
+      return const {};
+    }
+
+    final invoicesRes = await optional('invoices', client.getInvoices(page: _invoicePage, perPage: 20));
+    final expensesRes = await optional('expenses', client.getExpenses(page: _expensePage, perPage: 20));
     final projectsRes = await client.getProjects(status: 'active', perPage: 100);
-    final clientsRes = await client.getClients(status: 'active', perPage: 100);
+    final clientsRes = await optional('clients', client.getClients(status: 'active', perPage: 100));
 
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day - now.weekday + 1);
     final end = start.add(const Duration(days: 6));
 
-    final capacityRes = await client.getCapacityReport(
+    final capacityRes = await optional('capacity', client.getCapacityReport(
       startDate: start.toIso8601String().split('T')[0],
       endDate: end.toIso8601String().split('T')[0],
-    );
+    ));
 
-    final periodsRes = await client.getTimesheetPeriods(
+    final periodsRes = await optional('timesheets', client.getTimesheetPeriods(
       startDate: start.toIso8601String().split('T')[0],
       endDate: end.toIso8601String().split('T')[0],
-    );
-    final leaveTypesRes = await client.getLeaveTypes();
-    final timeOffReqRes = await client.getTimeOffRequests();
-    final balancesRes = await client.getTimeOffBalances();
-    final meRes = await client.getUsersMe();
+    ));
+    final leaveTypesRes = await optional('leave types', client.getLeaveTypes());
+    final timeOffReqRes = await optional('time off', client.getTimeOffRequests());
+    final balancesRes = await optional('leave balances', client.getTimeOffBalances());
+    final meRes = await optional('your account', client.getUsersMe());
     Map<String, dynamic> reportSummary = {};
     try {
       final monthStart = DateTime(now.year, now.month, 1);
-      reportSummary = await client.getReportSummary(
+      final report = await client.getReportSummary(
         startDate: monthStart.toIso8601String().split('T')[0],
         endDate: now.toIso8601String().split('T')[0],
       );
+      reportSummary = report['summary'] is Map
+          ? Map<String, dynamic>.from(report['summary'] as Map)
+          : report;
     } catch (_) {
       reportSummary = {};
     }
@@ -135,6 +157,7 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
       reportSummary: reportSummary,
       timeEntryApprovals: timeEntryApprovals,
       invoiceApprovals: invoiceApprovals,
+      failedParts: failed,
     );
   }
 
@@ -960,16 +983,24 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (data.failedParts.isNotEmpty) ...[
+                  Text(
+                    'Could not load: ${data.failedParts.join(', ')}. Pull down to try again.',
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (data.reportSummary.isNotEmpty)
                   _SectionCard(
                     title: 'This month',
-                    subtitle: 'Time & revenue summary',
+                    subtitle: 'Your tracked time',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Hours: ${data.reportSummary['total_hours'] ?? data.reportSummary['hours'] ?? '-'}'),
                         Text('Billable: ${data.reportSummary['billable_hours'] ?? '-'}'),
-                        Text('Revenue est.: ${data.reportSummary['estimated_revenue'] ?? data.reportSummary['revenue'] ?? '-'}'),
+                        if ((data.reportSummary['estimated_revenue'] ?? data.reportSummary['revenue']) != null)
+                          Text('Revenue est.: ${data.reportSummary['estimated_revenue'] ?? data.reportSummary['revenue']}'),
                       ],
                     ),
                   ),
@@ -1062,7 +1093,6 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
                             final invoiceId = invoiceIdRaw is num ? invoiceIdRaw.toInt() : null;
                             final number = (invoice['invoice_number'] ?? invoice['id'] ?? 'N/A').toString();
                             final status = (invoice['status'] ?? 'unknown').toString();
-                            final total = (invoice['total_amount'] ?? invoice['total'] ?? '-').toString();
                             final totalAmount = (invoice['total_amount'] ?? invoice['total']);
                             final totalPaid = totalAmount is num ? totalAmount.toDouble() : double.tryParse(totalAmount.toString());
                             return ListTile(
@@ -1082,7 +1112,7 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(total),
+                                  Text(formatMoney(totalAmount, invoice['currency_code'])),
                                   if (invoiceId != null)
                                     PopupMenuButton<String>(
                                       onSelected: (value) async {
@@ -1182,7 +1212,7 @@ class _FinanceWorkforceScreenState extends ConsumerState<FinanceWorkforceScreen>
                             final expenseId = (expense['id'] as num?)?.toInt();
                             final category = (expense['category'] ?? 'General').toString();
                             final title = (expense['title'] ?? category).toString();
-                            final amount = (expense['amount'] ?? '-').toString();
+                            final amount = formatMoney(expense['amount'], expense['currency_code']);
                             final date = (expense['expense_date'] ?? expense['date'] ?? '').toString();
                             final status = (expense['status'] ?? '').toString();
                             return ListTile(
@@ -1512,6 +1542,7 @@ class _FinanceWorkforceData {
   final Map<String, dynamic> reportSummary;
   final List<Map<String, dynamic>> timeEntryApprovals;
   final List<Map<String, dynamic>> invoiceApprovals;
+  final List<String> failedParts;
 
   const _FinanceWorkforceData({
     required this.invoices,
@@ -1530,6 +1561,7 @@ class _FinanceWorkforceData {
     this.reportSummary = const {},
     this.timeEntryApprovals = const [],
     this.invoiceApprovals = const [],
+    this.failedParts = const [],
   });
 
   const _FinanceWorkforceData.empty()
@@ -1548,5 +1580,6 @@ class _FinanceWorkforceData {
         expenseTotalPages = 1,
         reportSummary = const {},
         timeEntryApprovals = const [],
-        invoiceApprovals = const [];
+        invoiceApprovals = const [],
+        failedParts = const [];
 }

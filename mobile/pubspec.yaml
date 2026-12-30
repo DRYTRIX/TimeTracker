@@ -46,7 +46,6 @@ dependencies:
   connectivity_plus: ^7.3.2
   timeago: ^3.6.1
   package_info_plus: ^10.2.2
-  google_fonts: ^9.0.0
   share_plus: ^13.3.1
   geolocator: ^14.0.1
 
@@ -66,6 +65,25 @@ flutter:
 
   assets:
     - assets/icon/
+
+  # Bundled (SIL Open Font License), so the app never downloads fonts.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: IBM Plex Sans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

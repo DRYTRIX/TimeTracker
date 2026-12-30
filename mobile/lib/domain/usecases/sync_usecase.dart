@@ -45,7 +45,7 @@ class SyncUseCase {
   // Check if device is online
   Future<bool> _isOnline() async {
     final connectivityResult = await _connectivity.checkConnectivity();
-    return connectivityResult != ConnectivityResult.none;
+    return !connectivityResult.contains(ConnectivityResult.none);
   }
 
   // Full sync: process queue and sync from server

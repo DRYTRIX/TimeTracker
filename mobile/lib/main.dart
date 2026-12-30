@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timetracker_mobile/core/constants/app_constants.dart';
 import 'package:timetracker_mobile/core/services/idle_detection_service.dart';
@@ -15,6 +16,7 @@ import 'package:timetracker_mobile/presentation/screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await LocalStorage.init();
   await initMobileOpenTelemetry();
 
@@ -58,7 +60,11 @@ class TimeTrackerApp extends ConsumerWidget {
         return Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) => IdleDetectionService.instance.markActive(),
-          child: child ?? const SizedBox.shrink(),
+          // Screens without an app bar (splash, sign-in) need this too.
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.overlayStyle(Theme.of(context).brightness),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

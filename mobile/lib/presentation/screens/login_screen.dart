@@ -7,9 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:timetracker_mobile/core/config/app_config.dart';
 import 'package:timetracker_mobile/core/constants/app_constants.dart';
+import 'package:timetracker_mobile/core/constants/demo_server.dart';
 import 'package:timetracker_mobile/core/services/notification_service.dart';
 import 'package:timetracker_mobile/core/telemetry/mobile_otel.dart';
-import 'package:timetracker_mobile/core/theme/app_theme.dart';
+import 'package:timetracker_mobile/presentation/widgets/app_logo.dart';
 import 'package:timetracker_mobile/data/api/api_client.dart';
 import 'package:timetracker_mobile/domain/usecases/sync_usecase.dart';
 import 'package:timetracker_mobile/utils/network/connection_diagnostics.dart';
@@ -34,6 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _storage = const FlutterSecureStorage();
   bool _isLoading = false;
   bool _awaiting2fa = false;
+  bool _showTokenField = false;
   String? _loginTempToken;
   String? _pendingServerUrl;
   String? _error;
@@ -154,6 +156,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
       }
     }
+  }
+
+  /// Fills in the public demo's sign-in and uses it.
+  Future<void> _tryDemo() async {
+    _serverUrlController.text = DemoServer.url;
+    _usernameController.text = DemoServer.username;
+    _passwordController.text = DemoServer.password;
+    await _handleLogin();
   }
 
   Future<void> _handleLogin() async {
@@ -429,39 +439,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.4),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Image.asset(
-                        'assets/icon/app_icon_foreground.png',
-                        fit: BoxFit.contain,
-                        semanticLabel: 'TimeTracker logo',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
+                  const Center(child: AppLogo()),
+                  const SizedBox(height: 20),
                   Text(
-                    'TimeTracker',
-                    style: Theme.of(context).textTheme.headlineLarge,
+                    'Sign in to TimeTracker',
+                    style: Theme.of(context).textTheme.headlineSmall,
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(
-                    'Connect to your server',
-                    style: Theme.of(context).textTheme.bodyLarge,
+                    'Use the same sign-in as on the web.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
@@ -469,9 +459,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     controller: _serverUrlController,
                     decoration: const InputDecoration(
                       labelText: 'Server URL',
-                      hintText: 'https://timetracker.example.com (no path)',
+                      hintText: 'https://timetracker.example.com',
                       prefixIcon: Icon(Icons.link),
-                      helperText: 'Use exact base URL. For self-signed or DDNS certs, tap "Yes, trust" if prompted.',
+                      helperText: 'The address you open in your browser',
                     ),
                     keyboardType: TextInputType.url,
                     validator: (value) {
@@ -497,6 +487,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     },
                   ),
                   if (_awaiting2fa) ...[
+                    const SizedBox(height: 16),
                     Text(
                       'Enter the 6-digit code from your authenticator app.',
                       style: Theme.of(context).textTheme.bodyMedium,
@@ -560,26 +551,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'OIDC-only servers: create an API token in Admin → API tokens and paste it below.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _apiTokenController,
-                      decoration: const InputDecoration(
-                        labelText: 'Or paste API token',
-                        hintText: 'tt_…',
-                        prefixIcon: Icon(Icons.key),
-                      ),
-                      obscureText: true,
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: _isLoading ? null : _connectWithApiToken,
-                      child: const Text('Connect with token'),
-                    ),
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 16),
@@ -629,7 +600,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: _isLoading ? null : _handleLogin,
                     child: _isLoading
                         ? const SizedBox(
@@ -637,8 +608,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(_awaiting2fa ? 'Verify code' : 'Login'),
+                        : Text(_awaiting2fa ? 'Verify code' : 'Sign in'),
                   ),
+                  if (!_awaiting2fa) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _isLoading ? null : _tryDemo,
+                      child: const Text('Try the demo'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No server yet? The demo has sample data that everyone shares, '
+                      'so don\'t enter anything private.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    if (!_showTokenField)
+                      TextButton(
+                        onPressed: _isLoading ? null : () => setState(() => _showTokenField = true),
+                        child: const Text('Use an API token instead'),
+                      )
+                    else ...[
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _apiTokenController,
+                        decoration: const InputDecoration(
+                          labelText: 'API token',
+                          hintText: 'tt_…',
+                          prefixIcon: Icon(Icons.key),
+                          helperText: 'For servers with single sign-on only. '
+                              'Create one on the web under Admin → API tokens.',
+                        ),
+                        obscureText: true,
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _isLoading ? null : _connectWithApiToken,
+                        child: const Text('Connect with token'),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),

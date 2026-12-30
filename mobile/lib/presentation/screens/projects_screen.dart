@@ -155,19 +155,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                                     title: Text(project.name),
                                     subtitle: client.isEmpty
                                         ? null
-                                        : Padding(
-                                            padding: const EdgeInsets.only(top: AppSpacing.xs),
-                                            child: Wrap(
-                                              spacing: AppSpacing.xs,
-                                              runSpacing: AppSpacing.xxs,
-                                              children: [
-                                                Chip(
-                                                  visualDensity: VisualDensity.compact,
-                                                  label: Text(client),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
+                                        : Text(client),
                                     trailing: IconButton.filledTonal(
                                       onPressed: () => _startTimerForProject(project),
                                       icon: const Icon(Icons.play_arrow),
