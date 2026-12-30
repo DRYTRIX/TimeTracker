@@ -18,3 +18,9 @@ CVE-2026-114612
 # never use ImageMath. 13.0.0 is the latest release and no fixed version exists
 # yet. Clear by bumping Pillow once a release above 13.0.0 is out.
 CVE-2026-137940
+#
+# GHSA-g75f-g53v-794x (bleach): linkify(parse_email=True) can use a lot of CPU on
+# crafted text. TimeTracker only calls bleach.clean(); tests/test_bleach_usage.py
+# fails when linkify is used. 6.4.0 is the latest release and no fixed version
+# exists yet. Clear by bumping bleach once a release above 6.4.0 is out.
+GHSA-g75f-g53v-794x
