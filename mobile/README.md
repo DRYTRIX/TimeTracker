@@ -119,6 +119,16 @@ flutter build apk --release
 flutter build appbundle --release
 ```
 
+See [PLAY_CLOSED_TEST.md](../docs/mobile-desktop-apps/PLAY_CLOSED_TEST.md) for the closed test on Google Play.
+
+### Screenshots
+
+```bash
+flutter test --update-goldens tool/screenshots/screenshots_test.dart
+```
+
+draws the main screens with sample data, in light and dark, into `tool/screenshots/out/`. They have the size Google Play wants for phone screenshots.
+
 ### iOS
 
 ```bash

@@ -1068,7 +1068,7 @@ Returns a single transfer (the pair of out/in movements) or `404` if not found.
   Query: `date_from`, `date_to`, `stock_item_id`, `warehouse_id`, `movement_type`, `page`, `per_page`. Returns `movements` and optional `pagination`.
 
 - **Turnover:** `GET /api/v1/inventory/reports/turnover`  
-  Query: `start_date`, `end_date`, `item_id`. Returns `start_date`, `end_date`, `items` (turnover metrics per item).
+  Query: `start_date`, `end_date`, `item_id`. Returns `start_date`, `end_date`, `items` (turnover metrics per item). `avg_stock` is the average stock during the period over all warehouses, with each level weighted by how long it lasted.
 
 - **Low Stock:** `GET /api/v1/inventory/reports/low-stock`  
   Query: `warehouse_id` (optional). Returns `items` (entries below reorder point with `quantity_on_hand`, `reorder_point`, `shortfall`, etc.).

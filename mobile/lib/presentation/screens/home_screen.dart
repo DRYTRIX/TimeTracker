@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timetracker_mobile/data/models/project.dart';
 import 'package:timetracker_mobile/data/models/time_entry.dart';
+import 'package:timetracker_mobile/core/theme/app_theme.dart';
 import 'package:timetracker_mobile/core/theme/app_tokens.dart';
 import '../providers/attendance_provider.dart';
 import '../providers/timer_provider.dart';
@@ -12,6 +13,7 @@ import 'package:timetracker_mobile/utils/date_format_utils.dart';
 import 'package:timetracker_mobile/core/services/idle_detection_service.dart';
 import 'package:timetracker_mobile/core/services/notification_service.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/start_timer_sheet.dart';
 import '../widgets/workday_card.dart';
 import 'timer_screen.dart';
 import 'projects_screen.dart';
@@ -98,7 +100,6 @@ class _HomeScreenState extends State<HomeScreen> {
     const TimeEntriesScreen(),
     const FinanceWorkforceScreen(),
     const MoreHubScreen(),
-    const SettingsScreen(),
   ];
 
   @override
@@ -141,27 +142,8 @@ class _HomeScreenState extends State<HomeScreen> {
             selectedIcon: Icon(Icons.more_horiz),
             label: 'More',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
         ],
       ),
-      floatingActionButton: _currentIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const TimerScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Start Timer'),
-            )
-          : null,
     );
   }
 }
@@ -233,99 +215,62 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Dashboard'),
+        title: const Text('Home'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Active Timer Card
-            Card(
-              child: InkWell(
-                onTap: timerState.isRunning
-                    ? () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const TimerScreen(),
-                          ),
-                        )
-                    : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Active Timer',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      if (timerState.isRunning && timerState.activeTimer != null)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _formatTimer(ref.read(timerProvider.notifier).getElapsedTime()),
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              'Tap to view details',
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ],
-                        )
-                      else
-                        Text(
-                          'No active timer',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            _timerCard(timerState, projectsState.projects),
             const SizedBox(height: AppSpacing.md),
             const WorkdayCard(),
             const SizedBox(height: AppSpacing.md),
-            // Today's Summary Card
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      'Today\'s Summary',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      entriesState.isLoading
-                          ? 'Loading...'
-                          : '${hours}h ${minutes}m',
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: entriesState.isLoading
-                                ? theme.colorScheme.onSurfaceVariant
-                                : null,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Today', style: theme.textTheme.titleMedium),
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            entriesState.entries.length == 1
+                                ? '1 entry'
+                                : '${entriesState.entries.length} entries',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      entriesState.isLoading ? '…' : '${hours}h ${minutes}m',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             Text(
-              'Recent Entries',
+              'Recent entries',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -355,9 +300,6 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
                 return Card(
                   margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: ListTile(
-                    leading: CircleAvatar(
-                      child: const Icon(Icons.timer),
-                    ),
                     title: Text(
                       projectName,
                       style: projectName == 'Unknown project'
@@ -366,12 +308,15 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
                             )
                           : null,
                     ),
-                    subtitle: Text(subtitle),
+                    subtitle: Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     trailing: Text(
                       entry.formattedDuration,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w600,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
                   ),
@@ -383,16 +328,88 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
     );
   }
 
-  String _formatTimer(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:'
-             '${minutes.toString().padLeft(2, '0')}:'
-             '${seconds.toString().padLeft(2, '0')}';
+  /// The first thing on the screen: what is running, or a way to start.
+  Widget _timerCard(TimerState timerState, List<Project> projects) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final timer = timerState.activeTimer;
+    if (timer == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('No timer running', style: theme.textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Pick a project and start tracking.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.icon(
+                onPressed: timerState.isLoading ? null : () => showStartTimerSheet(context),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Start timer'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
-    return '${minutes.toString().padLeft(2, '0')}:'
-           '${seconds.toString().padLeft(2, '0')}';
+
+    final paused = timerState.isPaused;
+    final accent = paused ? colors.onSurfaceVariant : colors.live;
+    final project = projects.where((p) => p.id == timer.projectId).firstOrNull;
+    final notes = timer.notes?.trim() ?? '';
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.brMd,
+        side: BorderSide(color: accent),
+      ),
+      child: InkWell(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const TimerScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(paused ? Icons.pause_circle_outline : Icons.timer, size: 18, color: accent),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    paused ? 'Paused' : 'Running',
+                    style: theme.textTheme.labelLarge?.copyWith(color: accent),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                timer.formattedElapsed,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(project?.name ?? timer.displayLabel, style: theme.textTheme.titleMedium),
+              if (notes.isNotEmpty)
+                Text(
+                  notes,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -3,7 +3,7 @@
 import logging
 import os
 from datetime import datetime, timedelta
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
 import requests
@@ -116,6 +116,14 @@ class OutlookEmailConnector(BaseConnector):
         db.session.commit()
         return {"access_token": data["access_token"], "expires_at": expires_at.isoformat()}
 
+    def _own_address(self, token: str) -> Optional[str]:
+        """Address of the connected mailbox, or None if it can't be read."""
+        try:
+            r = requests.get(f"{self.API_BASE}/me", headers={"Authorization": f"Bearer {token}"}, timeout=20)
+            return (r.json().get("mail") or r.json().get("userPrincipalName")) if r.status_code == 200 else None
+        except (requests.RequestException, ValueError):
+            return None
+
     def test_connection(self) -> Dict[str, Any]:
         token = self.get_access_token()
         if not token:
@@ -199,5 +207,7 @@ class OutlookEmailConnector(BaseConnector):
         from app.services.email_sync_service import EmailSyncService
 
         threads = self.list_recent_threads()
-        result = EmailSyncService().ingest_threads("outlook", threads)
+        result = EmailSyncService().ingest_threads(
+            "outlook", threads, own_address=self._own_address(self.get_access_token()) if threads else None
+        )
         return {"success": True, "synced": result.get("created", 0) + result.get("updated", 0), **result}

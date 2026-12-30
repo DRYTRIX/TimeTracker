@@ -90,6 +90,9 @@ class Config:
     ALLOW_SELF_REGISTER = os.getenv("ALLOW_SELF_REGISTER", "false").lower() == "true"
     ADMIN_USERNAMES = [u.strip() for u in os.getenv("ADMIN_USERNAMES", "admin").split(",") if u.strip()]
 
+    # Android closed test: join page of the tester Google Group (empty = off)
+    TESTER_GROUP_URL = os.getenv("TESTER_GROUP_URL", "").strip()
+
     # Demo mode: single fixed user, credentials shown on login, no other account creation
     DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
     DEMO_USERNAME = (os.getenv("DEMO_USERNAME", "demo") or "demo").strip().lower()

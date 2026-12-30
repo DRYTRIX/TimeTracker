@@ -166,9 +166,10 @@ def view_lead(lead_id):
     )
     email_threads = []
     try:
-        from app.services.email_sync_service import EmailSyncService
+        from app.services.email_sync_service import EmailSyncService, can_view_synced_emails
 
-        email_threads = EmailSyncService().threads_for_lead(lead_id)
+        if can_view_synced_emails(current_user):
+            email_threads = EmailSyncService().threads_for_lead(lead_id)
     except Exception:
         pass
     return render_template("leads/view.html", lead=lead, activities=activities, email_threads=email_threads)

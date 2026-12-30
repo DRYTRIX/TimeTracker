@@ -81,6 +81,7 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   void _startPolling() {
     Future.delayed(const Duration(seconds: 5), () {
+      if (!mounted) return; // signed out in the meantime
       if (state.isActive && repository != null) {
         _loadTimerStatus(silent: true);
         _startPolling();

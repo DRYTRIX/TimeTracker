@@ -1,0 +1,31 @@
+{# "Become a tester" for phone browsers on Android, while the closed test looks for testers.
+   Not for administrators: their update notice and buttons use the same corner. #}
+{% if tester_program_active and not is_admin_user %}
+<aside id="testerBanner" class="hidden fixed inset-x-3 {{ "bottom-40 md:bottom-24" if current_user.is_authenticated else "bottom-4" }} z-[54] rounded-xl border border-border-light dark:border-border-dark bg-card-light dark:bg-card-dark shadow-xl p-4 md:left-auto md:right-4 md:w-96" aria-label="{{ _('Test the Android app') }}">
+    <div class="flex items-start gap-3">
+        <img src="{{ url_for('static', filename='images/timetracker-logo-light.svg') }}" alt="" class="w-9 h-9 shrink-0 dark:hidden">
+        <img src="{{ url_for('static', filename='images/timetracker-logo-dark.svg') }}" alt="" class="w-9 h-9 shrink-0 hidden dark:block">
+        <div class="min-w-0">
+            <p class="font-semibold text-text-light dark:text-text-dark">{{ _('Help us launch the Android app') }}</p>
+            <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('We need a few testers for 14 days. Joining takes two minutes.') }}</p>
+        </div>
+    </div>
+    <div class="mt-3 flex gap-2">
+        <a href="{{ url_for('main.testers') }}" class="btn btn-primary flex-1 justify-center no-underline">{{ _("I'll help") }}</a>
+        <button type="button" id="testerBannerDismiss" class="btn btn-secondary flex-1 justify-center">{{ _('Not now') }}</button>
+    </div>
+</aside>
+<script nonce="{{ csp_nonce() }}">
+    (function () {
+        var KEY = 'tt-tester-banner-until';
+        var banner = document.getElementById('testerBanner');
+        if (!banner || !/android/i.test(navigator.userAgent)) return;
+        try { if (Number(localStorage.getItem(KEY) || 0) > Date.now()) return; } catch (_) { /* private mode */ }
+        banner.classList.remove('hidden');
+        document.getElementById('testerBannerDismiss').addEventListener('click', function () {
+            banner.classList.add('hidden');
+            try { localStorage.setItem(KEY, String(Date.now() + 30 * 86400000)); } catch (_) { /* comes back next time */ }
+        });
+    })();
+</script>
+{% endif %}

@@ -22,6 +22,7 @@ services:
       - ROUNDING_MINUTES=${ROUNDING_MINUTES:-1}
       - SINGLE_ACTIVE_TIMER=${SINGLE_ACTIVE_TIMER:-true}
       - ALLOW_SELF_REGISTER=${ALLOW_SELF_REGISTER:-true}
+      - TESTER_GROUP_URL=${TESTER_GROUP_URL:-}
       - IDLE_TIMEOUT_MINUTES=${IDLE_TIMEOUT_MINUTES:-30}
       - ADMIN_USERNAMES=${ADMIN_USERNAMES:-admin}
       # Required — generate with: openssl rand -hex 32

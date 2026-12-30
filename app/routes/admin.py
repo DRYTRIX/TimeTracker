@@ -1858,7 +1858,7 @@ def settings():
         ai_api_key = (request.form.get("ai_api_key") or "").strip()
         if (
             ai_provider != previous_provider
-            and {"cheaperinference", "infer", "martllm", "anubisrouter", "gmicloud", "trustedrouter"}
+            and {"cheaperinference", "infer", "martllm", "anubisrouter", "gmicloud", "trustedrouter", "xindu"}
             & {previous_provider, ai_provider}
             and ai_config["api_key_set"]
         ):

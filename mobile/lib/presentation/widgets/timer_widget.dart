@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timetracker_mobile/core/theme/app_theme.dart';
 import 'package:timetracker_mobile/core/theme/app_tokens.dart';
 import 'package:timetracker_mobile/data/models/project.dart';
 import 'package:timetracker_mobile/data/models/task.dart';
@@ -90,7 +91,7 @@ class _TimerWidgetState extends ConsumerState<TimerWidget> {
           children: [
             Row(
               children: [
-                Icon(isActive ? Icons.timer : Icons.timer_outlined, color: cs.primary),
+                Icon(isActive ? Icons.timer : Icons.timer_outlined, color: isActive ? cs.live : cs.primary),
                 const SizedBox(width: AppSpacing.sm),
                 Text('Timer', style: theme.textTheme.titleLarge),
                 const Spacer(),
@@ -112,8 +113,9 @@ class _TimerWidgetState extends ConsumerState<TimerWidget> {
                         Text(
                           elapsedText,
                           style: theme.textTheme.displayMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: cs.primary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                            color: timerState.isPaused ? cs.onSurfaceVariant : cs.live,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -193,7 +195,8 @@ class _TimerWidgetState extends ConsumerState<TimerWidget> {
                         Text(
                           elapsedText,
                           style: theme.textTheme.displayMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
                             color: cs.onSurfaceVariant,
                           ),
                           textAlign: TextAlign.center,
@@ -205,12 +208,15 @@ class _TimerWidgetState extends ConsumerState<TimerWidget> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: AppSpacing.lg),
-                        FilledButton.icon(
-                          onPressed: timerState.isLoading
-                              ? null
-                              : () => showStartTimerSheet(context),
-                          icon: const Icon(Icons.play_arrow),
-                          label: const Text('Start'),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: timerState.isLoading
+                                ? null
+                                : () => showStartTimerSheet(context),
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('Start timer'),
+                          ),
                         ),
                       ],
                     ),

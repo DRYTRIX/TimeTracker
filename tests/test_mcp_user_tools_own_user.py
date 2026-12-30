@@ -26,6 +26,11 @@ class FakeClient:
 
     def get(self, path, **params):
         self.calls.append(("GET", path, params))
+        if path == "/api/v1/projects":
+            return {"projects": [{"id": 1, "name": "Website"}, {"id": 2, "name": "Audit"}]}
+        if path == "/api/v1/tasks":
+            tasks = {1: [{"id": 11, "name": "Design"}, {"id": 12, "name": "Backend"}]}
+            return {"tasks": tasks.get(params.get("project_id"), [])}
         if path == "/api/v1/users/me":
             return ME
         if path.startswith("/api/v1/time-entries/"):
@@ -55,6 +60,25 @@ def _call(name, args, fake):
 
 def _list_params(fake):
     return [params for method, path, params in fake.calls if method == "GET" and path == "/api/v1/time-entries"]
+
+
+def test_list_my_projects_attaches_tasks_by_project():
+    fake = FakeClient()
+    out = _call("list_my_projects", {}, fake)
+    assert {p["id"]: [t["id"] for t in p["tasks"]] for p in out["projects"]} == {1: [11, 12], 2: []}
+    params = [p for method, path, p in fake.calls if method == "GET" and path == "/api/v1/tasks"]
+    assert sorted(params, key=lambda p: p["project_id"]) == [
+        {"project_id": 1, "per_page": 100},
+        {"project_id": 2, "per_page": 100},
+    ]
+
+
+def test_find_project_filters_tasks_by_name():
+    fake = FakeClient()
+    out = _call("find_project", {"query": "Web", "task_query": "dEsI"}, fake)
+    assert [m["tasks"] for m in out["matches"]] == [[{"id": 11, "name": "Design"}]]
+    params = [p for method, path, p in fake.calls if method == "GET" and path == "/api/v1/tasks"]
+    assert params == [{"project_id": 1, "per_page": 100}]
 
 
 def test_list_my_time_entries_passes_own_user_id():

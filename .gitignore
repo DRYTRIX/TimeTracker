@@ -168,6 +168,7 @@ test_*.db
 junit.xml
 *.xml
 !mobile/android/app/src/main/AndroidManifest.xml
+!mobile/android/app/src/main/res/**/*.xml
 !templates/unraid/*.xml
 !ca_profile.xml
 test-results/
@@ -280,3 +281,6 @@ donate_hide_private.pem
 # Flutter iOS generated (machine-local FLUTTER_ROOT)
 mobile/ios/Flutter/Generated.xcconfig
 mobile/ios/Flutter/flutter_export_environment.sh
+
+# Mobile screenshots (mobile/tool/screenshots)
+mobile/tool/screenshots/out/

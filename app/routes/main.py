@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
     flash,
     jsonify,
@@ -45,6 +46,7 @@ from app.models.dashboard_layout import (
 )
 from app.models.time_entry import local_now
 from app.utils.license_utils import is_license_activated
+from app.utils.mobile_testers import PLAY_OPT_IN_URL, PLAY_STORE_URL, tester_group_url
 from app.utils.posthog_segmentation import update_user_segments_if_needed
 from app.utils.safe_redirect import safe_redirect_target
 
@@ -778,6 +780,20 @@ def readiness_check():
 def about():
     """About page"""
     return render_template("main/about.html")
+
+
+@main_bp.route("/testers")
+def testers():
+    """How to join the closed test of the Android app (public, to be shared)."""
+    group_url = tester_group_url()
+    if not group_url:
+        abort(404)
+    return render_template(
+        "main/testers.html",
+        group_url=group_url,
+        opt_in_url=PLAY_OPT_IN_URL,
+        store_url=PLAY_STORE_URL,
+    )
 
 
 @main_bp.route("/help")

@@ -38841,3 +38841,103 @@ msgstr "Opération terminée avec succès"
 #, fuzzy
 msgid "You do not have permission to access this resource"
 msgstr "Vous n'êtes pas autorisé à accéder à cette page"
+
+#: app/templates/partials/_tester_banner.html
+msgid "Test the Android app"
+msgstr "Tester l'appli Android"
+
+#: app/templates/partials/_tester_banner.html
+msgid "Help us launch the Android app"
+msgstr "Aidez-nous à lancer l'appli Android"
+
+#: app/templates/partials/_tester_banner.html
+msgid "We need a few testers for 14 days. Joining takes two minutes."
+msgstr "Il nous faut quelques testeurs pendant 14 jours. S'inscrire prend deux minutes."
+
+#: app/templates/partials/_tester_banner.html
+msgid "I'll help"
+msgstr "J'aide"
+
+#: app/templates/partials/_tester_banner.html
+msgid "Not now"
+msgstr "Pas maintenant"
+
+#: app/templates/main/testers.html
+msgid "Help us launch TimeTracker on Android"
+msgstr "Aidez-nous à lancer TimeTracker sur Android"
+
+#: app/templates/main/testers.html
+msgid "Join the closed test of the TimeTracker app for Android."
+msgstr "Participez au test fermé de l'appli TimeTracker pour Android."
+
+#: app/templates/main/testers.html
+msgid "Before Google lets a new app into the Play Store, at least 12 people have to test it for 14 days in a row. Would you be one of them? It is free and takes two minutes."
+msgstr "Avant d'accepter une nouvelle appli dans le Play Store, Google demande qu'au moins 12 personnes la testent pendant 14 jours d'affilée. Voulez-vous en faire partie ? C'est gratuit et ça prend deux minutes."
+
+#: app/templates/main/testers.html
+msgid "You get the real app: start and stop timers, log time, and see your projects and invoices on your phone."
+msgstr "Vous recevez la vraie appli : lancez et arrêtez des minuteurs, saisissez votre temps et consultez vos projets et factures sur votre téléphone."
+
+#: app/templates/main/testers.html
+msgid "Join the tester group"
+msgstr "Rejoignez le groupe de testeurs"
+
+#: app/templates/main/testers.html
+msgid "Use the Google account that is on your Android phone. This is what gives you access."
+msgstr "Utilisez le compte Google de votre téléphone Android. C'est ce qui vous donne l'accès."
+
+#: app/templates/main/testers.html
+msgid "Join the group"
+msgstr "Rejoindre le groupe"
+
+#: app/templates/main/testers.html
+msgid "Accept the test invitation"
+msgstr "Acceptez l'invitation au test"
+
+#: app/templates/main/testers.html
+msgid "Open this link on your phone and tap \"Become a tester\"."
+msgstr "Ouvrez ce lien sur votre téléphone et touchez « Devenir testeur »."
+
+#: app/templates/main/testers.html
+msgid "Become a tester"
+msgstr "Devenir testeur"
+
+#: app/templates/main/testers.html
+msgid "Install TimeTracker from Google Play"
+msgstr "Installez TimeTracker depuis Google Play"
+
+#: app/templates/main/testers.html
+msgid "It can take a few minutes after accepting before the app shows up."
+msgstr "Après l'acceptation, l'appli peut mettre quelques minutes à apparaître."
+
+#: app/templates/main/testers.html
+msgid "Open Google Play"
+msgstr "Ouvrir Google Play"
+
+#: app/templates/main/testers.html
+msgid "Sign in, or try the demo"
+msgstr "Connectez-vous ou essayez la démo"
+
+#: app/templates/main/testers.html
+msgid "Use the address and sign-in of your own TimeTracker. No server? Tap \"Try the demo\" in the app."
+msgstr "Utilisez l'adresse et les identifiants de votre propre TimeTracker. Pas de serveur ? Touchez « Try the demo » dans l'appli."
+
+#: app/templates/main/testers.html
+msgid "Keep it for 14 days"
+msgstr "Gardez-la 14 jours"
+
+#: app/templates/main/testers.html
+msgid "Leave the app installed and use it now and then. That is all Google needs."
+msgstr "Laissez l'appli installée et utilisez-la de temps en temps. C'est tout ce qu'il faut à Google."
+
+#: app/templates/main/testers.html
+msgid "You can leave the test at any time with the same invitation link. On an iPhone? That app comes later; the website works on your phone too."
+msgstr "Vous pouvez quitter le test à tout moment via le même lien d'invitation. Vous avez un iPhone ? Cette appli arrivera plus tard ; le site fonctionne aussi sur votre téléphone."
+
+#: app/templates/main/testers.html
+msgid "Share this page"
+msgstr "Partager cette page"
+
+#: app/templates/main/testers.html
+msgid "Back to TimeTracker"
+msgstr "Retour à TimeTracker"

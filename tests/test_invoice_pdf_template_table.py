@@ -314,3 +314,98 @@ def test_table_at_x_below_margin_renders_valid_pdf(app):
         pdf_bytes = renderer.render_to_bytes()
         assert pdf_bytes.startswith(b"%PDF")
         assert len(pdf_bytes) > 500
+
+
+def _pages(app, count, description="Entry", extra=()):
+    """Text of each page of an invoice with *count* items."""
+    import io
+
+    from pypdf import PdfReader
+
+    from app.utils.pdf_template_schema import get_default_template
+
+    items = [
+        SimpleNamespace(description=f"{description} no{i}.", quantity=1, unit_price=50, total_amount=50)
+        for i in range(1, count + 1)
+    ]
+    invoice = SimpleNamespace(
+        all_line_items=items,
+        display_number="INV-1",
+        issue_date=None,
+        due_date=None,
+        client_name="Client",
+        client_address="Street",
+        subtotal=1,
+        tax_amount=1,
+        total_amount=2,
+        notes="Thank you",
+    )
+    context = {
+        "invoice": invoice,
+        "settings": SimpleNamespace(company_name="ACME", company_address="Road"),
+        "format_money": lambda value: f"{value:.2f}",
+        "format_date": lambda value: str(value),
+    }
+    template = get_default_template("A4")
+    template["elements"].extend(extra)
+    with app.app_context():
+        pdf = ReportLabTemplateRenderer(template, context, "A4").render_to_bytes()
+    reader = PdfReader(io.BytesIO(pdf))
+    return reader.pages
+
+
+def _positions(page):
+    """Lowest point of each text on the page, in points from the bottom."""
+    found = {}
+
+    def visit(text, cm, tm, _font, _size):
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        if text.strip() and y > 15:  # the watermark stands at the very bottom
+            found[text.strip()] = y
+
+    page.extract_text(visitor_text=visit)
+    return found
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("count", [3, 20, 30, 31, 45, 60, 150])
+def test_long_table_continues_on_the_next_page(app, count):
+    """Issue #1172: the rows ran over the page number and out of the first page."""
+    pages = _pages(app, count)
+    texts = [page.extract_text() for page in pages]
+
+    for i in range(1, count + 1):
+        assert sum(text.count(f"no{i}.") for text in texts) == 1
+    assert sum(text.count("INVOICE") for text in texts) == 1
+    # The totals come once, on the last page, below the last row
+    assert [text.count("Subtotal:") for text in texts] == [0] * (len(texts) - 1) + [1]
+    last = _positions(pages[-1])
+    rows = [y for text, y in last.items() if " no" in text]
+    assert not rows or min(rows) > last["Subtotal:"] > last["Total:"]
+    for number, page in enumerate(pages, 1):
+        positions = _positions(page)
+        page_number = positions.pop(f"Page {number}")
+        assert min(positions.values()) > page_number + 10
+
+
+@pytest.mark.unit
+def test_short_table_leaves_the_design_as_it_is(app):
+    assert _positions(_pages(app, 1)[0])["Subtotal:"] == _positions(_pages(app, 5)[0])["Subtotal:"]
+
+
+@pytest.mark.unit
+def test_a_row_higher_than_a_page_is_split(app):
+    pages = _pages(app, 1, description="word " * 3000)
+    assert len(pages) > 2
+    assert "Subtotal:" in pages[-1].extract_text()
+    for number, page in enumerate(pages, 1):
+        positions = _positions(page)
+        page_number = positions.pop(f"Page {number}")
+        assert min(positions.values()) > page_number
+
+
+@pytest.mark.unit
+def test_footer_in_the_bottom_margin_is_on_every_page(app):
+    footer = {"type": "text", "x": 60, "y": 810, "width": 200, "text": "IBAN BE00", "style": {"size": 8}}
+    pages = _pages(app, 60, extra=[footer])
+    assert [page.extract_text().count("IBAN BE00") for page in pages] == [1, 1]

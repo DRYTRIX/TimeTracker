@@ -13,6 +13,7 @@ from app import db
 from app.models import ReportEmailSchedule, SalesmanEmailMapping, SavedReportView, User
 from app.services.reporting_service import ReportingService
 from app.services.unpaid_hours_service import UnpaidHoursService
+from app.utils.cron import next_cron_run
 from app.utils.email import send_email
 from app.utils.error_handling import sanitize_log_value
 from app.utils.timezone import now_in_app_timezone
@@ -20,6 +21,7 @@ from app.utils.timezone import now_in_app_timezone
 logger = logging.getLogger(__name__)
 
 VALID_CADENCES = frozenset({"daily", "weekly", "monthly", "custom-cron"})
+INVALID_CRON = "Invalid cron expression. Use minute, hour, day, month and weekday, e.g. 0 8 * * 1 for Mondays at 08:00."
 
 
 class ScheduledReportService:
@@ -66,6 +68,8 @@ class ScheduledReportService:
                 return {"success": False, "message": "Saved report view not found."}
             if cadence not in VALID_CADENCES:
                 return {"success": False, "message": "Invalid cadence."}
+            if cadence == "custom-cron" and not self._is_valid_cron(cron):
+                return {"success": False, "message": INVALID_CRON}
 
             # Calculate next run time
             next_run_at = self._calculate_next_run(cadence, cron, timezone)
@@ -152,6 +156,8 @@ class ScheduledReportService:
                     "message": "Invalid report configuration. Please check the saved report view.",
                 }
 
+            config = self._with_last_month_dates(schedule, config)
+
             # Generate report data based on config
             report_data = self._generate_report_data(saved_view, config, user_id=schedule.created_by)
 
@@ -188,8 +194,7 @@ class ScheduledReportService:
                     logger.error(f"Error sending report email to {recipient}: {e}")
 
             # Update schedule
-            schedule.last_run_at = now_in_app_timezone()
-            schedule.next_run_at = self._calculate_next_run(schedule.cadence, schedule.cron, schedule.timezone)
+            self._mark_as_run(schedule)
 
             db.session.commit()
 
@@ -206,6 +211,25 @@ class ScheduledReportService:
         if not user or not user.is_active:
             return False
         return saved_view.owner_id == user.id or (saved_view.scope or "private") != "private"
+
+    @staticmethod
+    def _with_last_month_dates(schedule: ReportEmailSchedule, config: Dict[str, Any]) -> Dict[str, Any]:
+        """The config with the previous calendar month as date range, if the schedule asks for it.
+
+        Returns a copy, so the dates never end up in the saved view.
+        """
+        if schedule.cadence != "monthly" or not schedule.use_last_month_dates:
+            return config
+        last_of_prev = now_in_app_timezone().date().replace(day=1) - timedelta(days=1)
+        filters = config.get("filters")
+        return {
+            **config,
+            "filters": {
+                **(filters if isinstance(filters, dict) else {}),
+                "start_date": last_of_prev.replace(day=1).isoformat(),
+                "end_date": last_of_prev.isoformat(),
+            },
+        }
 
     def _generate_report_data(
         self, saved_view: SavedReportView, config: Dict[str, Any], user_id: int
@@ -225,14 +249,29 @@ class ScheduledReportService:
 
         return generate_report_data(config, user_id)
 
+    @staticmethod
+    def _is_valid_cron(cron: Optional[str]) -> bool:
+        try:
+            next_cron_run(cron or "", now_in_app_timezone())
+            return True
+        except ValueError:
+            return False
+
+    def _mark_as_run(self, schedule: ReportEmailSchedule) -> None:
+        # Both times first: with unsaved changes the app's timezone falls back to the TZ variable
+        last_run_at = now_in_app_timezone()
+        next_run_at = self._calculate_next_run(schedule.cadence, schedule.cron, schedule.timezone)
+        schedule.last_run_at = last_run_at
+        schedule.next_run_at = next_run_at
+
     def _calculate_next_run(self, cadence: str, cron: Optional[str], timezone: Optional[str]) -> datetime:
         """
         Calculate next run time for a schedule.
 
         Returns:
-            datetime for next run
+            datetime for next run in the app's timezone, without tzinfo, as it is stored
         """
-        now = now_in_app_timezone()
+        now = now_in_app_timezone().replace(tzinfo=None)
 
         if cadence == "daily":
             # Next day at 8 AM
@@ -253,10 +292,13 @@ class ScheduledReportService:
                 next_run = now.replace(month=now.month + 1, day=1, hour=8, minute=0, second=0, microsecond=0)
             return next_run
         elif cadence == "custom-cron" and cron:
-            # For custom cron, we'd need a cron parser
-            # For now, return next day
-            next_run = now + timedelta(days=1)
-            return next_run.replace(hour=8, minute=0, second=0, microsecond=0)
+            try:
+                return next_cron_run(cron, now_in_app_timezone()).replace(tzinfo=None)
+            except ValueError as e:
+                # Saved before expressions were checked: keep sending it every day
+                logger.warning("Invalid cron expression in a scheduled report, using the next day: %s", e)
+                next_run = now + timedelta(days=1)
+                return next_run.replace(hour=8, minute=0, second=0, microsecond=0)
         else:
             # Default: next day
             next_run = now + timedelta(days=1)
@@ -287,6 +329,14 @@ class ScheduledReportService:
             if schedule.created_by != user_id:
                 return {"success": False, "message": "You do not have permission to edit this schedule."}
 
+            next_run_at = schedule.next_run_at
+            if "cadence" in kwargs or "cron" in kwargs or "timezone" in kwargs:
+                cadence = kwargs.get("cadence", schedule.cadence)
+                cron = kwargs.get("cron", schedule.cron)
+                if cadence == "custom-cron" and not self._is_valid_cron(cron):
+                    return {"success": False, "message": INVALID_CRON}
+                next_run_at = self._calculate_next_run(cadence, cron, kwargs.get("timezone", schedule.timezone))
+
             if "recipients" in kwargs:
                 schedule.recipients = kwargs["recipients"]
             if "cadence" in kwargs:
@@ -298,8 +348,7 @@ class ScheduledReportService:
             if "active" in kwargs:
                 schedule.active = kwargs["active"]
 
-            if "cadence" in kwargs or "cron" in kwargs or "timezone" in kwargs:
-                schedule.next_run_at = self._calculate_next_run(schedule.cadence, schedule.cron, schedule.timezone)
+            schedule.next_run_at = next_run_at
 
             db.session.commit()
 
@@ -363,16 +412,7 @@ class ScheduledReportService:
             if not custom_field_name:
                 custom_field_name = schedule.salesman_field_name or saved_view.iterative_custom_field_name or "salesman"
 
-            # Override with previous calendar month when schedule has use_last_month_dates and cadence is monthly
-            if schedule.cadence == "monthly" and getattr(schedule, "use_last_month_dates", False):
-                now = now_in_app_timezone()
-                first_of_this = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-                last_of_prev = first_of_this - timedelta(days=1)
-                first_of_prev = last_of_prev.replace(day=1)
-                if "filters" not in config:
-                    config["filters"] = {}
-                config["filters"]["start_date"] = first_of_prev.strftime("%Y-%m-%d")
-                config["filters"]["end_date"] = last_of_prev.strftime("%Y-%m-%d")
+            config = self._with_last_month_dates(schedule, config)
 
             # Get date range from config or use defaults
             # Config can have filters at top level or nested
@@ -438,8 +478,8 @@ class ScheduledReportService:
             # Also check from time entries (in case client was deleted or field changed)
             for entry in time_entries:
                 client = None
-                if entry.project and entry.project.client:
-                    client = entry.project.client
+                if entry.project and entry.project.client_obj:
+                    client = entry.project.client_obj
                 elif entry.client:
                     client = entry.client
 
@@ -512,8 +552,7 @@ class ScheduledReportService:
                         errors.append(error_msg)
 
             # Update schedule
-            schedule.last_run_at = now_in_app_timezone()
-            schedule.next_run_at = self._calculate_next_run(schedule.cadence, schedule.cron, schedule.timezone)
+            self._mark_as_run(schedule)
             db.session.commit()
 
             message = f"Reports sent for {len(unique_values)} unique {custom_field_name} values to {len(recipients)} recipient(s)."

@@ -373,18 +373,14 @@ class QuickBooksConnector(BaseConnector):
 
     def _create_quickbooks_invoice(self, invoice, access_token: str, realm_id: str) -> Optional[Dict]:
         """Create invoice in QuickBooks"""
-        # Get customer mapping from integration config or invoice metadata
+        # Get customer mapping from integration config
         customer_mapping = self.integration.config.get("customer_mappings", {}) if self.integration else {}
         item_mapping = self.integration.config.get("item_mappings", {}) if self.integration else {}
 
-        # Try to get QuickBooks customer ID from mapping or metadata
+        # Try to get QuickBooks customer ID from mapping
         customer_qb_id = None
         if invoice.client_id:
-            # Check mapping first
             customer_qb_id = customer_mapping.get(str(invoice.client_id))
-            # Fallback to invoice metadata
-            if not customer_qb_id and hasattr(invoice, "metadata") and invoice.metadata:
-                customer_qb_id = invoice.metadata.get("quickbooks_customer_id")
 
         # If no mapping found, try to find customer by name in QuickBooks
         if not customer_qb_id and invoice.client_id:

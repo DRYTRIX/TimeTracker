@@ -639,6 +639,9 @@ def import_csv_clients(user_id, csv_content, import_record, skip_duplicates=True
     """
     from decimal import Decimal, InvalidOperation
 
+    from app.utils.permissions import user_can_edit_client
+    from app.utils.scope_filter import user_can_access_client
+
     user = User.query.get(user_id)
     if not user:
         raise ImportError(f"User {user_id} not found")
@@ -667,6 +670,20 @@ def import_csv_clients(user_id, csv_content, import_record, skip_duplicates=True
             client_name = row.get("name", "").strip()
             if not client_name:
                 raise ValueError("Client name is required")
+
+            # Same rules as the pages for creating and editing a client. The answer is the same for
+            # existing and unknown names, so it does not tell which clients exist.
+            client = Client.query.filter_by(name=client_name).first()
+            if client:
+                allowed = user_can_access_client(user, client.id) and user_can_edit_client(user, client)
+            else:
+                allowed = user.is_admin or user.has_permission("create_clients")
+            if not allowed:
+                failed += 1
+                error_msg = f"Row {idx + 1}: no permission to create or change this client"
+                errors.append(error_msg)
+                import_record.add_error(error_msg, row)
+                continue
 
             # Check for duplicates if skip_duplicates is True
             if skip_duplicates:
@@ -725,6 +742,7 @@ def import_csv_clients(user_id, csv_content, import_record, skip_duplicates=True
                     phone=row.get("phone", "").strip() or None,
                     address=row.get("address", "").strip() or None,
                 )
+                client.created_by = user_id
                 is_new = True
             else:
                 # Update existing client
