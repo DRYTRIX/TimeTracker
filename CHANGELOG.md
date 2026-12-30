@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.26.0] - 2026-12-30
+
 ### Added
 
 - **Payment gateways** — Nano (XNO) provider: invoices in XNO, EUR or USD get an exact XNO quote, a pay page with a `nano:` QR code, and automatic confirmation from the Nano ledger (pay page polling plus a scheduled check). The gateway only reads the ledger and never holds a key. See `docs/PAYMENT_TRACKING.md`.
