@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Payment gateways** — Nano (XNO) provider: invoices in XNO, EUR or USD get an exact XNO quote, a pay page with a `nano:` QR code, and automatic confirmation from the Nano ledger (pay page polling plus a scheduled check). The gateway only reads the ledger and never holds a key. See `docs/PAYMENT_TRACKING.md`.
 - **AI Helper** now offers Xindu (`xindu`) in the provider list, with a direct link to https://xindu.xyz, endpoint auto-fill (`https://xindu.xyz/v1`), suggested chat models, and the stored-key switch guard.
+- **Android closed test** — A public `/testers` page explains step by step how to join the Google Play test, with a share button. Phone browsers on Android get a "become a tester" banner (hidden for 30 days with "Not now") and the footer links to the page. Everything is off until `TESTER_GROUP_URL` names the tester group. In English, Dutch, German and French.
+- **Mobile app** — "Try the demo" on the sign-in screen, for people without a server of their own.
+
+### Changed
+
+- **Mobile app** — New look that matches the web app: its fonts (now part of the app instead of downloaded from Google), colours, copper for a running timer, and even cards and buttons, in light and dark. Home starts with the running timer or a "Start timer" button. The bar at the bottom has five tabs; Settings moved to the top of Home and to More, together with signing out. API token sign-in is behind "Use an API token instead". Android shows the logo while the app starts.
 
 ### Security
 
@@ -33,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Invoice and quote PDFs** — A long items table now continues on the next page with its header, and the totals and notes follow below it. Until now the rows ran over the page number and out of the first page (#1172).
 - **QuickBooks and Xero** — Invoices of clients without a mapping are sent again. Until now each of them failed, although the sync reported success.
 - **Update notice** — The release notes in it can be scrolled with the keyboard.
+- **Mobile app** — The Finance tab and the date format now work for users who are not administrators. Until now the app's sign-in was refused at `/api/v1/users/me`. A part of the Finance tab that cannot be loaded no longer blocks the rest.
+- **Mobile app** — "This month" on the Finance tab shows the tracked hours instead of dashes, and amounts show their currency.
+- **Mobile app** — It now notices that the phone is offline and queues changes right away, and it stops asking for the timer after signing out.
 
 ## [5.25.2] - 2026-12-28
 

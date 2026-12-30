@@ -3652,8 +3652,10 @@ def erase_current_user_api():
     return jsonify(result), 200
 
 
+# Also for the tokens that the mobile and desktop login hands out: those have no
+# read:users, which would open the erase endpoint above as well.
 @api_v1_bp.route("/users/me", methods=["GET"])
-@require_api_token("read:users")
+@require_api_token(("read:users", "read:time_entries"))
 def get_current_user():
     """Get current authenticated user information
     ---

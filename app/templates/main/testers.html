@@ -1,0 +1,62 @@
+{% extends "auth/_auth_shell.html" %}
+
+{% block title %}{{ _('Help us launch TimeTracker on Android') }}{% endblock %}
+{% block extra_head %}
+    <meta name="description" content="{{ _('Join the closed test of the TimeTracker app for Android.') }}">
+    <meta property="og:title" content="{{ _('Help us launch TimeTracker on Android') }}">
+    <meta property="og:description" content="{{ _('Join the closed test of the TimeTracker app for Android.') }}">
+    <meta property="og:image" content="{{ url_for('static', filename='images/og-image.png', _external=True) }}">
+{% endblock %}
+{% block auth_outer_class %}py-8{% endblock %}
+{% block auth_card_class %}w-full max-w-xl bg-card-light dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-lg overflow-hidden p-6 sm:p-8{% endblock %}
+
+{% macro step(number, title, text, url=None, action=None) %}
+<li class="flex gap-4">
+    <span class="shrink-0 w-8 h-8 rounded-full bg-primary text-white font-semibold flex items-center justify-center" aria-hidden="true">{{ number }}</span>
+    <div class="min-w-0">
+        <h2 class="text-base font-semibold">{{ title }}</h2>
+        <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">{{ text }}</p>
+        {% if url %}
+        <a href="{{ url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary mt-3 no-underline">{{ action }}</a>
+        {% endif %}
+    </div>
+</li>
+{% endmacro %}
+
+{% block content %}
+<h1 class="text-2xl font-bold tracking-tight">{{ _('Help us launch TimeTracker on Android') }}</h1>
+<p class="mt-3">{{ _('Before Google lets a new app into the Play Store, at least 12 people have to test it for 14 days in a row. Would you be one of them? It is free and takes two minutes.') }}</p>
+<p class="mt-2 text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('You get the real app: start and stop timers, log time, and see your projects and invoices on your phone.') }}</p>
+
+<ol class="mt-6 space-y-6 list-none p-0">
+    {{ step(1, _('Join the tester group'), _('Use the Google account that is on your Android phone. This is what gives you access.'), group_url, _('Join the group')) }}
+    {{ step(2, _('Accept the test invitation'), _('Open this link on your phone and tap "Become a tester".'), opt_in_url, _('Become a tester')) }}
+    {{ step(3, _('Install TimeTracker from Google Play'), _('It can take a few minutes after accepting before the app shows up.'), store_url, _('Open Google Play')) }}
+    {{ step(4, _('Sign in, or try the demo'), _('Use the address and sign-in of your own TimeTracker. No server? Tap "Try the demo" in the app.')) }}
+    {{ step(5, _('Keep it for 14 days'), _('Leave the app installed and use it now and then. That is all Google needs.')) }}
+</ol>
+
+<div class="mt-6 pt-6 border-t border-border-light dark:border-border-dark">
+    <p class="text-sm text-text-muted-light dark:text-text-muted-dark">{{ _('You can leave the test at any time with the same invitation link. On an iPhone? That app comes later; the website works on your phone too.') }}</p>
+    <div class="mt-4 flex flex-wrap gap-2">
+        <button type="button" id="shareTesters" class="btn btn-secondary" data-copied="{{ _('Link copied') }}"><i class="fas fa-share-nodes" aria-hidden="true"></i><span aria-live="polite">{{ _('Share this page') }}</span></button>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-ghost no-underline">{{ _('Back to TimeTracker') }}</a>
+    </div>
+</div>
+<script nonce="{{ csp_nonce() }}">
+    document.getElementById('shareTesters').addEventListener('click', async function () {
+        const url = window.location.origin + window.location.pathname;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: document.title, url: url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+            this.querySelector('span').textContent = this.dataset.copied;
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            window.prompt(document.title, url);
+        }
+    });
+</script>
+{% endblock %}

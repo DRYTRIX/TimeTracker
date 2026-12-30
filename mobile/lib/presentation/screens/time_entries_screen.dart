@@ -83,7 +83,8 @@ class _TimeEntriesScreenState extends ConsumerState<TimeEntriesScreen> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      // Room below, so the add button never covers the last entry's buttons.
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 88),
       itemCount: state.entries.length,
       itemBuilder: (context, index) {
         final entry = state.entries[index];

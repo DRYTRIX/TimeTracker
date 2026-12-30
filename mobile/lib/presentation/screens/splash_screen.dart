@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:timetracker_mobile/presentation/widgets/app_logo.dart';
 import '../../core/config/app_config.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/notification_service.dart';
-import '../../core/theme/app_theme.dart';
 import '../../data/api/api_client.dart';
 import '../../domain/usecases/sync_usecase.dart';
 
@@ -70,35 +70,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Image.asset(
-                    'assets/icon/app_icon_foreground.png',
-                    fit: BoxFit.contain,
-                    semanticLabel: 'TimeTracker logo',
-                  ),
-                ),
-              ),
+              const AppLogo(size: 88),
               const SizedBox(height: 24),
               Text(
                 'TimeTracker',
-                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(context).textTheme.headlineLarge,
               ),
               const SizedBox(height: 48),
               const CircularProgressIndicator(),

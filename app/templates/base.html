@@ -75,6 +75,10 @@
                         <span class="tt-app-footer-sep" aria-hidden="true">·</span>
                         <a href="{{ url_for('main.help') }}">{{ _('Help') }}</a>
                         <span class="tt-app-footer-sep" aria-hidden="true">·</span>
+                        {% if tester_program_active %}
+                        <a href="{{ url_for('main.testers') }}">{{ _('Test the Android app') }}</a>
+                        <span class="tt-app-footer-sep" aria-hidden="true">·</span>
+                        {% endif %}
                         <span title="v{{ app_version }}">v{{ app_version }}</span>
                     </nav>
                 </footer>
@@ -955,6 +959,7 @@
     {% block scripts_extra %}{% endblock %}
     {% block extra_js %}{% endblock %}
     {% include 'partials/_bottom_nav.html' %}
+    {% include 'partials/_tester_banner.html' %}
     <script nonce="{{ csp_nonce() }}">
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('{{ url_for("main.service_worker") }}', { updateViaCache: 'none' }).catch(function () {});

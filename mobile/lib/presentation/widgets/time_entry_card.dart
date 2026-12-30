@@ -131,7 +131,7 @@ class TimeEntryCard extends ConsumerWidget {
                       child: Text(
                         'Billable',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onTertiaryContainer,
                           fontWeight: FontWeight.bold,
                         ),

@@ -12,6 +12,7 @@ import 'kanban_screen.dart';
 import 'mileage_screen.dart';
 import 'per_diem_screen.dart';
 import 'report_screen.dart';
+import 'settings_screen.dart';
 
 class MoreHubScreen extends ConsumerStatefulWidget {
   const MoreHubScreen({super.key});
@@ -87,27 +88,32 @@ class _MoreHubScreenState extends ConsumerState<MoreHubScreen> {
         BelgiumReportScreen(),
         null,
       ),
+      const _MoreItem('Settings', Icons.settings_outlined, SettingsScreen(), null),
     ].where((i) => _isEnabled(i.moduleId)).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('More')),
       body: _loadingModules
           ? const Center(child: CircularProgressIndicator())
-          : ListView.separated(
+          : ListView(
               padding: const EdgeInsets.all(AppSpacing.md),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return Card(
-                  child: ListTile(
-                    leading: Icon(item.icon),
-                    title: Text(item.label),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(context, item.screen),
+              children: [
+                Card(
+                  child: Column(
+                    children: [
+                      for (final (index, item) in items.indexed) ...[
+                        if (index > 0) const Divider(indent: 56),
+                        ListTile(
+                          leading: Icon(item.icon, color: Theme.of(context).colorScheme.primary),
+                          title: Text(item.label),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _open(context, item.screen),
+                        ),
+                      ],
+                    ],
                   ),
-                );
-              },
+                ),
+              ],
             ),
     );
   }
