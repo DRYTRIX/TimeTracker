@@ -130,6 +130,10 @@ class PWAEnhancements {
     }
 
     showInstallButton(deferredPrompt) {
+        // One offer at a time: Android testers are asked to try the real app instead
+        if (document.querySelector('#testerBanner:not(.hidden)')) {
+            return;
+        }
         // Check if button already exists
         if (document.getElementById('pwa-install-button')) {
             return;

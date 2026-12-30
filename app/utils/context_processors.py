@@ -323,6 +323,13 @@ def register_context_processors(app):
         }
 
     @app.context_processor
+    def inject_mobile_testers():
+        """Whether the Android closed test looks for testers (banner, footer link)."""
+        from app.utils.mobile_testers import tester_group_url
+
+        return {"tester_program_active": bool(tester_group_url())}
+
+    @app.context_processor
     def inject_theme():
         """Inject the per-user theme CSS into every template.
 
