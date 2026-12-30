@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Payments** — Nano (XNO) is a payment method when recording a payment by hand (create and edit forms), for XNO received outside the gateway checkout; it is labelled "Nano (XNO)" in payment lists.
+
 ### Fixed
 
 - **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
