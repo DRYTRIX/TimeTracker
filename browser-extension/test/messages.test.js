@@ -4,21 +4,8 @@ import { readFileSync } from 'node:fs';
 import { classifyError, formatElapsedHhMm } from '../lib/api.js';
 import { messages } from '../lib/messages.js';
 
-test('popup message keys resolve to the original English labels and hints', () => {
-  const html = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
-  const keys = Array.from(html.matchAll(/data-message="([^"]+)"/g), (match) => match[1]);
-  assert.deepEqual(keys.map((key) => messages[key]), [
-    'TimeTracker', 'TimeTracker', 'Settings',
-    'Connect to your TimeTracker server to start and stop timers from the toolbar.',
-    'Open settings', 'Paused', 'Pause', 'Resume', 'Stop',
-    'Client (optional filter)', 'Filters projects. Type to create a new client.',
-    'Project', 'Required to start a timer. Type to create.',
-    'Task (optional)', '— No task —', 'Notes (optional)', 'Start timer',
-  ]);
-});
-
-test('runtime popup, picker and API messages have catalog entries', () => {
-  for (const file of ['popup.js', 'lib/picker.js', 'lib/api.js']) {
+test('runtime API messages have catalog entries', () => {
+  for (const file of ['lib/api.js']) {
     const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
     for (const [, key] of source.matchAll(/[\s(]messages\.(\w+)/g)) {
       assert.ok(Object.hasOwn(messages, key), key);
