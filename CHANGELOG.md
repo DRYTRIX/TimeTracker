@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **AI Helper** — the Anubis Router suggestions list `deepseek/deepseek-v4.1-flash-1214-abliterated` instead of `deepseek/deepseek-v4.1-flash-1017-abliterated`, which is no longer in the provider's model list.
+
 ## [5.26.0] - 2026-12-30
 
 ### Added

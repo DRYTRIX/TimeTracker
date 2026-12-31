@@ -113,7 +113,7 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
             "deepseek/deepseek-v4.1-flash",
             "z-ai/glm-5.3-flash",
             "x-ai/grok-4.7",
-            "deepseek/deepseek-v4.1-flash-1017-abliterated",
+            "deepseek/deepseek-v4.1-flash-1214-abliterated",
         ],
         "chat_path": "/v1/chat/completions",
     },
