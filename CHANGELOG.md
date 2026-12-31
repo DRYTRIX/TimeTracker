@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **AI Helper** now offers AI API (aiapi.network) (`aiapi_network`) in the provider list, with endpoint auto-fill, suggested chat models and the stored-key switch guard.
+
 ## [5.26.0] - 2026-12-30
 
 ### Added

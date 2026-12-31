@@ -148,6 +148,13 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "aiapi_network": {
+        "base_url": "https://api.aiapi.network",
+        "requires_key": True,
+        "default_model": "gpt-6.1-terra",
+        "suggested_models": ["gpt-6.1-terra", "deepseek-v4.1-flash", "glm-5.3-flash"],
+        "chat_path": "/v1/chat/completions",
+    },
     "xindu": {
         "base_url": "https://xindu.xyz/v1",
         "requires_key": True,
