@@ -1,0 +1,39 @@
+<details class="space-y-3 border-t pt-3" id="usdc-payroll"
+         data-start="{{ cap_start.isoformat() }}" data-end="{{ cap_end.isoformat() }}"
+         data-approved="{{ payout_users|tojson|forceescape }}">
+    <summary class="cursor-pointer font-semibold">{{ _('Review a Base USDC payroll file') }}</summary>
+    <p class="text-sm">{{ _('All active users with an approved weekly timesheet for this exact period are eligible, regardless of the user filter.') }}
+        {{ cap_start.isoformat() }} – {{ cap_end.isoformat() }}</p>
+    {% if payout_users %}
+    <p class="text-sm">{{ _('Select a separately approved net payment file. Enter available USDC in the paying Base Safe after reserves. Check pending payments and fees separately.') }}</p>
+    <p class="text-sm">{{ _('CSV header') }} <code>period_start,period_end,user_id,address,usdc</code></p>
+    <div class="flex flex-wrap gap-3 items-end">
+        <label>{{ _('Approved CSV') }}<input class="form-input" type="file" accept=".csv" data-file></label>
+        <label>{{ _('Available USDC') }}<input class="form-input" type="text" inputmode="decimal" autocomplete="off" data-funds></label>
+        <button type="button" class="btn btn-secondary" data-review>{{ _('Check file') }}</button>
+        <button type="button" class="btn btn-secondary" data-clear>{{ _('Clear') }}</button>
+    </div>
+    <p role="alert" class="text-sm" data-error hidden>{{ _('Check the file, period, approved user IDs, addresses and available funds. Use 1–50 unique recipients and up to six decimal places.') }}</p>
+    <div data-result hidden aria-live="polite">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead><tr class="text-left"><th>{{ _('User') }}</th><th>{{ _('Base address') }}</th><th>USDC</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <p>{{ _('Total USDC') }} <strong data-total></strong> · {{ _('Shortfall before fees') }} <strong data-gap></strong></p>
+        <p class="text-sm">{{ _('Verify every address and amount independently. Export omits user IDs. This tool cannot check prior payouts, sign transactions or mark payroll paid.') }}</p>
+        <button type="button" class="btn btn-secondary" data-save>{{ _('Download payment CSV') }}</button>
+        <p data-fund hidden>
+            {{ _('A personal wallet swap will not fund the Safe automatically. Check the destination and recheck funds after settlement.') }}
+            <a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">{{ _('Review ETH to USDC on Bitpont') }}</a>
+        </p>
+        <p data-pay hidden>
+            <a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/treasury/base/bulk-payments/">{{ _('Open Bitpont bulk payments and import the CSV manually') }}</a>
+        </p>
+        <p class="text-sm">{{ _('Bitpont is an external service operated by LiMiT and may charge fees. Files stay in this browser until you choose to share them.') }}</p>
+    </div>
+    {% else %}
+    <p>{{ _('No active users with approved timesheets. Select an approved Monday to Sunday period.') }}</p>
+    {% endif %}
+</details>
