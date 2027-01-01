@@ -176,7 +176,7 @@ For EN 16931 compliance, configure:
 
 Seller country falls back to Peppol Sender Country if Company Country is empty. Client country/VAT fall back to custom fields `peppol_country` / `vat_id` when structured fields are empty.
 
-**Validation:** Validate the embedded XML with [b2brouter](https://app.b2brouter.net/de/validation) or [portinvoice.com](https://www.portinvoice.com/). You can optionally enable **Run veraPDF after export** in Admin → Peppol e-Invoicing and set the veraPDF executable path to get a validation summary after each export (does not block the download).
+**Validation:** Validate the embedded XML with [b2brouter](https://app.b2brouter.net/de/validation), [portinvoice.com](https://www.portinvoice.com/) or [NormAPI](https://normapi.com/en/validator). NormAPI takes the exported PDF and also checks it against PDF/A-3 with veraPDF. You can optionally enable **Run veraPDF after export** in Admin → Peppol e-Invoicing and set the veraPDF executable path to get a validation summary after each export (does not block the download).
 
 ### Factur-X and PDF/A-3
 
