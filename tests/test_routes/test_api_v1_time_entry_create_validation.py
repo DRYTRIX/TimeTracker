@@ -83,3 +83,72 @@ def test_schema_rules(payload, error_field):
 def test_schema_does_not_crash_on_mixed_naive_and_aware_times():
     """A naive start and an aware end cannot be compared; the schema leaves that case to the service."""
     TimeEntryCreateSchema().load({"project_id": 1, "start_time": START, "end_time": "2026-11-03T10:30:00Z"})
+
+
+@pytest.fixture
+def new_york(app):
+    from app import db
+    from app.models import Settings
+
+    Settings.get_settings().timezone = "America/New_York"
+    db.session.commit()
+
+
+def _stored(entry_id):
+    from app import db
+    from app.models import TimeEntry
+
+    db.session.expire_all()
+    entry = db.session.get(TimeEntry, entry_id)
+    return entry.start_time.isoformat(), entry.end_time.isoformat()
+
+
+@pytest.mark.parametrize(
+    "start, end, stored",
+    [
+        ("2026-01-15T14:00:00Z", "2026-01-15T15:30:00Z", ("2026-01-15T09:00:00", "2026-01-15T10:30:00")),
+        ("2026-07-15T14:00:00Z", "2026-07-15T15:30:00Z", ("2026-07-15T10:00:00", "2026-07-15T11:30:00")),
+        ("2026-01-15T14:00:00+09:00", "2026-01-15T15:30:00+09:00", ("2026-01-15T00:00:00", "2026-01-15T01:30:00")),
+        ("2026-02-01T02:30:00Z", "2026-02-01T04:30:00Z", ("2026-01-31T21:30:00", "2026-01-31T23:30:00")),
+        ("2026-01-15T14:00:00", "2026-01-15T15:30:00", ("2026-01-15T14:00:00", "2026-01-15T15:30:00")),
+    ],
+    ids=["winter", "summer", "other offset", "previous month", "no offset"],
+)
+def test_times_are_stored_in_the_app_timezone(client_with_token, new_york, project, start, end, stored):
+    payload = {"project_id": project.id, "start_time": start, "end_time": end}
+
+    preview = client_with_token.post("/api/v1/time-entries/preview", json=payload)
+    assert preview.status_code == 200, preview.get_json()
+    would_write = preview.get_json()["would_write"]
+    assert (would_write["start_time"], would_write["end_time"]) == stored
+
+    resp = _post(client_with_token, payload)
+    assert resp.status_code == 201, resp.get_json()
+    entry_id = resp.get_json()["time_entry"]["id"]
+    assert _stored(entry_id) == stored
+
+    # The same times sent as an update
+    moved = {"start_time": "2026-03-03T08:00:00", "end_time": "2026-03-03T09:00:00"}
+    assert client_with_token.put(f"/api/v1/time-entries/{entry_id}", json=moved).status_code == 200
+    assert _stored(entry_id) == ("2026-03-03T08:00:00", "2026-03-03T09:00:00")
+    resp = client_with_token.put(f"/api/v1/time-entries/{entry_id}", json={"start_time": start, "end_time": end})
+    assert resp.status_code == 200, resp.get_json()
+    assert _stored(entry_id) == stored
+
+
+def test_overlap_is_checked_in_the_app_timezone(client_with_token, new_york, project):
+    first = {"project_id": project.id, "start_time": "2026-01-15T09:00:00", "end_time": "2026-01-15T10:00:00"}
+    assert _post(client_with_token, first).status_code == 201
+
+    same_hours = {"project_id": project.id, "start_time": "2026-01-15T14:30:00Z", "end_time": "2026-01-15T15:30:00Z"}
+    resp = _post(client_with_token, same_hours)
+    assert resp.status_code == 400
+    assert "overlaps" in str(resp.get_json())
+
+
+def test_end_before_start_after_conversion_is_rejected(client_with_token, new_york, project):
+    # 10:30Z is 05:30 in New York, before the start
+    payload = {"project_id": project.id, "start_time": "2026-01-15T09:00:00", "end_time": "2026-01-15T10:30:00Z"}
+    resp = _post(client_with_token, payload)
+    assert resp.status_code == 400
+    assert "End time must be after start time" in str(resp.get_json())

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **AI Helper** — the Anubis Router suggestions list `deepseek/deepseek-v4.1-flash-1214-abliterated` instead of `deepseek/deepseek-v4.1-flash-1017-abliterated`, which is no longer in the provider's model list.
+- **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
 
 ## [5.26.0] - 2026-12-30
 
