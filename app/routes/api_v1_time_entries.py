@@ -6,7 +6,7 @@ Sub-blueprint for /api/v1/time-entries and /api/v1/timer/*.
 from flask import Blueprint, current_app, g, jsonify, request
 from marshmallow import ValidationError
 
-from app.routes.api_v1_common import _parse_date_range, paginate_query
+from app.routes.api_v1_common import _parse_date_range, paginate_query, parse_datetime
 from app.schemas.time_entry_schema import TimeEntryCreateSchema, TimeEntryUpdateSchema, TimerStartSchema
 from app.utils.api_auth import require_api_token
 from app.utils.api_responses import (
@@ -631,9 +631,9 @@ def timer_review():
             return jsonify({"ok": True, "stopped": False})
 
         if action == "keep" and data.get("end_time"):
-            try:
-                end_time = datetime.fromisoformat(data["end_time"])
-            except ValueError:
+            # Converts a time with an offset or Z to the app's timezone, like the stored times
+            end_time = parse_datetime(data["end_time"])
+            if end_time is None:
                 return error_response("invalid end_time", error_code="invalid_end_time", status_code=400)
             if end_time <= active_timer.start_time:
                 return error_response(
