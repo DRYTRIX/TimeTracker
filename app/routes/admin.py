@@ -3305,8 +3305,9 @@ def quote_pdf_layout_import_json():
         # Get or create template
         template = QuotePDFTemplate.get_template(page_size)
 
-        # Update template JSON
+        # Update template JSON AND sync Konva design_json so the Design Canvas shows the imported template
         template.template_json = json.dumps(template_json_dict)
+        template.design_json = json.dumps(_reportlab_template_to_konva_design(template_json_dict, page_size))
         template.updated_at = datetime.utcnow()
 
         if not safe_commit("admin_import_quote_pdf_layout_json"):
@@ -3357,6 +3358,200 @@ def pdf_layout_export_json(page_size):
     # Return as downloadable file
     filename = f"invoice_pdf_template_{page_size}.json"
     return send_file(output, mimetype="application/json", as_attachment=True, download_name=filename)
+
+
+def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
+    """Convert a ReportLab template_json dict into a Konva Stage design_json dict.
+
+    Ensures Import JSON immediately populates the visual Design Canvas (with all
+    imported text labels, positions, and custom table columns) instead of leaving
+    the canvas on stale design_json.
+    """
+    from app.utils.pdf_template_schema import get_page_dimensions_points
+
+    dims = get_page_dimensions_points(page_size)
+    page_w = round(dims["width"])
+    page_h = round(dims["height"])
+
+    children = [
+        {
+            "attrs": {
+                "x": 0,
+                "y": 0,
+                "width": page_w,
+                "height": page_h,
+                "fill": "white",
+                "name": "background",
+            },
+            "className": "Rect",
+        },
+        {
+            "attrs": {
+                "x": 0,
+                "y": 0,
+                "width": page_w,
+                "height": page_h,
+                "stroke": "#1B4D89",
+                "strokeWidth": 2,
+                "fill": "transparent",
+                "name": "page-border",
+                "listening": False,
+                "perfectDrawEnabled": False,
+            },
+            "className": "Rect",
+        },
+    ]
+
+    for el in template_json_dict.get("elements", []) or []:
+        if not isinstance(el, dict):
+            continue
+        el_type = (el.get("type") or "").lower()
+        x = round(float(el.get("x") or 0))
+        y = round(float(el.get("y") or 0))
+        style = el.get("style") or {}
+        opacity = style.get("opacity", el.get("opacity", 1))
+
+        if el_type == "text":
+            size = float(style.get("size") or 10)
+            font_raw = str(style.get("font") or "Helvetica")
+            font_family = "Arial"
+            if "times" in font_raw.lower():
+                font_family = "Times New Roman"
+            elif "courier" in font_raw.lower():
+                font_family = "Courier New"
+            font_style = "normal"
+            if "bold" in font_raw.lower() and ("oblique" in font_raw.lower() or "italic" in font_raw.lower()):
+                font_style = "bold italic"
+            elif "bold" in font_raw.lower():
+                font_style = "bold"
+            elif "oblique" in font_raw.lower() or "italic" in font_raw.lower():
+                font_style = "italic"
+
+            # Convert ReportLab baseline y back to Konva top-of-box y
+            konva_y = max(0, round(y - size * 0.8))
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": konva_y,
+                        "text": str(el.get("text") or ""),
+                        "width": round(float(el.get("width") or 300)),
+                        "fontSize": size,
+                        "fontFamily": font_family,
+                        "fontStyle": font_style,
+                        "fill": style.get("color") or "#000000",
+                        "align": style.get("align") or "left",
+                        "verticalAlign": style.get("verticalAlign") or "top",
+                        "opacity": opacity,
+                        "draggable": True,
+                    },
+                    "className": "Text",
+                }
+            )
+        elif el_type == "image":
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "width": round(float(el.get("width") or 50)),
+                        "height": round(float(el.get("height") or 50)),
+                        "opacity": opacity,
+                        "draggable": True,
+                        "name": "logo",
+                    },
+                    "className": "Image",
+                }
+            )
+        elif el_type == "table":
+            columns = el.get("columns") or []
+            row_template = el.get("row_template") or {}
+            data_expr = el.get("data") or "{{ invoice.all_line_items }}"
+            table_w = round(float(el.get("width") or 482))
+            header_text = " | ".join(str(c.get("header") or "") for c in columns) or "Description | Qty | Total"
+            preview_cells = " | ".join(str(row_template.get(c.get("field") or "", "")) for c in columns)
+            table_name = "expenses-table" if "expenses" in str(data_expr) else "items-table"
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "opacity": opacity,
+                        "draggable": True,
+                        "name": table_name,
+                        "pdfTable": table_name,
+                        "pdfTableColumns": columns,
+                        "pdfTableRowTemplate": row_template,
+                        "pdfTableData": data_expr,
+                    },
+                    "className": "Group",
+                    "children": [
+                        {
+                            "attrs": {
+                                "x": 0,
+                                "y": 0,
+                                "text": header_text,
+                                "fontSize": 11,
+                                "fontFamily": "Arial",
+                                "fontStyle": "bold",
+                                "fill": style.get("headerTextColor") or "#000000",
+                                "width": table_w,
+                            },
+                            "className": "Text",
+                        },
+                        {
+                            "attrs": {
+                                "points": [0, 18, table_w, 18],
+                                "stroke": style.get("borderColor") or "#333333",
+                                "strokeWidth": style.get("borderWidth") or 1,
+                                "name": f"{table_name}-separator",
+                            },
+                            "className": "Line",
+                        },
+                        {
+                            "attrs": {
+                                "x": 0,
+                                "y": 24,
+                                "text": f"{{% for item in invoice.all_line_items %}}\n{preview_cells}\n{{% endfor %}}",
+                                "fontSize": 9,
+                                "fontFamily": "Arial",
+                                "fill": style.get("rowTextColor") or "#333333",
+                                "width": table_w,
+                            },
+                            "className": "Text",
+                        },
+                    ],
+                }
+            )
+        elif el_type == "rectangle":
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "width": round(float(el.get("width") or 100)),
+                        "height": round(float(el.get("height") or 50)),
+                        "fill": style.get("fill") or "transparent",
+                        "stroke": style.get("stroke") or "#000000",
+                        "strokeWidth": style.get("strokeWidth") or 1,
+                        "opacity": opacity,
+                        "draggable": True,
+                    },
+                    "className": "Rect",
+                }
+            )
+
+    return {
+        "attrs": {"width": page_w, "height": page_h},
+        "className": "Stage",
+        "children": [
+            {
+                "attrs": {},
+                "className": "Layer",
+                "children": children,
+            }
+        ],
+    }
 
 
 @admin_bp.route("/admin/pdf-layout/import-json", methods=["POST"])
@@ -3416,8 +3611,9 @@ def pdf_layout_import_json():
         # Get or create template
         template = InvoicePDFTemplate.get_template(page_size)
 
-        # Update template JSON
+        # Update template JSON AND sync Konva design_json so the Design Canvas shows the imported template
         template.template_json = json.dumps(template_json_dict)
+        template.design_json = json.dumps(_reportlab_template_to_konva_design(template_json_dict, page_size))
         template.updated_at = datetime.utcnow()
 
         if not safe_commit("admin_import_pdf_layout_json"):
