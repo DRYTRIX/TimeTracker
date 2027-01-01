@@ -3180,13 +3180,17 @@ async function initializePDFEditor() {
 
             if (type === 'logo' && LOGO_URL) {
                 Konva.Image.fromURL(LOGO_URL, function(image) {
+                    const rawImg = image.image();
+                    const nw = (rawImg && (rawImg.naturalWidth || rawImg.width)) || 100;
+                    const nh = (rawImg && (rawImg.naturalHeight || rawImg.height)) || 50;
+                    const scale = Math.min(100 / nw, 50 / nh);
                     image.setAttrs({
                         x: x,
                         y: y,
-                        width: 100,
-                        height: 50,
-                    draggable: true,
-                    name: 'logo'
+                        width: Math.round(nw * scale),
+                        height: Math.round(nh * scale),
+                        draggable: true,
+                        name: 'logo'
                     });
                     layer.add(image);
                     elements.push({ type: 'logo', node: image });
@@ -5723,7 +5727,7 @@ async function initializePDFEditor() {
                     const fontSize = attrs.fontSize || 14;
                     const fontFamily = attrs.fontFamily || 'Arial';
                     const fontStyle = attrs.fontStyle || 'normal';
-                    const fontWeight = fontStyle === 'bold' ? 'bold' : 'normal';
+                    const fontWeight = fontStyle.includes('bold') ? 'bold' : 'normal';
                     const fontStyleCss = fontStyle === 'italic' ? 'italic' : 'normal';
                     const color = attrs.fill || 'black';
                     const text = attrs.text || '';
@@ -5755,7 +5759,8 @@ async function initializePDFEditor() {
                     const textEl = {
                         type: reportType,
                         x: pxToPt(x),
-                        y: pxToPt(y),
+                        // Konva y is top of text box; ReportLab drawString y is first-line baseline (~0.8 * fontSize below top)
+                        y: reportType === 'text' && textAlign !== 'justify' ? pxToPt(y + fontSize * 0.8) : pxToPt(y),
                         text: text,
                         width: pxToPt(attrs.width || 400),
                         height: pxToPt(attrs.height || (reportType === 'qr_code' ? 100 : 50)),
@@ -5976,7 +5981,7 @@ async function initializePDFEditor() {
                         let actualY = Math.round(attrs.y || 0);
                         let actualWidth = 100;
                         let actualHeight = 100;
-                        const groupBox = child.getClientRect ? child.getClientRect() : null;
+                        const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                         if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                             actualX = Math.round(groupBox.x);
                             actualY = Math.round(groupBox.y);
@@ -6030,7 +6035,7 @@ async function initializePDFEditor() {
                     // Issue #622: Use group bounding box so moved/scaled tables match export coordinates
                     let tableX = x;
                     let tableY = y;
-                    const itemsTableBox = child.getClientRect ? child.getClientRect() : null;
+                    const itemsTableBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (itemsTableBox && itemsTableBox.width > 0 && itemsTableBox.height > 0) {
                         tableX = Math.round(itemsTableBox.x);
                         tableY = Math.round(itemsTableBox.y);
@@ -6064,30 +6069,50 @@ async function initializePDFEditor() {
                     const _rawLineW = Number(lineAttrs.strokeWidth);
                     const lineStrokeW = (Number.isFinite(_rawLineW) && _rawLineW > 0) ? _rawLineW : 1;
 
+                    // Preserve custom imported table columns & row_template when present
+                    const customCols = (child.getAttr && child.getAttr('pdfTableColumns')) || attrs.pdfTableColumns;
+                    const customRowTpl = (child.getAttr && child.getAttr('pdfTableRowTemplate')) || attrs.pdfTableRowTemplate;
+                    const customData = (child.getAttr && child.getAttr('pdfTableData')) || attrs.pdfTableData;
+
                     // Add to ReportLab template JSON - items table
                     {% raw %}
-                    const itemsData = '{{ invoice.all_line_items }}';
-                    const itemsRowTemplate = {
+                    const itemsData = customData || '{{ invoice.all_line_items }}';
+                    const defaultItemsRowTemplate = {
                         description: '{{ item.description }}',
                         quantity: '{{ item.quantity }}',
                         unit_price: '{{ format_money(item.unit_price) }}',
                         total_amount: '{{ format_money(item.total_amount) }}'
                     };
                     {% endraw %}
+                    let finalColumns;
+                    let finalRowTemplate;
+                    if (Array.isArray(customCols) && customCols.length > 0 && customRowTpl && typeof customRowTpl === 'object') {
+                        const rawHeaderParts = headerText && headerText.includes('|')
+                            ? headerText.split('|').map(part => part.trim())
+                            : null;
+                        finalColumns = customCols.map((c, idx) => ({
+                            ...c,
+                            header: (rawHeaderParts && rawHeaderParts[idx]) ? rawHeaderParts[idx] : (c.header || '')
+                        }));
+                        finalRowTemplate = customRowTpl;
+                    } else {
+                        finalColumns = [
+                            {width: colPtsItems[0], header: headerParts[0] || 'Description', field: 'description', align: 'left'},
+                            {width: colPtsItems[1], header: headerParts[1] || 'Qty', field: 'quantity', align: 'center'},
+                            {width: colPtsItems[2], header: headerParts[2] || 'Unit Price', field: 'unit_price', align: 'right'},
+                            {width: colPtsItems[3], header: headerParts[3] || 'Total', field: 'total_amount', align: 'right'}
+                        ];
+                        finalRowTemplate = defaultItemsRowTemplate;
+                    }
                     templateJson.elements.push({
                         type: 'table',
                         x: pxToPt(tableX),
                         y: pxToPt(tableY),
                         width: totalPtItems,
                         opacity: opacity,
-                        columns: [
-                            {width: colPtsItems[0], header: headerParts[0] || 'Description', field: 'description', align: 'left'},
-                            {width: colPtsItems[1], header: headerParts[1] || 'Qty', field: 'quantity', align: 'center'},
-                            {width: colPtsItems[2], header: headerParts[2] || 'Unit Price', field: 'unit_price', align: 'right'},
-                            {width: colPtsItems[3], header: headerParts[3] || 'Total', field: 'total_amount', align: 'right'}
-                        ],
+                        columns: finalColumns,
                         data: itemsData,
-                        row_template: itemsRowTemplate,
+                        row_template: finalRowTemplate,
                         style: {
                             headerBackground: '#f8f9fa',
                             headerTextColor: headerTextHex,
@@ -6161,7 +6186,7 @@ async function initializePDFEditor() {
                     const defExpBorder = '#856404';
                     let expTableX = x;
                     let expTableY = y;
-                    const expTableBox = child.getClientRect ? child.getClientRect() : null;
+                    const expTableBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (expTableBox && expTableBox.width > 0 && expTableBox.height > 0) {
                         expTableX = Math.round(expTableBox.x);
                         expTableY = Math.round(expTableBox.y);
@@ -6280,7 +6305,7 @@ async function initializePDFEditor() {
                     let actualY = Math.round(attrs.y || 0);
                     let actualWidth = 100;
                     let actualHeight = 100;
-                    const groupBox = child.getClientRect ? child.getClientRect() : null;
+                    const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                         actualX = Math.round(groupBox.x);
                         actualY = Math.round(groupBox.y);
@@ -7500,6 +7525,16 @@ table tr:last-child td {
                                 if (savedAttrs.scaleX !== 1 || savedAttrs.scaleY !== 1) {
                                     finalWidth = savedAttrs.width * savedAttrs.scaleX;
                                     finalHeight = savedAttrs.height * savedAttrs.scaleY;
+                                }
+
+                                // Preserve natural aspect ratio inside the saved box (matches ReportLab preserveAspectRatio=True)
+                                const rawImg = newImage.image();
+                                const nw = rawImg && (rawImg.naturalWidth || rawImg.width);
+                                const nh = rawImg && (rawImg.naturalHeight || rawImg.height);
+                                if (nw && nh && finalWidth && finalHeight) {
+                                    const fitScale = Math.min(finalWidth / nw, finalHeight / nh);
+                                    finalWidth = Math.round(nw * fitScale);
+                                    finalHeight = Math.round(nh * fitScale);
                                 }
 
                                 // Restore all attributes, but reset scale to 1 and use calculated dimensions

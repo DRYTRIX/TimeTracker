@@ -7,9 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Payments** — Nano (XNO) is a payment method when recording a payment by hand (create and edit forms), for XNO received outside the gateway checkout; it is labelled "Nano (XNO)" in payment lists.
+- **AI Helper** now offers AI API (aiapi.network) (`aiapi_network`) in the provider list, with endpoint auto-fill, suggested chat models and the stored-key switch guard.
+- **Workforce** — Optional admin-only [Base USDC payroll CSV review](docs/USDC_PAYROLL.md). Match a separate net payment file to approved weekly timesheets, check available funds and export only addresses and amounts for manual review on Bitpont. Disabled by default.
+- **Browser extension** — New popup with three tabs: Timer (one search for projects and tasks, favorites, manual entry, editing the running timer), Recents (continue, edit or delete entries of the last 7 days) and Insights (today, weekly goal, top projects). Shortcuts: `Alt+Shift+S` starts or stops the timer, `Alt+Shift+T` opens the popup.
+
 ### Fixed
 
 - **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
+- **API and web** — Answering the idle check with "keep until" and a time with a UTC offset or `Z` no longer fails with a server error.
+- **PDF designer** — Text is exported where the canvas shows it, for invoices and quotes; before, it sat a little too high in the PDF. Saved templates keep their look until you save them in the designer again, so check the preview then. The logo keeps its proportions, and an imported JSON template appears on the canvas with all its elements and its own table columns. Tables no longer move when you save while zoomed.
+- **Docker** — `docker-compose.example.yml` starts without the settings of the optional Peppol bridge.
+- **AI Helper** — the Anubis Router suggestions list `deepseek/deepseek-v4.1-flash-1214-abliterated` instead of `deepseek/deepseek-v4.1-flash-1017-abliterated`, which is no longer in the provider's model list.
 
 ## [5.26.0] - 2026-12-30
 

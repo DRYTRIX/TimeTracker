@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TimeTracker</title>
+    <link rel="stylesheet" href="../styles/tokens.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup" id="popup">
+      <header class="pop-head">
+        <div class="app-id">
+          <span class="glyph" id="glyph"></span>
+          <strong>TimeTracker</strong>
+        </div>
+        <div class="head-right">
+          <span class="today-pill" id="today-pill" hidden title="Tracked today"></span>
+          <span class="conn" id="conn" hidden>
+            <span class="dot"></span>
+            <span id="conn-text">Connected</span>
+          </span>
+          <button type="button" class="iconbtn" id="btn-settings" aria-label="Settings" title="Settings"></button>
+        </div>
+      </header>
+
+      <div id="message" class="toast hidden" role="status"></div>
+
+      <div id="setup" class="card setup hidden">
+        <span class="glyph glyph-lg" id="setup-glyph"></span>
+        <strong>Connect TimeTracker</strong>
+        <p class="muted" id="setup-text">
+          Sign in to your TimeTracker server to start and stop timers from the toolbar.
+        </p>
+        <button type="button" class="cta" id="btn-open-settings">Open Settings</button>
+      </div>
+
+      <div id="main" class="hidden">
+        <div class="seg" role="tablist" aria-label="Popup sections">
+          <button type="button" role="tab" id="tab-timer" aria-controls="panel-timer" aria-selected="true" class="is-active">Timer</button>
+          <button type="button" role="tab" id="tab-recents" aria-controls="panel-recents" aria-selected="false">Recents</button>
+          <button type="button" role="tab" id="tab-insights" aria-controls="panel-insights" aria-selected="false">Insights</button>
+        </div>
+
+        <!-- ── Timer tab ─────────────────────────────── -->
+        <section id="panel-timer" role="tabpanel" aria-labelledby="tab-timer" class="panel">
+          <!-- Idle: pick something to track or log manually -->
+          <div id="view-idle" class="stack">
+            <button type="button" id="url-suggest" class="suggest-banner hidden">
+              <span class="suggest-icon" id="url-suggest-icon"></span>
+              <span class="suggest-txt" id="url-suggest-txt"></span>
+              <span class="suggest-cta">Use</span>
+            </button>
+
+            <div class="field search-wrap" id="search-wrap">
+              <span class="field-icon" id="search-icon"></span>
+              <input type="text" id="search-input" placeholder="Search project, task, or client"
+                     autocomplete="off" spellcheck="false" aria-label="Search project, task, or client" />
+              <kbd id="search-kbd">/</kbd>
+              <div id="search-results" class="results hidden" role="listbox" aria-label="Search results"></div>
+            </div>
+
+            <!-- Inline quick-create project sheet -->
+            <div id="create-project-card" class="card create-sheet hidden">
+              <div class="sheet-head">
+                <strong>New project</strong>
+                <button type="button" class="iconbtn" id="cp-close" aria-label="Cancel"></button>
+              </div>
+              <div class="field field-sm">
+                <input type="text" id="cp-name" placeholder="Project name" autocomplete="off" aria-label="Project name" />
+              </div>
+              <div class="sheet-row">
+                <select id="cp-client" class="select-sm" aria-label="Client"></select>
+                <button type="button" class="chip sm" id="cp-new-client-toggle">+ Client</button>
+              </div>
+              <div id="cp-new-client-wrap" class="field field-sm hidden">
+                <input type="text" id="cp-new-client-name" placeholder="New client name…" autocomplete="off" aria-label="New client name" />
+              </div>
+              <div class="sheet-actions">
+                <button type="button" class="btn btn-sec btn-sm" id="cp-cancel">Cancel</button>
+                <button type="button" class="btn btn-accent btn-sm" id="cp-save">Create &amp; select</button>
+              </div>
+            </div>
+
+            <div id="chips">
+              <div class="chiprow" id="fav-chiprow" hidden>
+                <span class="chiprow-label">Favorites</span>
+                <div class="chiprow" id="fav-chips"></div>
+              </div>
+              <div class="chiprow" id="recent-chiprow" hidden>
+                <span class="chiprow-label">Recent</span>
+                <div class="chiprow" id="recent-chips"></div>
+              </div>
+            </div>
+
+            <div id="selection" class="card sel hidden">
+              <div class="sel-main">
+                <span class="pdot big" id="sel-dot"></span>
+                <div class="sel-txt">
+                  <strong id="sel-project"></strong>
+                  <span id="sel-client"></span>
+                </div>
+                <button type="button" class="iconbtn fav-btn" id="sel-fav" aria-label="Toggle favorite" title="Favorite"></button>
+                <button type="button" class="iconbtn" id="sel-clear" aria-label="Clear selection"></button>
+              </div>
+
+              <button type="button" class="sel-row" id="sel-task" aria-haspopup="listbox">
+                <span>Task</span>
+                <span class="sel-val" id="sel-task-name">None</span>
+                <span class="sel-chevron" id="sel-task-chevron"></span>
+              </button>
+              <div id="task-menu" class="task-menu hidden" role="listbox" aria-label="Choose task"></div>
+
+              <input type="text" id="notes" class="note" placeholder="What are you working on?" maxlength="500"
+                     aria-label="Notes" autocomplete="off" />
+
+              <div class="chiprow note-sugg" id="note-sugg" hidden>
+                <span class="chiprow-label">Recent notes</span>
+                <div class="chiprow" id="note-sugg-chips"></div>
+              </div>
+
+              <div class="meta-bar">
+                <button type="button" class="pill-toggle is-on" id="sel-billable" aria-pressed="true" title="Toggle billable">
+                  <span class="pill-icon" id="sel-billable-icon"></span>
+                  <span>Billable</span>
+                </button>
+                <div class="tag-inline">
+                  <span class="tag-icon" id="sel-tag-icon"></span>
+                  <input type="text" id="sel-tags" placeholder="tags…" maxlength="200" autocomplete="off" aria-label="Tags" />
+                </div>
+                <button type="button" class="pill-toggle mode-pill" id="mode-manual" aria-pressed="false" title="Log past time manually">
+                  <span class="pill-icon" id="mode-manual-icon"></span>
+                  <span>Manual</span>
+                </button>
+              </div>
+
+              <!-- Manual duration bar (visible when Manual mode is active) -->
+              <div id="manual-bar" class="manual-bar hidden">
+                <div class="manual-row">
+                  <input type="text" id="manual-duration" class="manual-input" placeholder="e.g. 45m, 1h 30m, 1:30"
+                         autocomplete="off" aria-label="Duration" />
+                  <span class="manual-preview" id="manual-preview"></span>
+                </div>
+                <div class="chiprow manual-presets">
+                  <button type="button" class="chip sm" data-dur="15m">15m</button>
+                  <button type="button" class="chip sm" data-dur="30m">30m</button>
+                  <button type="button" class="chip sm" data-dur="45m">45m</button>
+                  <button type="button" class="chip sm" data-dur="1h">1h</button>
+                  <button type="button" class="chip sm" data-dur="2h">2h</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="cta" id="btn-start" disabled></button>
+            <p class="hint"><kbd>/</kbd> search &nbsp;·&nbsp; <kbd>Enter</kbd> start &nbsp;·&nbsp; <kbd>Shift+Enter</kbd> instant start</p>
+          </div>
+
+          <!-- Running: live clock + inline editing + quick switch -->
+          <div id="view-running" class="stack hidden">
+            <div class="card run" id="run-card">
+              <div class="run-head">
+                <span class="pdot big" id="run-dot"></span>
+                <div class="sel-txt">
+                  <strong id="run-project"></strong>
+                  <span id="run-sub"></span>
+                </div>
+                <span class="rec" id="rec-badge"><span class="rec-dot"></span>Rec</span>
+              </div>
+              <div class="clock" id="clock">0:00</div>
+              <div class="run-meta" id="run-meta"></div>
+
+              <div class="run-pills">
+                <button type="button" class="pill-toggle" id="run-billable" aria-pressed="true" title="Toggle billable">
+                  <span class="pill-icon" id="run-billable-icon"></span>
+                  <span>Billable</span>
+                </button>
+                <button type="button" class="pill-toggle" id="run-task-btn" title="Change task">
+                  <span id="run-task-label">Task</span>
+                </button>
+                <button type="button" class="pill-toggle" id="run-back5" title="Started 5 minutes earlier">-5m</button>
+                <button type="button" class="pill-toggle" id="run-back15" title="Started 15 minutes earlier">-15m</button>
+              </div>
+              <div id="run-task-menu" class="task-menu hidden" role="listbox" aria-label="Change running task"></div>
+
+              <div class="run-note-wrap">
+                <input type="text" id="run-note-input" class="run-note-input" placeholder="Add a note…" maxlength="500"
+                       aria-label="Running timer note" autocomplete="off" />
+                <span class="run-note-saved hidden" id="run-note-saved"></span>
+              </div>
+            </div>
+
+            <div class="run-actions">
+              <button type="button" class="btn btn-sec" id="btn-pause"></button>
+              <button type="button" class="btn btn-danger" id="btn-stop"></button>
+              <button type="button" class="btn-discard" id="btn-discard" aria-label="Discard timer" title="Discard timer"></button>
+            </div>
+
+            <div class="quick-switch" id="quick-switch" hidden>
+              <span class="chiprow-label">Quick switch</span>
+              <div class="chiprow" id="quick-switch-chips"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── Recents tab ───────────────────────────── -->
+        <section id="panel-recents" role="tabpanel" aria-labelledby="tab-recents" class="panel" hidden>
+          <div id="recents-list"><p class="block-sub">Loading…</p></div>
+          <div class="recents-foot">
+            <button type="button" class="link" id="btn-history">Open full history<span id="history-arrow"></span></button>
+          </div>
+        </section>
+
+        <!-- ── Insights tab ──────────────────────────── -->
+        <section id="panel-insights" role="tabpanel" aria-labelledby="tab-insights" class="panel" hidden>
+          <div class="stats">
+            <div class="stat"><span class="stat-v" id="stat-today">–</span><span class="stat-l">Today</span></div>
+            <div class="stat"><span class="stat-v" id="stat-billable">–</span><span class="stat-l">Billable</span></div>
+            <div class="stat"><span class="stat-v" id="stat-entries">–</span><span class="stat-l">Entries</span></div>
+          </div>
+          <div class="card block" id="goal-card" hidden>
+            <div class="block-head"><span>This week</span><strong id="goal-label"></strong></div>
+            <div class="track"><div class="fill" id="goal-fill" style="width:0%"></div></div>
+            <p class="block-sub" id="goal-sub"></p>
+          </div>
+          <div class="card block">
+            <div class="block-head"><span>Last 7 days</span><span class="block-sub2" id="week-avg"></span></div>
+            <div id="week-chart" class="week-chart"></div>
+          </div>
+          <div class="card block">
+            <div class="block-head"><span>Top projects</span><span class="block-sub2">last 7 days</span></div>
+            <div id="top-projects"><p class="block-sub">Loading…</p></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script src="../dev/mock.js"></script>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

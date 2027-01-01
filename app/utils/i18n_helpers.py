@@ -114,6 +114,7 @@ def get_payment_method_display(method):
         "debit_card": _("Debit Card"),
         "paypal": _("PayPal"),
         "stripe": _("Stripe"),
+        "nano": _("Nano (XNO)"),
         "company_card": _("Company Card"),
         "other": _("Other"),
     }
@@ -130,6 +131,7 @@ def get_payment_methods():
         ("debit_card", _("Debit Card")),
         ("paypal", _("PayPal")),
         ("stripe", _("Stripe")),
+        ("nano", _("Nano (XNO)")),
         ("company_card", _("Company Card")),
         ("other", _("Other")),
     ]

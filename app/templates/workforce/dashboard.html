@@ -100,6 +100,9 @@
         <button class="btn btn-primary" type="submit">{{ _('Push payroll') }}</button>
         <a class="btn btn-secondary" href="{{ url_for('integrations.list_integrations') }}">{{ _('Configure') }}</a>
     </form>
+    {% if payout_users is not none %}
+        {% include "workforce/_usdc_export.html" %}
+    {% endif %}
     {% if payroll_sync_logs %}
     <div class="overflow-x-auto">
         <table class="min-w-full text-sm">
@@ -383,6 +386,9 @@
     {% endif %}
 </div>
 {% block scripts_extra %}
+{% if current_user.is_admin and payout_users %}
+<script nonce="{{ csp_nonce() }}" src="{{ url_for('static', filename='js/usdc-payroll.js') }}" defer></script>
+{% endif %}
 <script nonce="{{ csp_nonce() }}">
 (function() {
     var form = document.getElementById('time-off-request-form');

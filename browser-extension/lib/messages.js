@@ -65,4 +65,13 @@ export const messages = {
   serverError: 'Server error. Try again later.',
   timeout: 'Request timed out. Check URL, VPN, or firewall.',
   networkError: 'Server not reachable. Check the URL, VPN, firewall, and that TimeTracker is running.',
+
+  timerStarted: 'Timer started.',
+  timerSwitched: 'Switched timer.',
+  timerDiscarded: 'Timer discarded.',
+  entryLogged: 'Time logged.',
+  entryUpdated: 'Entry updated.',
+  entryDeleted: 'Entry deleted.',
+  favoriteAdded: 'Added to favorites.',
+  favoriteRemoved: 'Removed from favorites.',
 };

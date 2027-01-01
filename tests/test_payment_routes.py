@@ -215,6 +215,37 @@ class TestPaymentRoutes:
                 db.session.delete(payment)
                 db.session.commit()
 
+    def test_create_payment_nano_method(self, client, test_user, test_invoice, app):
+        """A payment received in Nano (XNO) outside checkout can be recorded with its own method."""
+        with client:
+            client.post("/login", data={"username": "testuser", "password": "password123"}, follow_redirects=True)
+
+            response = client.get("/payments/create")
+            assert b'value="nano"' in response.data
+
+            payment_data = {
+                "invoice_id": test_invoice.id,
+                "amount": "120.00",
+                "currency": "EUR",
+                "payment_date": date.today().strftime("%Y-%m-%d"),
+                "method": "nano",
+                "reference": "TEST-NANO-001",
+                "status": "completed",
+            }
+            response = client.post("/payments/create", data=payment_data, follow_redirects=True)
+            assert response.status_code == 200
+
+            with app.app_context():
+                from app.utils.i18n_helpers import get_payment_method_display
+
+                payment = Payment.query.filter_by(reference="TEST-NANO-001").first()
+                assert payment is not None
+                assert payment.method == "nano"
+                assert get_payment_method_display(payment.method) == "Nano (XNO)"
+
+                db.session.delete(payment)
+                db.session.commit()
+
     def test_create_payment_with_gateway_fee(self, client, test_user, test_invoice, app):
         """Test creating a payment with gateway fee"""
         with client:

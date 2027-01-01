@@ -21,16 +21,14 @@ const DIST = join(ROOT, 'dist');
 const INCLUDE = [
   'manifest.json',
   'background.js',
-  'popup.html',
-  'popup.js',
-  'popup.css',
-  'options.html',
-  'options.js',
+  'popup',
+  'options',
+  'styles',
   'lib/api.js',
   'lib/messages.js',
-  'lib/picker.js',
   'lib/url_suggest.js',
-  'lib/browser.js',
+  'lib/format.js',
+  'lib/icons.js',
   'icons',
 ];
 
@@ -82,6 +80,13 @@ function buildManifestForTarget(target) {
   return merged;
 }
 
+/** The preview with demo data (dev/mock.js) is for developers only and is not packaged. */
+function withoutDevPreview(file) {
+  const data = readFileSync(file.abs);
+  if (!file.rel.endsWith('.html')) return data;
+  return Buffer.from(data.toString('utf8').replace(/^.*dev\/mock\.js.*\r?\n/m, ''), 'utf8');
+}
+
 function crc32(buf) {
   let c = ~0;
   for (let i = 0; i < buf.length; i++) {
@@ -110,7 +115,7 @@ function buildZipStore(files) {
   let offset = 0;
 
   for (const file of files) {
-    const data = file.data || readFileSync(file.abs);
+    const data = file.data || withoutDevPreview(file);
     const nameBuf = Buffer.from(file.rel, 'utf8');
     const crc = crc32(data);
     const localHeader = Buffer.concat([

@@ -5153,7 +5153,7 @@ async function initializePDFEditor() {
                 const fontSize = attrs.fontSize || 14;
                 const fontFamily = attrs.fontFamily || 'Arial';
                 const fontStyle = attrs.fontStyle || 'normal';
-                const fontWeight = fontStyle === 'bold' ? 'bold' : 'normal';
+                const fontWeight = fontStyle.includes('bold') ? 'bold' : 'normal';
                 const fontStyleCss = fontStyle === 'italic' ? 'italic' : 'normal';
                 const color = attrs.fill || 'black';
                 const text = attrs.text || '';
@@ -5185,7 +5185,8 @@ async function initializePDFEditor() {
                 const textEl = {
                     type: reportType,
                     x: pxToPt(x),
-                    y: pxToPt(y),
+                    // Konva y is the top of the text box; ReportLab draws text from its first baseline
+                    y: reportType === 'text' && textAlign !== 'justify' ? pxToPt(y + fontSize * 0.8) : pxToPt(y),
                     text: text,
                     width: pxToPt(attrs.width || 400),
                     height: pxToPt(attrs.height || (reportType === 'qr_code' ? 100 : 50)),
@@ -5402,7 +5403,7 @@ async function initializePDFEditor() {
                     let actualY = Math.round(attrs.y || 0);
                     let actualWidth = 100;
                     let actualHeight = 100;
-                    const groupBox = child.getClientRect ? child.getClientRect() : null;
+                    const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                         actualX = Math.round(groupBox.x);
                         actualY = Math.round(groupBox.y);
@@ -5454,7 +5455,7 @@ async function initializePDFEditor() {
                     const headerText = headerEl ? (headerAttrs.text || '') : '';
                     let quoteTableX = x;
                     let quoteTableY = y;
-                    const quoteTableBox = child.getClientRect ? child.getClientRect() : null;
+                    const quoteTableBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (quoteTableBox && quoteTableBox.width > 0 && quoteTableBox.height > 0) {
                         quoteTableX = Math.round(quoteTableBox.x);
                         quoteTableY = Math.round(quoteTableBox.y);
@@ -5482,9 +5483,14 @@ async function initializePDFEditor() {
                     }
 
                     // Add to ReportLab template JSON - quote items table
+                    // Custom columns of an imported template are kept
+                    const customCols = (child.getAttr && child.getAttr('pdfTableColumns')) || attrs.pdfTableColumns;
+                    const customRowTpl = (child.getAttr && child.getAttr('pdfTableRowTemplate')) || attrs.pdfTableRowTemplate;
+                    const customData = (child.getAttr && child.getAttr('pdfTableData')) || attrs.pdfTableData;
+                    const hasCustomCols = Array.isArray(customCols) && customCols.length > 0 && customRowTpl && typeof customRowTpl === 'object';
                     {% raw %}
-                    const itemsData = '{{ quote.items }}';
-                    const itemsRowTemplate = {
+                    const itemsData = customData || '{{ quote.items }}';
+                    const itemsRowTemplate = hasCustomCols ? customRowTpl : {
                         description: '{{ item.description }}',
                         quantity: '{{ item.quantity }}',
                         unit_price: '{{ format_money(item.unit_price) }}',
@@ -5497,7 +5503,7 @@ async function initializePDFEditor() {
                         y: pxToPt(quoteTableY),
                         width: totalPtQuote,
                         opacity: opacity,
-                        columns: [
+                        columns: hasCustomCols ? customCols.map((c, idx) => ({...c, header: headerParts[idx] || c.header || ''})) : [
                             {width: colPtsQuote[0], header: headerParts[0] || 'Description', field: 'description', align: 'left'},
                             {width: colPtsQuote[1], header: headerParts[1] || 'Qty', field: 'quantity', align: 'center'},
                             {width: colPtsQuote[2], header: headerParts[2] || 'Unit Price', field: 'unit_price', align: 'right'},
@@ -5651,7 +5657,7 @@ async function initializePDFEditor() {
                     let actualY = Math.round(attrs.y || 0);
                     let actualWidth = 100;
                     let actualHeight = 100;
-                    const groupBox = child.getClientRect ? child.getClientRect() : null;
+                    const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                         actualX = Math.round(groupBox.x);
                         actualY = Math.round(groupBox.y);
