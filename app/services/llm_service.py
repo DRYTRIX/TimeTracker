@@ -148,6 +148,13 @@ PROVIDER_PRESETS: Dict[str, Dict[str, Any]] = {
         ],
         "chat_path": "/v1/chat/completions",
     },
+    "aiapi_network": {
+        "base_url": "https://api.aiapi.network",
+        "requires_key": True,
+        "default_model": "gpt-6.1-terra",
+        "suggested_models": ["gpt-6.1-terra", "deepseek-v4.1-flash", "glm-5.3-flash"],
+        "chat_path": "/v1/chat/completions",
+    },
     "xindu": {
         "base_url": "https://xindu.xyz/v1",
         "requires_key": True,
@@ -536,6 +543,12 @@ class LLMService:
             "temperature": 0.2,
             "max_tokens": max_tokens,
         }
+        if (
+            self.config.provider == "aiapi_network"
+            and self.config.model in PROVIDER_PRESETS["aiapi_network"]["suggested_models"]
+        ):
+            # These models think by default and the thinking counts against max_tokens, so short answers came back empty.
+            payload["reasoning_effort"] = "none"
         try:
             response = requests.post(url, headers=headers, json=payload, timeout=self.config.timeout_seconds)
             response.raise_for_status()
