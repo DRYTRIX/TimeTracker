@@ -5727,7 +5727,7 @@ async function initializePDFEditor() {
                     const fontSize = attrs.fontSize || 14;
                     const fontFamily = attrs.fontFamily || 'Arial';
                     const fontStyle = attrs.fontStyle || 'normal';
-                    const fontWeight = fontStyle === 'bold' ? 'bold' : 'normal';
+                    const fontWeight = fontStyle.includes('bold') ? 'bold' : 'normal';
                     const fontStyleCss = fontStyle === 'italic' ? 'italic' : 'normal';
                     const color = attrs.fill || 'black';
                     const text = attrs.text || '';
@@ -5760,7 +5760,7 @@ async function initializePDFEditor() {
                         type: reportType,
                         x: pxToPt(x),
                         // Konva y is top of text box; ReportLab drawString y is first-line baseline (~0.8 * fontSize below top)
-                        y: reportType === 'text' ? pxToPt(y + fontSize * 0.8) : pxToPt(y),
+                        y: reportType === 'text' && textAlign !== 'justify' ? pxToPt(y + fontSize * 0.8) : pxToPt(y),
                         text: text,
                         width: pxToPt(attrs.width || 400),
                         height: pxToPt(attrs.height || (reportType === 'qr_code' ? 100 : 50)),
@@ -5981,7 +5981,7 @@ async function initializePDFEditor() {
                         let actualY = Math.round(attrs.y || 0);
                         let actualWidth = 100;
                         let actualHeight = 100;
-                        const groupBox = child.getClientRect ? child.getClientRect() : null;
+                        const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                         if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                             actualX = Math.round(groupBox.x);
                             actualY = Math.round(groupBox.y);
@@ -6035,7 +6035,7 @@ async function initializePDFEditor() {
                     // Issue #622: Use group bounding box so moved/scaled tables match export coordinates
                     let tableX = x;
                     let tableY = y;
-                    const itemsTableBox = child.getClientRect ? child.getClientRect() : null;
+                    const itemsTableBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (itemsTableBox && itemsTableBox.width > 0 && itemsTableBox.height > 0) {
                         tableX = Math.round(itemsTableBox.x);
                         tableY = Math.round(itemsTableBox.y);
@@ -6186,7 +6186,7 @@ async function initializePDFEditor() {
                     const defExpBorder = '#856404';
                     let expTableX = x;
                     let expTableY = y;
-                    const expTableBox = child.getClientRect ? child.getClientRect() : null;
+                    const expTableBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (expTableBox && expTableBox.width > 0 && expTableBox.height > 0) {
                         expTableX = Math.round(expTableBox.x);
                         expTableY = Math.round(expTableBox.y);
@@ -6305,7 +6305,7 @@ async function initializePDFEditor() {
                     let actualY = Math.round(attrs.y || 0);
                     let actualWidth = 100;
                     let actualHeight = 100;
-                    const groupBox = child.getClientRect ? child.getClientRect() : null;
+                    const groupBox = child.getClientRect ? child.getClientRect({ relativeTo: layer }) : null;
                     if (groupBox && groupBox.width > 0 && groupBox.height > 0) {
                         actualX = Math.round(groupBox.x);
                         actualY = Math.round(groupBox.y);

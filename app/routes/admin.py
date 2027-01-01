@@ -2805,7 +2805,8 @@ def pdf_layout():
         settings_obj = Settings.get_settings()
         initial_html = settings_obj.invoice_pdf_template_html or ""
         initial_css = settings_obj.invoice_pdf_template_css or ""
-        design_json = settings_obj.invoice_pdf_design_json or ""
+        # An imported template has a design but no HTML yet
+        design_json = design_json or settings_obj.invoice_pdf_design_json or ""
 
     # Load default template if still empty
     try:
@@ -3307,7 +3308,7 @@ def quote_pdf_layout_import_json():
 
         # Update template JSON AND sync Konva design_json so the Design Canvas shows the imported template
         template.template_json = json.dumps(template_json_dict)
-        template.design_json = json.dumps(_reportlab_template_to_konva_design(template_json_dict, page_size))
+        template.design_json = json.dumps(_reportlab_template_to_konva_design(template_json_dict, page_size, "quote"))
         template.updated_at = datetime.utcnow()
 
         if not safe_commit("admin_import_quote_pdf_layout_json"):
@@ -3360,14 +3361,17 @@ def pdf_layout_export_json(page_size):
     return send_file(output, mimetype="application/json", as_attachment=True, download_name=filename)
 
 
-def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
+def _reportlab_template_to_konva_design(template_json_dict, page_size="A4", kind="invoice"):
     """Convert a ReportLab template_json dict into a Konva Stage design_json dict.
 
     Ensures Import JSON immediately populates the visual Design Canvas (with all
     imported text labels, positions, and custom table columns) instead of leaving
-    the canvas on stale design_json.
+    the canvas on stale design_json. ``kind`` is "invoice" or "quote": their items tables differ.
     """
     from app.utils.pdf_template_schema import get_page_dimensions_points
+
+    items_expr = "quote.items" if kind == "quote" else "invoice.all_line_items"
+    items_table = "quote-items-table" if kind == "quote" else "items-table"
 
     dims = get_page_dimensions_points(page_size)
     page_w = round(dims["width"])
@@ -3411,7 +3415,7 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
         style = el.get("style") or {}
         opacity = style.get("opacity", el.get("opacity", 1))
 
-        if el_type == "text":
+        if el_type in ("text", "qr_code", "barcode"):
             size = float(style.get("size") or 10)
             font_raw = str(style.get("font") or "Helvetica")
             font_family = "Arial"
@@ -3427,11 +3431,17 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
             elif "oblique" in font_raw.lower() or "italic" in font_raw.lower():
                 font_style = "italic"
 
-            # Convert ReportLab baseline y back to Konva top-of-box y
-            konva_y = max(0, round(y - size * 0.8))
+            # Convert ReportLab baseline y back to Konva top-of-box y. Codes and justified text
+            # are placed by their top edge already.
+            by_baseline = el_type == "text" and style.get("align") != "justify"
+            konva_y = max(0, round(y - size * 0.8)) if by_baseline else y
+            attrs = {"height": round(float(el["height"]))} if el.get("height") else {}
+            if el_type != "text":
+                attrs["name"] = "qr-code" if el_type == "qr_code" else "barcode"
             children.append(
                 {
                     "attrs": {
+                        **attrs,
                         "x": x,
                         "y": konva_y,
                         "text": str(el.get("text") or ""),
@@ -3446,6 +3456,28 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
                         "draggable": True,
                     },
                     "className": "Text",
+                }
+            )
+        elif el_type == "image" and el.get("decorative"):
+            width = round(float(el.get("width") or 100))
+            height = round(float(el.get("height") or 100))
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "opacity": opacity,
+                        "draggable": True,
+                        "name": "decorative-image",
+                        "imageUrl": str(el.get("source") or ""),
+                    },
+                    "className": "Group",
+                    "children": [
+                        {
+                            "attrs": {"x": 0, "y": 0, "width": width, "height": height, "fill": "#f0f0f0"},
+                            "className": "Rect",
+                        }
+                    ],
                 }
             )
         elif el_type == "image":
@@ -3466,11 +3498,11 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
         elif el_type == "table":
             columns = el.get("columns") or []
             row_template = el.get("row_template") or {}
-            data_expr = el.get("data") or "{{ invoice.all_line_items }}"
+            data_expr = el.get("data") or f"{{{{ {items_expr} }}}}"
             table_w = round(float(el.get("width") or 482))
             header_text = " | ".join(str(c.get("header") or "") for c in columns) or "Description | Qty | Total"
             preview_cells = " | ".join(str(row_template.get(c.get("field") or "", "")) for c in columns)
-            table_name = "expenses-table" if "expenses" in str(data_expr) else "items-table"
+            table_name = "expenses-table" if "expenses" in str(data_expr) else items_table
             children.append(
                 {
                     "attrs": {
@@ -3512,7 +3544,7 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
                             "attrs": {
                                 "x": 0,
                                 "y": 24,
-                                "text": f"{{% for item in invoice.all_line_items %}}\n{preview_cells}\n{{% endfor %}}",
+                                "text": f"{{% for item in {items_expr} %}}\n{preview_cells}\n{{% endfor %}}",
                                 "fontSize": 9,
                                 "fontFamily": "Arial",
                                 "fill": style.get("rowTextColor") or "#333333",
@@ -3521,6 +3553,40 @@ def _reportlab_template_to_konva_design(template_json_dict, page_size="A4"):
                             "className": "Text",
                         },
                     ],
+                }
+            )
+        elif el_type == "circle":
+            # x and y are the centre, as on the canvas
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "radius": round(float(el.get("width") or 100) / 2),
+                        "fill": style.get("fill") or "transparent",
+                        "stroke": style.get("stroke") or "#000000",
+                        "strokeWidth": style.get("strokeWidth") or 1,
+                        "opacity": opacity,
+                        "draggable": True,
+                        "name": "circle",
+                    },
+                    "className": "Circle",
+                }
+            )
+        elif el_type == "line":
+            children.append(
+                {
+                    "attrs": {
+                        "x": x,
+                        "y": y,
+                        "points": [0, 0, round(float(el.get("width") or 100)), 0],
+                        "stroke": style.get("stroke") or "#000000",
+                        "strokeWidth": style.get("strokeWidth") or 1,
+                        "opacity": opacity,
+                        "draggable": True,
+                        "name": "line",
+                    },
+                    "className": "Line",
                 }
             )
         elif el_type == "rectangle":
