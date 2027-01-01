@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Payments** — Nano (XNO) is a payment method when recording a payment by hand (create and edit forms), for XNO received outside the gateway checkout; it is labelled "Nano (XNO)" in payment lists.
 - **AI Helper** now offers AI API (aiapi.network) (`aiapi_network`) in the provider list, with endpoint auto-fill, suggested chat models and the stored-key switch guard.
+- **AI Helper** now offers Voight (`voight`) in the provider list, with endpoint auto-fill, suggested chat models and the stored-key switch guard.
 - **Workforce** — Optional admin-only [Base USDC payroll CSV review](docs/USDC_PAYROLL.md). Match a separate net payment file to approved weekly timesheets, check available funds and export only addresses and amounts for manual review on Bitpont. Disabled by default.
 - **Browser extension** — New popup with three tabs: Timer (one search for projects and tasks, favorites, manual entry, editing the running timer), Recents (continue, edit or delete entries of the last 7 days) and Insights (today, weekly goal, top projects). Shortcuts: `Alt+Shift+S` starts or stops the timer, `Alt+Shift+T` opens the popup.
 
