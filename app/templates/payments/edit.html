@@ -67,6 +67,7 @@
                         <option value="debit_card" {% if payment.method == 'debit_card' %}selected{% endif %}>Debit Card</option>
                         <option value="paypal" {% if payment.method == 'paypal' %}selected{% endif %}>PayPal</option>
                         <option value="stripe" {% if payment.method == 'stripe' %}selected{% endif %}>Stripe</option>
+                        <option value="nano" {% if payment.method == 'nano' %}selected{% endif %}>Nano (XNO)</option>
                         <option value="wire_transfer" {% if payment.method == 'wire_transfer' %}selected{% endif %}>Wire Transfer</option>
                         <option value="other" {% if payment.method == 'other' %}selected{% endif %}>Other</option>
                     </select>
