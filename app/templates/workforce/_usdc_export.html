@@ -24,10 +24,13 @@
         <p>{{ _('Total USDC') }} <strong data-total></strong> · {{ _('Shortfall before fees') }} <strong data-gap></strong></p>
         <p class="text-sm">{{ _('Verify every address and amount independently. Export omits user IDs. This tool cannot check prior payouts, sign transactions or mark payroll paid.') }}</p>
         <button type="button" class="btn btn-secondary" data-save>{{ _('Download payment CSV') }}</button>
-        <p data-fund hidden>
-            {{ _('A personal wallet swap will not fund the Safe automatically. Check the destination and recheck funds after settlement.') }}
-            <a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">{{ _('Review ETH to USDC on Bitpont') }}</a>
-        </p>
+        <div data-fund hidden>
+            <p>{{ _('Review funding options on Bitpont. A personal wallet trade does not automatically fund your Safe. Verify the destination and recheck the Safe balance after settlement.') }}</p>
+            <ul class="list-disc pl-5">
+                <li><a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace">{{ _('Swap ETH for USDC on Base') }}</a></li>
+                <li><a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket">{{ _('Bridge USDC from Ethereum to Base') }}</a></li>
+            </ul>
+        </div>
         <p data-pay hidden>
             <a class="underline" target="_blank" rel="noopener noreferrer" href="https://www.bitpont.com/treasury/base/bulk-payments/">{{ _('Open Bitpont bulk payments and import the CSV manually') }}</a>
         </p>

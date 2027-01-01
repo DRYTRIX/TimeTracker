@@ -1,11 +1,22 @@
 """The local payout reviewer is off by default and limited to admins and approved weekly periods."""
 
+import shutil
+import subprocess
 from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
 
 from app import db
 from app.models.timesheet_period import TimesheetPeriod, TimesheetPeriodStatus
 
 WEEK = "/workforce?start_date=2026-03-02&end_date=2026-03-08"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Payroll CSV checks require Node.js")
+def test_payroll_csv_review():
+    script = Path(__file__).with_name("usdc-payroll.test.cjs")
+    subprocess.run(["node", "--test", str(script)], check=True, timeout=30)
 
 
 def test_reviewer_is_opt_in_and_requires_exact_week(app, admin_authenticated_client, user, monkeypatch):
@@ -34,7 +45,10 @@ def test_reviewer_is_opt_in_and_requires_exact_week(app, admin_authenticated_cli
     page = client.get(WEEK).get_data(as_text=True)
     assert "usdc-payroll.js" in page
     assert "https://www.bitpont.com/treasury/base/bulk-payments/" in page
-    assert "https://www.bitpont.com/swap/base/eth/usdc/" in page
+    assert 'href="https://www.bitpont.com/swap/base/eth/usdc/#swap-workspace"' in page
+    assert 'href="https://www.bitpont.com/bridge/ethereum/usdc/base/usdc/#bridgeTicket"' in page
+    assert "data-fund hidden" in page
+    assert "data-pay hidden" in page
     assert "usdc-payroll.js" not in client.get(WEEK.replace("03-08", "03-07")).get_data(as_text=True)
 
     user.is_active = False
