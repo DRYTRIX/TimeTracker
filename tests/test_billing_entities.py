@@ -459,10 +459,10 @@ def test_taken_format_number_is_rejected_and_counter_stays(
 ):
     entity.number_format = "INV-{YYYY}-{SEQ}"
     entity.number_counter = 0
-    invoice.invoice_number = billing.format_invoice_number(entity, date.today(), seq=1)
+    invoice.invoice_number = billing.format_invoice_number(entity, period=date.today(), seq=1)
     db.session.commit()
     before = Invoice.query.count()
-    preview = billing.preview_invoice_number(entity)
+    preview = billing.preview_invoice_number(entity, period=date.today())
     resp = authenticated_client.post(
         "/invoices/new",
         data=_create_form(
@@ -477,7 +477,7 @@ def test_taken_format_number_is_rejected_and_counter_stays(
     assert Invoice.query.count() == before
     db.session.refresh(entity)
     assert entity.number_counter == 0
-    next_free = billing.format_invoice_number(entity, date.today(), seq=2)
+    next_free = billing.format_invoice_number(entity, period=date.today(), seq=2)
     assert f"Use next free: {next_free}" in resp.get_data(as_text=True)
 
     # "Use next free" posts it as typed: saved, and the counter moves up to it
@@ -507,7 +507,9 @@ def test_format_number_moves_counter_once_on_save(app, authenticated_client, pro
     assert resp.status_code == 302
     db.session.refresh(entity)
     assert entity.number_counter == 4
-    assert _newest_invoice().invoice_number == billing.format_invoice_number(entity, date.today(), seq=4)
+    # {YYYY} is the billed month, here this month: in January another year than the default, the month before
+    expected = billing.format_invoice_number(entity, seq=4, period=date.today())
+    assert _newest_invoice().invoice_number == expected
 
 
 def test_module_off_keeps_global_numbering(app, authenticated_client, project, test_client, entity, invoice):
