@@ -604,6 +604,8 @@ POST /api/v1/time-entries
 
 **Note:** `end_time` is optional. Omit it to create an active timer.
 
+**Time zones:** times are stored and returned in the app's timezone, without an offset. A time sent with an offset or `Z` is converted to it; a time without one is taken as it is.
+
 **Duration-only create:** send `date` (YYYY-MM-DD) + `duration_seconds` instead of `start_time`/`end_time` to place the entry after the user's last entry that day (same as dashboard Log Time).
 
 **Preview (no write):** `POST /api/v1/time-entries/preview` — same body as create; used by the MCP sidecar and agents before `confirm=true`.

@@ -165,6 +165,17 @@ def bulk_time_entries():
     return jsonify({"success": True, "affected": result.get("affected", 0), **skipped})
 
 
+def _to_app_timezone(validated):
+    """Entries store the app's local time: convert times sent with an offset or Z, keep the others."""
+    from app.utils.timezone import utc_to_local
+
+    for field in ("start_time", "end_time"):
+        value = validated.get(field)
+        if value is not None and value.tzinfo is not None:
+            validated[field] = utc_to_local(value).replace(tzinfo=None)
+    return validated
+
+
 def _resolve_create_target_user(validated):
     """Resolve the user_id for create/preview; admins may act for another active user."""
     target_user_id = g.api_user.id
@@ -244,7 +255,7 @@ def preview_time_entry():
     data = request.get_json() or {}
     schema = TimeEntryCreateSchema()
     try:
-        validated = schema.load(data)
+        validated = _to_app_timezone(schema.load(data))
     except ValidationError as err:
         return handle_validation_error(err)
 
@@ -301,7 +312,7 @@ def create_time_entry():
     data = request.get_json() or {}
     schema = TimeEntryCreateSchema()
     try:
-        validated = schema.load(data)
+        validated = _to_app_timezone(schema.load(data))
     except ValidationError as err:
         return handle_validation_error(err)
 
@@ -412,7 +423,7 @@ def update_time_entry(entry_id):
     data = request.get_json() or {}
     schema = TimeEntryUpdateSchema()
     try:
-        validated = schema.load(data, partial=True)
+        validated = _to_app_timezone(schema.load(data, partial=True))
     except ValidationError as err:
         return handle_validation_error(err)
 
