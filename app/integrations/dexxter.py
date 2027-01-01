@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.integrations.base import BaseConnector
+from app.integrations.sync_config import EXPORTED_INVOICE_STATUSES
 from app.utils.dexxter_export import (
     build_dexxter_zip,
     build_manifest_csv,
@@ -99,7 +100,7 @@ class DexxterConnector(BaseConnector):
         }
 
     def sync_data(self, sync_type: str = "full") -> Dict[str, Any]:
-        """Build a ZIP of sent/paid invoices and store it for download."""
+        """Build a ZIP of sent, overdue and paid invoices and store it for download."""
         from sqlalchemy.orm.attributes import flag_modified
 
         from app import db
@@ -114,7 +115,7 @@ class DexxterConnector(BaseConnector):
             include_prev = include_prev.lower() in ("1", "true", "yes", "on")
 
         invoices: List = (
-            Invoice.query.filter(Invoice.status.in_(["sent", "paid"]))
+            Invoice.query.filter(Invoice.status.in_(EXPORTED_INVOICE_STATUSES))
             .order_by(Invoice.issue_date.asc(), Invoice.id.asc())
             .limit(500)
             .all()
@@ -126,7 +127,7 @@ class DexxterConnector(BaseConnector):
             return {
                 "success": True,
                 "synced": 0,
-                "message": "No new sent/paid invoices to export for Dexxter",
+                "message": "No new sent, overdue or paid invoices to export for Dexxter",
             }
 
         batch = f"dexxter_export_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"

@@ -3,6 +3,10 @@
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
+# Invoices that accounting exports include. A sent invoice past its due date
+# becomes "overdue" and is still a receivable.
+EXPORTED_INVOICE_STATUSES = ("sent", "overdue", "paid")
+
 
 def export_enabled(config: Optional[Dict[str, Any]], provider: str) -> bool:
     """True when this connector should push data to the external system."""

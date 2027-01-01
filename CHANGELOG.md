@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Integrations** — The DATEV, Dexxter, QuickBooks and Xero exports include overdue invoices. Until now an invoice was left out from the day it became overdue until it was paid.
 - **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
 - **API and web** — Answering the idle check with "keep until" and a time with a UTC offset or `Z` no longer fails with a server error.
 - **PDF designer** — Text is exported where the canvas shows it, for invoices and quotes; before, it sat a little too high in the PDF. Saved templates keep their look until you save them in the designer again, so check the preview then. The logo keeps its proportions, and an imported JSON template appears on the canvas with all its elements and its own table columns. Tables no longer move when you save while zoomed.

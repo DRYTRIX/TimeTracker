@@ -20,7 +20,9 @@ def _get_active_connector(provider: str):
 
 def trigger_invoice_sync(invoice, event: str = "updated") -> None:
     """Push invoice changes to connected accounting systems when auto_sync is enabled."""
-    if not invoice or invoice.status not in ("sent", "paid"):
+    from app.integrations.sync_config import EXPORTED_INVOICE_STATUSES
+
+    if not invoice or invoice.status not in EXPORTED_INVOICE_STATUSES:
         return
 
     for provider in ("quickbooks", "xero"):
