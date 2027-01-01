@@ -13,6 +13,7 @@ import requests
 
 from app.integrations.base import BaseConnector
 from app.integrations.sync_config import (
+    EXPORTED_INVOICE_STATUSES,
     export_enabled,
     should_sync_expenses,
     should_sync_invoices,
@@ -281,7 +282,7 @@ class QuickBooksConnector(BaseConnector):
             if should_sync_invoices(config, sync_type):
                 try:
                     invoices = Invoice.query.filter(
-                        Invoice.status.in_(["sent", "paid"]),
+                        Invoice.status.in_(EXPORTED_INVOICE_STATUSES),
                         Invoice.created_at >= window_start,
                     ).all()
 

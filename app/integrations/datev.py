@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Dict, List
 
 from app.integrations.base import BaseConnector
+from app.integrations.sync_config import EXPORTED_INVOICE_STATUSES
 from app.utils.datev_export import build_datev_buchungsstapel
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ class DatevConnector(BaseConnector):
         from app.models import Invoice
 
         config = (self.integration.config if self.integration else {}) or {}
-        invoices: List = Invoice.query.filter(Invoice.status.in_(["sent", "paid"])).limit(500).all()
+        invoices: List = Invoice.query.filter(Invoice.status.in_(EXPORTED_INVOICE_STATUSES)).limit(500).all()
         csv_content = build_datev_buchungsstapel(
             invoices,
             consultant_number=str(config.get("consultant_number") or config.get("berater_nr") or "00000"),

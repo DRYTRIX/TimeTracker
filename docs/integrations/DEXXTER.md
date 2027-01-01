@@ -26,7 +26,7 @@ TimeTracker can prepare **sales invoices for booking into your own [Dexxter](htt
 1. On the Dexxter integration page, click **Sync Now**.
 2. Download the ZIP (**Download export**).
 3. Unzip. You get:
-   - One PDF per sent/paid invoice
+   - One PDF per sent, overdue or paid invoice
    - Optional `.xml` UBL per invoice
    - `manifest.csv` (semicolon-separated) with number, date, client, VAT, net/tax/gross — use as a checklist when Dexxter asks you to complete fields
 4. In Dexxter: **Inkomsten → Verkoopfacturen → Factuur uploaden** — upload each PDF and complete bookkeeping fields.
@@ -35,7 +35,7 @@ The next Sync only includes invoices **not yet marked** as exported (unless you 
 
 ## Invoice selection
 
-Only invoices with status **sent** or **paid** are included (up to 500 per run). Each exported invoice stores markers in `integration_metadata.dexxter` (`exported_at`, `batch`, `filename`).
+Only invoices with status **sent**, **overdue** or **paid** are included (up to 500 per run). Each exported invoice stores markers in `integration_metadata.dexxter` (`exported_at`, `batch`, `filename`).
 
 ## Requirements
 
