@@ -431,6 +431,7 @@ def api_timer_review():
     """
     from app.models import Settings
     from app.models.time_entry import local_now
+    from app.routes.api_v1_common import parse_datetime
     from app.utils.db import safe_commit
 
     data = request.get_json(silent=True) or {}
@@ -452,9 +453,9 @@ def api_timer_review():
             return jsonify({"ok": True, "stopped": False})
 
         if action == "keep" and data.get("end_time"):
-            try:
-                end_time = datetime.fromisoformat(data["end_time"])
-            except ValueError:
+            # Converts a time with an offset or Z to the app's timezone, like the stored times
+            end_time = parse_datetime(data["end_time"])
+            if end_time is None:
                 return jsonify({"error": "invalid end_time"}), 400
             if end_time <= active_timer.start_time:
                 return jsonify({"error": "end_time must be after start_time"}), 400
