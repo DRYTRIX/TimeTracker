@@ -376,6 +376,9 @@ class Config:
     GITHUB_RELEASES_TOKEN = os.getenv("GITHUB_RELEASES_TOKEN", "").strip() or None
     ENABLE_PRE_RELEASE_NOTIFICATIONS = os.getenv("ENABLE_PRE_RELEASE_NOTIFICATIONS", "false").lower() == "true"
 
+    # Optional local export for teams that already approve net pay in Base USDC.
+    ENABLE_USDC_PAYROLL_EXPORT = os.getenv("ENABLE_USDC_PAYROLL_EXPORT", "false").lower() == "true"
+
     # Settings secrets encryption (recommended for production).
     # Generate a key with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     SETTINGS_ENCRYPTION_KEY = (os.getenv("SETTINGS_ENCRYPTION_KEY") or "").strip() or None

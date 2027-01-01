@@ -2,7 +2,7 @@ import csv
 import io
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, Response, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
@@ -107,8 +107,27 @@ def dashboard():
         except Exception:
             payroll_sync_logs = []
 
+    # A weekly approval is an eligibility check only. Never infer net pay from a billing rate.
+    payout_users = None
+    if current_user.is_admin and current_app.config.get("ENABLE_USDC_PAYROLL_EXPORT"):
+        from app.models.timesheet_period import TimesheetPeriod, TimesheetPeriodStatus
+
+        approved = (
+            db.session.query(TimesheetPeriod.user_id)
+            .filter_by(
+                period_type="weekly",
+                period_start=cap_start,
+                period_end=cap_end,
+                status=TimesheetPeriodStatus.APPROVED,
+            )
+            .all()
+        )
+        approved_ids = {row.user_id for row in approved}
+        payout_users = {str(user.id): user.username for user in users if user.is_active and user.id in approved_ids}
+
     return render_template(
         "workforce/dashboard.html",
+        payout_users=payout_users,
         periods=periods,
         leave_requests=leave_requests,
         leave_types=leave_types,
