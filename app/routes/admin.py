@@ -1867,6 +1867,7 @@ def settings():
                 "trustedrouter",
                 "xindu",
                 "aiapi_network",
+                "voight",
             }
             & {previous_provider, ai_provider}
             and ai_config["api_key_set"]
