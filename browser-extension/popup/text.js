@@ -5,14 +5,11 @@
  * afterwards to stay XSS-safe.
  */
 
-const decoder = typeof document !== 'undefined' ? document.createElement('textarea') : null;
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", '#x27': "'", '#34': '"', nbsp: '\u00a0' };
 
-/** Decode HTML entities in display strings ("&amp;" → "&"), once. */
+/** Decode the entities that the server's escaping produces ("&amp;" → "&"), once. */
 export function decodeEntities(text) {
-  const s = String(text ?? '');
-  if (!s.includes('&') || !decoder) return s;
-  decoder.innerHTML = s;
-  return decoder.value;
+  return String(text ?? '').replace(/&(amp|lt|gt|quot|apos|nbsp|#39|#x27|#34);/g, (_, name) => ENTITIES[name]);
 }
 
 /** Escape a string for safe insertion via innerHTML. */

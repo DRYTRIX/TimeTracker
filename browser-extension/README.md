@@ -25,7 +25,7 @@ Manifest V3 browser extension for everyday time tracking against a self-hosted T
 - Last-7-days bar chart and clickable Top Projects (jump straight to Timer)
 
 ### Everywhere
-- Global keyboard shortcuts: `Ctrl/Cmd+Shift+S` start/stop timer, `Ctrl/Cmd+Shift+T` open popup (customizable at `chrome://extensions/shortcuts`)
+- Global keyboard shortcuts: `Alt+Shift+S` start/stop timer, `Alt+Shift+T` open popup (customizable at `chrome://extensions/shortcuts`)
 - Right-click any selected text → *Track time: "…"* — starts the last-used project with the selection as note
 - Live toolbar badge with elapsed time (red while recording, gray while paused; toggleable)
 - Server-authoritative idle flow (Issue #722): the server arms the "Still working?" prompt, all devices share one check (first answer wins), and the extension never stops the timer itself. Idle timeout and unanswered action are shown read-only in Settings
@@ -56,7 +56,8 @@ python -m http.server 8090
 ```bash
 cd browser-extension
 npm test
-npm run zip
+npm run zip          # Chromium / Chrome Web Store
+npm run zip:firefox  # Firefox
 ```
 
 `npm run zip` creates `dist/timetracker-extension-vX.Y.Z.zip`.

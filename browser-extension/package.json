@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "zip": "node build/zip.js"
+    "zip": "node build/zip.js",
+    "zip:firefox": "node build/zip.js --target firefox"
   }
 }

@@ -219,7 +219,7 @@
 
   globalThis.fetch = async (url, init) => {
     const parsed = new URL(url, window.location.origin);
-    const path = parsed.pathname.replace(/\/api\/v1$/, '/api/v1');
+    const path = parsed.pathname;
     const method = (init?.method || 'GET').toUpperCase();
 
     if (path === '/api/v1/timer/status') {

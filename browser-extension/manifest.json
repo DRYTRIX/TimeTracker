@@ -32,15 +32,13 @@
   "commands": {
     "toggle-timer": {
       "suggested_key": {
-        "default": "Ctrl+Shift+S",
-        "mac": "Command+Shift+S"
+        "default": "Alt+Shift+S"
       },
       "description": "Start or stop the TimeTracker timer"
     },
     "_execute_action": {
       "suggested_key": {
-        "default": "Ctrl+Shift+T",
-        "mac": "Command+Shift+T"
+        "default": "Alt+Shift+T"
       },
       "description": "Open TimeTracker popup"
     }

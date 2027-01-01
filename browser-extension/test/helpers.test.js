@@ -135,3 +135,10 @@ test('formatDurationShort renders concise hours and minutes', () => {
   assert.equal(formatDurationShort(7200), '2h');
   assert.equal(formatDurationShort(2700), '45m');
 });
+
+test('decodeEntities decodes once and keeps markup as text', async () => {
+  const { decodeEntities } = await import('../popup/text.js');
+  assert.equal(decodeEntities('R&amp;D &#39;x&#39; &lt;b&gt;'), "R&D 'x' <b>");
+  assert.equal(decodeEntities('&amp;lt;'), '&lt;');
+  assert.equal(decodeEntities(null), '');
+});
