@@ -348,6 +348,26 @@ export class ApiClient {
     return this.request('GET', `/api/v1/tasks${q ? `?${q}` : ''}`);
   }
 
+  /** Fetch open tasks across projects (capped at 3 pages = 300 tasks for fast search). */
+  async getAllTasks(params = {}) {
+    const perPage = params.per_page || 100;
+    const maxPages = params.maxPages || 3;
+    let page = 1;
+    const byId = new Map();
+    while (page <= maxPages) {
+      const resp = await this.getTasks({ ...params, per_page: perPage, page });
+      for (const t of resp?.tasks || []) {
+        if (t && t.id != null && !byId.has(t.id)) {
+          byId.set(t.id, t);
+        }
+      }
+      const pages = resp?.pagination?.pages ?? 1;
+      if (page >= pages) break;
+      page += 1;
+    }
+    return { tasks: Array.from(byId.values()) };
+  }
+
   createTask({ name, projectId, description }) {
     const body = { name, project_id: projectId };
     if (description) body.description = description;
@@ -373,17 +393,104 @@ export class ApiClient {
     return this.request('GET', '/api/v1/users/me/favorites/projects');
   }
 
+  addFavoriteProject(projectId) {
+    return this.request('POST', '/api/v1/users/me/favorites/projects', {
+      project_id: Number(projectId),
+    });
+  }
+
+  removeFavoriteProject(projectId) {
+    return this.request('DELETE', `/api/v1/users/me/favorites/projects/${Number(projectId)}`);
+  }
+
   getUsersMe() {
     return this.request('GET', '/api/v1/users/me');
+  }
+
+  /**
+   * Summary report (total/billable hours, entries, per-project totals).
+   * startDate/endDate: local 'YYYY-MM-DD'.
+   */
+  getSummary({ startDate = null, endDate = null } = {}) {
+    const qs = new URLSearchParams();
+    if (startDate) qs.set('start_date', startDate);
+    if (endDate) qs.set('end_date', endDate);
+    const q = qs.toString();
+    return this.request('GET', `/api/v1/reports/summary${q ? `?${q}` : ''}`);
+  }
+
+  /**
+   * Time entries for a date range (used by the Recents and Insights tabs).
+   * Entries carry project/client/task display names.
+   */
+  getTimeEntries(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.startDate) qs.set('start_date', params.startDate);
+    if (params.endDate) qs.set('end_date', params.endDate);
+    if (params.projectId) qs.set('project_id', String(params.projectId));
+    if (params.billable === true || params.billable === false) {
+      qs.set('billable', params.billable ? 'true' : 'false');
+    }
+    if (params.includeActive) qs.set('include_active', 'true');
+    if (params.page) qs.set('page', String(params.page));
+    if (params.perPage) qs.set('per_page', String(params.perPage));
+    const q = qs.toString();
+    return this.request('GET', `/api/v1/time-entries${q ? `?${q}` : ''}`);
+  }
+
+  /** Weekly time goals for the authenticated user (read:users scope). */
+  getWeeklyGoals(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set('status', params.status);
+    const q = qs.toString();
+    return this.request('GET', `/api/v1/weekly-goals${q ? `?${q}` : ''}`);
+  }
+
+  /** Create a manual time entry. */
+  createTimeEntry({
+    projectId = null,
+    clientId = null,
+    taskId = null,
+    startTime = null,
+    endTime = null,
+    durationSeconds = null,
+    notes = '',
+    tags = '',
+    billable = true,
+  }) {
+    const body = { billable: Boolean(billable), source: 'manual' };
+    if (projectId) body.project_id = Number(projectId);
+    if (clientId && !projectId) body.client_id = Number(clientId);
+    if (taskId) body.task_id = Number(taskId);
+    if (startTime) body.start_time = startTime;
+    if (endTime) body.end_time = endTime;
+    if (durationSeconds != null) body.duration_seconds = Math.round(Number(durationSeconds));
+    if (notes) body.notes = notes;
+    if (tags) body.tags = tags;
+    return this.request('POST', '/api/v1/time-entries', body);
+  }
+
+  /** Partial update — used for quick notes, billable, tags, task, or start time. */
+  updateTimeEntry(entryId, fields) {
+    return this.request('PATCH', `/api/v1/time-entries/${Number(entryId)}`, fields);
+  }
+
+  /** Delete a time entry (discard accidental timer or remove recent entry). */
+  deleteTimeEntry(entryId) {
+    return this.request('DELETE', `/api/v1/time-entries/${Number(entryId)}`);
   }
 }
 
 /** Elapsed work seconds from a timer payload (respects break_seconds and paused_at). */
 export function elapsedSecondsFromTimer(timer, now = Date.now()) {
-  if (!timer?.start_time) return 0;
-  const start = Date.parse(timer.start_time);
+  // Prefer the unambiguous UTC mirror (start_time_utc, ISO with Z) when the
+  // server provides it — naive start_time values would be parsed in the
+  // device timezone and skew elapsed by the timezone difference.
+  if (!timer?.start_time && !timer?.start_time_utc) return 0;
+  const start = Date.parse(timer.start_time_utc ?? timer.start_time);
   if (Number.isNaN(start)) return 0;
-  const endRef = timer.paused_at ? Date.parse(timer.paused_at) : now;
+  const pausedRaw = timer.paused_at_utc ?? timer.paused_at;
+  const endRef = pausedRaw ? Date.parse(pausedRaw) : now;
   if (Number.isNaN(endRef)) return 0;
   const breakSec = Number(timer.break_seconds) || 0;
   return Math.max(0, Math.floor((endRef - start) / 1000) - breakSec);

@@ -7,9 +7,8 @@
     "storage",
     "alarms",
     "idle",
-    "notifications"
-  ],
-  "optional_permissions": [
+    "notifications",
+    "contextMenus",
     "activeTab"
   ],
   "optional_host_permissions": [
@@ -21,7 +20,7 @@
     "type": "module"
   },
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "popup/popup.html",
     "default_title": "TimeTracker",
     "default_icon": {
       "16": "icons/idle-16.png",
@@ -30,8 +29,24 @@
       "128": "icons/idle-128.png"
     }
   },
+  "commands": {
+    "toggle-timer": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Start or stop the TimeTracker timer"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+T",
+        "mac": "Command+Shift+T"
+      },
+      "description": "Open TimeTracker popup"
+    }
+  },
   "options_ui": {
-    "page": "options.html",
+    "page": "options/options.html",
     "open_in_tab": true
   },
   "icons": {
