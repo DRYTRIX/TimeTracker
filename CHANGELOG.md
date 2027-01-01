@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **AI Helper** now offers AI API (aiapi.network) (`aiapi_network`) in the provider list, with endpoint auto-fill, suggested chat models and the stored-key switch guard.
+
 ### Fixed
 
 - **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
