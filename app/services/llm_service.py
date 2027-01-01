@@ -543,6 +543,12 @@ class LLMService:
             "temperature": 0.2,
             "max_tokens": max_tokens,
         }
+        if (
+            self.config.provider == "aiapi_network"
+            and self.config.model in PROVIDER_PRESETS["aiapi_network"]["suggested_models"]
+        ):
+            # These models think by default and the thinking counts against max_tokens, so short answers came back empty.
+            payload["reasoning_effort"] = "none"
         try:
             response = requests.post(url, headers=headers, json=payload, timeout=self.config.timeout_seconds)
             response.raise_for_status()

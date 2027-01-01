@@ -53,6 +53,23 @@ def test_aiapi_network_posts_chat_completions_with_a_bearer_key(monkeypatch, bas
     assert sent["json"]["model"] == "gpt-6.1-terra"
 
 
+@pytest.mark.parametrize(
+    "provider,model,expected",
+    [("aiapi_network", model, "none") for model in PROVIDER_PRESETS["aiapi_network"]["suggested_models"]]
+    + [("aiapi_network", "another-model", None), ("openai", "gpt-6.1-terra", None)],
+)
+def test_thinking_is_off_only_for_the_suggested_aiapi_network_models(monkeypatch, provider, model, expected):
+    config = _aiapi_network()
+    config.provider, config.model = provider, model
+    post = Mock()
+    post.return_value.json.return_value = {"choices": [{"message": {"content": "pong"}}]}
+    monkeypatch.setattr(llm_service.requests, "post", post)
+
+    LLMService(config).test_connection()
+
+    assert post.call_args.kwargs["json"].get("reasoning_effort") == expected
+
+
 def test_aiapi_network_default_model_is_suggested():
     preset = PROVIDER_PRESETS["aiapi_network"]
     assert preset["default_model"] in preset["suggested_models"]
