@@ -74,10 +74,6 @@
                         </p>
                     </div>
                     <div>
-                        <label for="currency" class="form-label">Currency</label>
-                        <input type="text" name="currency" id="currency" value="{{ settings.currency }}" required class="form-input">
-                    </div>
-                    <div>
                         <label for="date_format" class="form-label">Date Format</label>
                         <select name="date_format" id="date_format" class="form-input">
                             <option value="YYYY-MM-DD" {% if settings.date_format == 'YYYY-MM-DD' %}selected{% endif %}>YYYY-MM-DD (2026-02-06)</option>
@@ -100,6 +96,7 @@
                         </p>
                     </div>
                 </div>
+                {% include "admin/_settings_currencies.html" %}
             </div>
 
             <!-- Timer Settings -->

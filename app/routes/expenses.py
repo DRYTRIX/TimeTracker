@@ -25,6 +25,7 @@ from app import db, log_event, track_event
 from app.models import Client, Expense, Project, User
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_file_remove
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.module_helpers import module_enabled
 from app.utils.ocr import get_suggested_expense_data, is_ocr_available, scan_receipt
 from app.utils.scope_filter import client_options, project_options
@@ -302,6 +303,7 @@ def create_expense():
             single_client=single_client,
             categories=categories,
             payment_methods=payment_methods,
+            **currency_form_context(),
         )
 
     try:
@@ -312,7 +314,7 @@ def create_expense():
         description = request.form.get("description", "").strip()
         category = request.form.get("category", "").strip()
         amount = request.form.get("amount", "0").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form)
         tax_amount = request.form.get("tax_amount", "0").strip()
         expense_date = request.form.get("expense_date", "").strip()
 
@@ -584,6 +586,7 @@ def edit_expense(expense_id):
             single_client=single_client,
             categories=categories,
             payment_methods=payment_methods,
+            **currency_form_context(expense),
         )
 
     try:
@@ -594,7 +597,7 @@ def edit_expense(expense_id):
         description = request.form.get("description", "").strip()
         category = request.form.get("category", "").strip()
         amount = request.form.get("amount", "0").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form, expense)
         tax_amount = request.form.get("tax_amount", "0").strip()
         expense_date = request.form.get("expense_date", "").strip()
 
@@ -1587,7 +1590,7 @@ def create_expense_from_scan():
         description = request.form.get("description", "").strip()
         category = request.form.get("category", "").strip()
         amount = request.form.get("amount", "0").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form)
         tax_amount = request.form.get("tax_amount", "0").strip()
         expense_date = request.form.get("expense_date", "").strip()
 

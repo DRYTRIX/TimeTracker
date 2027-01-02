@@ -23,7 +23,7 @@ The Expense Tracking feature allows users to record, manage, and track business 
 ### Core Features
 
 - **Expense Recording**: Track expenses with detailed information including amount, category, vendor, and receipts
-- **Multi-Currency Support**: Record expenses in different currencies (EUR, USD, GBP, CHF)
+- **Multi-Currency Support**: Record expenses in any of the currencies listed in Admin → System Settings → Currencies we work with
 - **Tax Tracking**: Separate tax amount tracking for accurate financial reporting
 - **Receipt Management**: Upload and attach receipt files to expenses
 - **Approval Workflow**: Multi-stage approval process with admin oversight
@@ -88,7 +88,7 @@ The Expense Tracking feature allows users to record, manage, and track business 
 
 - **Description**: Detailed description of the expense
 - **Tax Amount**: Separate tax amount
-- **Currency**: Currency code (default: EUR)
+- **Currency**: Currency code (default: the default currency in System Settings)
 - **Project**: Associate with a project
 - **Client**: Associate with a client
 - **Payment Method**: How the expense was paid
