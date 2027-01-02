@@ -42,6 +42,14 @@ from app.utils.auth_method import auth_includes_ldap, auth_includes_oidc, normal
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_log
 from app.utils.installation import get_installation_config
+from app.utils.invoice_currency import (
+    currency_name,
+    known_currencies,
+    normalize_currency_code,
+    organization_currencies,
+    save_organization_currencies,
+    settings_currency,
+)
 from app.utils.invoice_numbering import sanitize_invoice_pattern, sanitize_invoice_prefix, validate_invoice_pattern
 from app.utils.outbound_url import UnsafeOutboundURL, validate_outbound_url
 from app.utils.permissions import admin_or_permission_required
@@ -220,7 +228,12 @@ def _admin_settings_template_kwargs(
     """Shared context for every render of admin/settings.html."""
     from app.utils.time_rounding import get_available_minimum_durations, get_available_rounding_methods
 
+    currencies = organization_currencies(settings_obj)
     return dict(
+        default_currency=settings_currency(settings_obj),
+        currencies=currencies,
+        # Every currency that can be in the list: what can be added, and what is removed and added back
+        currency_names={code: currency_name(code) for code in sorted({*known_currencies(), *currencies})},
         settings=settings_obj,
         timezones=timezones,
         kiosk_settings=kiosk_settings,
@@ -1916,7 +1929,10 @@ def settings():
         if time_fmt in ("24h", "12h"):
             settings_obj.time_format = time_fmt
 
-        settings_obj.currency = request.form.get("currency", "EUR")
+        # Default currency and the currencies every form offers; a form without the list leaves it as it is
+        settings_obj.currency = normalize_currency_code(request.form.get("currency")) or settings_currency(settings_obj)
+        if "currencies" in request.form:
+            save_organization_currencies(request.form.getlist("currencies"), settings_obj.currency)
         try:
             rounding_minutes = int(request.form.get("rounding_minutes", 1))
         except (TypeError, ValueError):

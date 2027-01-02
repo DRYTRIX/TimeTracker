@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 
 {% block title %}{{ _('Add Cost') }} - {{ project.name }} - {{ app_name }}{% endblock %}
 
@@ -58,10 +59,7 @@
                             <div>
                                 <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
                                 <select class="form-input" id="currency_code" name="currency_code">
-                                    <option value="EUR" selected>EUR (€)</option>
-                                    <option value="USD">USD ($)</option>
-                                    <option value="GBP">GBP (£)</option>
-                                    <option value="CHF">CHF (Fr)</option>
+                                    {{ currency_options(currency_choices, current_currency) }}
                                 </select>
                             </div>
                         </div>

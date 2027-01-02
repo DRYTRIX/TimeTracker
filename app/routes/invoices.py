@@ -639,17 +639,24 @@ def _step_one_projects_by_client(clients):
     return out
 
 
-def _render_step_one(invoice=None, selection=None, form=None, number_error=None, status=200):
+def _render_step_one(invoice=None, selection=None, form=None, number_error=None, currency_error=False, status=200):
     """The step 1 page, for a new invoice or for a draft (``invoice``).
 
-    ``form``: what was posted, shown again after an error; ``number_error``: the number is taken.
+    ``form``: what was posted, shown again after an error; ``number_error``: the number is taken;
+    ``currency_error``: no currency was chosen.
     """
     from app.services.invoice_step_one_service import InvoiceStepOneService, StepOneError, resolve_period
     from app.utils.billing_entities import draft_number_context
     from app.utils.billing_entities import form_context as billing_form_context
     from app.utils.billing_entities import invoice_ref
     from app.utils.client_entities import form_context as bill_to_form_context
-    from app.utils.invoice_currency import currency_choices, default_currencies_by_client, settings_currency
+    from app.utils.invoice_currency import (
+        currency_choices,
+        default_currencies_by_client,
+        normalize_currency_code,
+        organization_currencies,
+        suggested_invoice_currency,
+    )
     from app.utils.invoice_defaults import DEFAULT_DUE_DAYS, client_defaults, due_date_for
     from app.utils.invoice_time_entry_items import DEFAULT_LINE_TEMPLATES, HOURS_LAYOUT_LABELS, HOURS_LAYOUTS
 
@@ -709,6 +716,11 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
         issued = _parse_iso_day(values["issue_date"]) or selection.period.issue_date()
         values["issue_date"] = values["issue_date"] or issued.isoformat()
         values["due_date"] = values["due_date"] or due_date_for(client.id, issued).isoformat()
+    # Currency: the draft's or what was posted, else the one of the client's last invoice
+    client_currencies = default_currencies_by_client(settings)
+    current_currency = normalize_currency_code(values["currency_code"]) or (invoice.currency_code if invoice else None)
+    if form is None and invoice is None and client is not None:
+        current_currency = suggested_invoice_currency(client.id, settings, client_currencies)
     number_issue = _parse_iso_day(values["issue_date"])
     number_period = service.number_period(selection) if selection is not None else None
     return (
@@ -726,9 +738,11 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
             dates_touched=dates_touched,
             posted=posted,
             settings=settings,
-            currency_choices=currency_choices(settings, extra=[invoice.currency_code] if invoice else ()),
-            client_currencies={str(k): v for k, v in default_currencies_by_client(settings).items()},
-            default_currency=settings_currency(settings),
+            currency_choices=currency_choices(settings, extra=(current_currency, invoice and invoice.currency_code)),
+            current_currency=current_currency,
+            currency_error=currency_error,
+            client_currencies={str(k): v for k, v in client_currencies.items()},
+            organization_currencies=organization_currencies(settings),
             client_details={
                 str(c.id): {
                     "name": c.name or "",
@@ -792,7 +806,11 @@ def new_invoice():
     settings = Settings.get_settings()
     from app.utils.invoice_currency import default_currency_for_client
 
-    currency_code = header.pop("currency_code") or default_currency_for_client(client.id, settings)
+    currency_code = header.pop("currency_code")
+    if not currency_code and "currency_code" in form:
+        return _render_step_one(form=form, selection=selection, currency_error=True, status=400)
+    # A request without the field (not the page's form) gets the client's currency, as before
+    currency_code = currency_code or default_currency_for_client(client.id, settings)
     selection.currency = currency_code
     _t0 = time.monotonic()
 
