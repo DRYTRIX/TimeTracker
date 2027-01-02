@@ -1315,7 +1315,7 @@ Related reports (admin): `GET /api/v1/reports/unbilled`, `GET /api/v1/reports/ex
 
 ### Payments
 
-Payment CRUD lives under `/api/v1/payments` (`read:invoices` / `write:invoices`). Recording a completed payment that fully settles an invoice emits `invoice.paid`; refunds emit `payment.refunded`. See [Webhooks](../features/webhooks.md).
+Payment CRUD lives under `/api/v1/payments` (`read:invoices` / `write:invoices`). Recording a completed payment that fully settles an invoice emits `invoice.paid`; refunds emit `payment.refunded`. A payment must be in the currency of its invoice: another `currency` returns **409** `currency_mismatch`, and without `currency` a new payment takes that of the invoice. See [Webhooks](../features/webhooks.md).
 
 ## Webhook Support
 

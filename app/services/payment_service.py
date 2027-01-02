@@ -6,9 +6,11 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
+from flask_babel import gettext as _
+
 from app import db
 from app.constants import WebhookEvent
-from app.models import Invoice, Payment
+from app.models import Invoice, Payment, PaymentTransaction
 from app.repositories import InvoiceRepository, PaymentRepository
 from app.utils.db import safe_commit
 from app.utils.event_bus import emit_event
@@ -33,6 +35,53 @@ def _mark_paid_by_payments(invoice, actor_id=None) -> Optional[Dict[str, Any]]:
     return None
 
 
+def payment_currency(currency: Optional[str], invoice: Invoice) -> str:
+    """The code to compare and store: upper case, and the invoice's own when none is given."""
+    return str(currency or "").strip().upper() or (invoice.currency_code or "EUR").strip().upper()
+
+
+def payment_currency_error(invoice: Invoice, currency: Optional[str]) -> Optional[str]:
+    """Why a payment in ``currency`` cannot count on the invoice, or None. Amounts are never converted."""
+    expected, given = payment_currency(None, invoice), payment_currency(currency, invoice)
+    if given == expected:
+        return None
+    return _(
+        "The payment is in %(payment)s, but the invoice is in %(invoice)s. Enter the amount in %(invoice)s; "
+        "the original amount can go in the notes.",
+        payment=given,
+        invoice=expected,
+    )
+
+
+def payment_update_error(payment: Payment, amount: Decimal, currency: Optional[str], status: str) -> Optional[str]:
+    """Why a payment cannot be saved with these values, or None.
+
+    A payment already stored in another currency keeps its notes editable and can be refunded, failed or set
+    to pending. Its amount cannot change and it cannot become completed until it is in the invoice currency.
+    """
+    same_money = amount == payment.amount and payment_currency(currency, payment.invoice) == payment_currency(
+        payment.currency, payment.invoice
+    )
+    if same_money and (status != "completed" or payment.status == "completed"):
+        return None
+    return payment_currency_error(payment.invoice, currency)
+
+
+def gateway_refund_error(payment: Payment) -> Optional[str]:
+    """Why the provider cannot refund this payment, or None: it returns money only in the currency it took."""
+    taken = PaymentTransaction.query.filter_by(transaction_id=payment.gateway_transaction_id).first()
+    if not taken or payment_currency(taken.currency, payment.invoice) == payment_currency(
+        payment.currency, payment.invoice
+    ):
+        return None
+    return _(
+        "The provider took %(amount)s %(currency)s, but the payment is recorded in another currency. Refund it in "
+        "your account at the provider, then change the status of this payment to refunded.",
+        amount=taken.amount,
+        currency=taken.currency,
+    )
+
+
 class PaymentService:
     """Service for payment operations"""
 
@@ -53,9 +102,13 @@ class PaymentService:
         status: str = "completed",
         gateway_transaction_id: Optional[str] = None,
         gateway_fee: Optional[Decimal] = None,
+        already_received: bool = False,
     ) -> Dict[str, Any]:
         """
         Create a new payment.
+
+        A payment in another currency than the invoice is refused. With ``already_received`` (a payment
+        provider has taken the money) it is kept as pending instead, so it is seen but not counted.
 
         Returns:
             dict with 'success', 'message', and 'payment' keys
@@ -77,9 +130,13 @@ class PaymentService:
         if amount <= 0:
             return {"success": False, "message": "Amount must be greater than zero", "error": "invalid_amount"}
 
-        # Get currency from invoice if not provided
-        if not currency:
-            currency = invoice.currency_code
+        currency_error = payment_currency_error(invoice, currency)
+        if currency_error and not already_received:
+            return {"success": False, "message": currency_error, "error": "currency_mismatch"}
+        currency = payment_currency(currency, invoice)
+        if currency_error:
+            status = "pending"
+            notes = currency_error
 
         # Create payment
         payment = self.payment_repo.create(
@@ -222,6 +279,18 @@ class PaymentService:
         payment = self.payment_repo.get_by_id(payment_id)
         if not payment:
             return {"success": False, "message": "Payment not found", "error": "not_found"}
+
+        if "currency" in kwargs:
+            # Left empty, the payment keeps its own: 1,000 GEL must not become 1,000 EUR
+            kwargs["currency"] = payment_currency(kwargs["currency"] or payment.currency, payment.invoice)
+        currency_error = payment_update_error(
+            payment,
+            amount=kwargs.get("amount", payment.amount),
+            currency=kwargs.get("currency", payment.currency),
+            status=kwargs.get("status", payment.status),
+        )
+        if currency_error:
+            return {"success": False, "message": currency_error, "error": "currency_mismatch"}
 
         was_completed = payment.status == "completed"
         previous_status = payment.status

@@ -47,7 +47,7 @@ The Payment model includes the following fields:
 2. Select the invoice (if not pre-selected)
 3. Enter payment details:
    - **Amount**: Payment amount received
-   - **Currency**: Currency code (defaults to invoice currency)
+   - **Currency**: Always the currency of the invoice, see [Payments in another currency](#payments-in-another-currency)
    - **Payment Date**: Date payment was received
    - **Payment Method**: Select from available methods
    - **Status**: Payment status (default: completed)
@@ -56,6 +56,13 @@ The Payment model includes the following fields:
    - **Gateway Fee**: Processing fee charged by gateway
    - **Notes**: Additional information
 4. Click **Record Payment**
+
+### Payments in another currency
+
+Amounts are never converted, so a payment counts only in the currency of its invoice. The form, the API (**409** `currency_mismatch`) and bulk status changes refuse a payment in another currency. Enter the amount in the invoice currency and put the original amount in the notes.
+
+- Money that a payment provider has already taken in another currency is kept as a **pending** payment. To count it, edit the payment: enter its amount and currency as on the invoice and set it to completed. Refund such a payment in your account at the provider.
+- Payments in another currency recorded by earlier versions stay as they are. You can change their notes, refund them, or enter their amount in the invoice currency.
 
 ### Viewing Payments
 

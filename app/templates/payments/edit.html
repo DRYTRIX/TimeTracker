@@ -37,11 +37,17 @@
                 </div>
 
                 <!-- Currency -->
+                {% set invoice_currency = (payment.invoice.currency_code or 'EUR')|upper %}
+                {% set currency = (payment.currency or invoice_currency)|upper %}
                 <div>
                     <label for="currency" class="form-label">Currency</label>
                     <input type="text" name="currency" id="currency" maxlength="3"
-                           value="{{ payment.currency or 'EUR' }}"
+                           value="{{ currency }}" {% if currency == invoice_currency %}readonly{% endif %}
                            class="form-input">
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        {%- if currency == invoice_currency %}{{ _('Same as the invoice') }}
+                        {%- else %}{{ _('The invoice is in %(currency)s. To count this payment, enter the amount in %(currency)s and change the currency to %(currency)s', currency=invoice_currency) }}
+                        {%- endif %}</p>
                 </div>
 
                 <!-- Payment Date -->
