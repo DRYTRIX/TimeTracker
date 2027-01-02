@@ -716,6 +716,7 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     ``form``: what was posted, shown again after an error; ``number_error``: the number is taken;
     ``currency_error``: no currency was chosen.
     """
+    from app.services.invoice_correction_service import InvoiceCorrectionService
     from app.services.invoice_step_one_service import InvoiceStepOneService, StepOneError, resolve_period
     from app.utils.billing_entities import draft_number_context
     from app.utils.billing_entities import form_context as billing_form_context
@@ -792,6 +793,11 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
     current_currency = normalize_currency_code(values["currency_code"]) or (invoice.currency_code if invoice else None)
     if form is None and invoice is None and client is not None:
         current_currency = suggested_invoice_currency(client.id, settings, client_currencies)
+    offered_currencies = currency_choices(settings, extra=(current_currency, invoice and invoice.currency_code))
+    currency_paid = invoice is not None and InvoiceCorrectionService.has_payments(invoice)
+    if currency_paid and invoice.currency_code:
+        # A payment counts in the invoice's currency: no other one is offered
+        offered_currencies, current_currency = [invoice.currency_code], invoice.currency_code
     number_issue = _parse_iso_day(values["issue_date"])
     number_period = service.number_period(selection) if selection is not None else None
     return (
@@ -809,7 +815,8 @@ def _render_step_one(invoice=None, selection=None, form=None, number_error=None,
             dates_touched=dates_touched,
             posted=posted,
             settings=settings,
-            currency_choices=currency_choices(settings, extra=(current_currency, invoice and invoice.currency_code)),
+            currency_choices=offered_currencies,
+            currency_paid=currency_paid,
             current_currency=current_currency,
             currency_error=currency_error,
             client_currencies={str(k): v for k, v in client_currencies.items()},
@@ -1024,6 +1031,7 @@ def edit_step_one(invoice_id):
     """
     from flask_babel import ngettext
 
+    from app.services.invoice_service import CURRENCY_HAS_PAYMENTS_MESSAGE, InvoiceService
     from app.services.invoice_step_one_service import InvoiceStepOneService, StepOneError
     from app.services.invoice_time_service import InvoiceTimeError, InvoiceTimeService
     from app.utils import billing_entities as billing
@@ -1061,6 +1069,9 @@ def edit_step_one(invoice_id):
     if primary is None:
         flash(_("Select at least one project: the invoice needs one"), "error")
         return _render_step_one(invoice, selection=selection, form=form, status=400)
+    if InvoiceService.currency_locked(invoice, header["currency_code"] or invoice.currency_code):
+        flash(_(CURRENCY_HAS_PAYMENTS_MESSAGE, currency=invoice.currency_code), "error")
+        return _render_step_one(invoice, selection=selection, form=form, status=409)
     before = service.draft_selection(invoice)
     # Expenses and costs to bill after Save, decided before the draft changes
     extra = service.expenses_and_costs(selection)

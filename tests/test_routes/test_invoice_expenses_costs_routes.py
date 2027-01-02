@@ -2014,3 +2014,49 @@ def test_editing_an_expense_does_not_fill_its_empty_fields_with_none(client, use
     _login(client, user)
     page = client.get(f"/expenses/{setup['expenses']['train'].id}/edit").get_data(as_text=True)
     assert 'value="None"' not in page and ">None</textarea>" not in page
+
+
+def _pay(invoice, user, amount="30"):
+    from app.services.payment_service import PaymentService
+
+    result = PaymentService().create_payment(
+        invoice_id=invoice.id,
+        amount=Decimal(amount),
+        payment_date=date.today(),
+        received_by=user.id,
+        currency=invoice.currency_code,
+    )
+    assert result["success"]
+
+
+def test_a_draft_with_a_payment_keeps_its_currency(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    _pay(invoice, user)
+    total = Decimal(_reload(invoice).total_amount)
+    page = client.get(f"/invoices/{invoice.id}/step-1").get_data(as_text=True)
+    select = re.search(r'<select name="currency_code".*?</select>', page, re.S).group(0)
+    assert re.findall(r'value="(\w+)"', select) == ["EUR"] and 'id="currencyPaid"' in page
+
+    form = _form(setup, expenses=("train",), costs=("looker",), currency_code="USD", notes="Changed")
+    resp = client.post(f"/invoices/{invoice.id}/step-1", data=form)
+    assert resp.status_code == 409 and "its currency cannot change" in resp.get_data(as_text=True)
+    invoice = _reload(invoice)
+    assert (invoice.currency_code, Decimal(invoice.total_amount)) == ("EUR", total) and invoice.notes != "Changed"
+
+    form["currency_code"] = "EUR"
+    assert client.post(f"/invoices/{invoice.id}/step-1", data=form).status_code == 302
+    assert _reload(invoice).notes == "Changed"
+
+
+def test_the_api_keeps_the_currency_of_an_invoice_with_a_payment(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup)
+    _pay(invoice, user)
+    headers = _api_headers(user, "write:invoices")
+    url = f"/api/v1/invoices/{invoice.id}"
+    resp = client.put(url, json={"currency_code": "USD", "notes": "Changed"}, headers=headers)
+    assert resp.status_code == 409 and resp.get_json()["error_code"] == "has_payments"
+    invoice = _reload(invoice)
+    assert invoice.currency_code == "EUR" and invoice.notes != "Changed"
+    assert client.put(url, json={"currency_code": "eur", "notes": "Same"}, headers=headers).status_code == 200

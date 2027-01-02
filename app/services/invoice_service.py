@@ -18,6 +18,9 @@ from app.utils.event_bus import emit_event
 from app.utils.transactions import transactional
 
 # Why a status change to Cancelled is refused for an invoice with payments
+CURRENCY_HAS_PAYMENTS_MESSAGE = (
+    "This invoice has a payment in %(currency)s, so its currency cannot change. Remove the payment first."
+)
 HAS_PAYMENTS_MESSAGE = "This invoice has payments. Use Correct → Credit note, or remove the payments first."
 
 
@@ -827,6 +830,13 @@ class InvoiceService:
         if not self.user_can_access_invoice(invoice, user_id, is_admin):
             return {"success": False, "message": "Permission denied", "error": "forbidden"}
 
+        if "currency_code" in kwargs and self.currency_locked(invoice, kwargs["currency_code"]):
+            return {
+                "success": False,
+                "message": CURRENCY_HAS_PAYMENTS_MESSAGE % {"currency": invoice.currency_code},
+                "error": "has_payments",
+            }
+
         # Update fields. Drafts refresh name/email/address from the linked Client;
         # issued invoices keep their frozen snapshot (client_* kwargs are ignored when draft sync runs).
         if invoice.status == "draft":
@@ -879,6 +889,14 @@ class InvoiceService:
             emit_invoice_event(WebhookEvent.INVOICE_SENT.value, invoice)
 
         return {"success": True, "message": "Invoice updated successfully", "invoice": invoice}
+
+    @staticmethod
+    def currency_locked(invoice: Invoice, currency_code: Optional[str]) -> bool:
+        """Whether ``currency_code`` is another currency than the one the invoice was already paid in."""
+        from app.services.invoice_correction_service import InvoiceCorrectionService
+
+        new, current = ((code or "").strip().upper() for code in (currency_code, invoice.currency_code))
+        return bool(current) and new != current and InvoiceCorrectionService.has_payments(invoice)
 
     def delete_invoice(self, invoice_id: int, user_id: int) -> Dict[str, Any]:
         """

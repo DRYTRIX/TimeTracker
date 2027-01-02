@@ -58,13 +58,15 @@
             </div>
             <div class="min-w-0">
                 <label for="currency_code" class="form-label">{{ _('Currency') }}{% if not invoice %} *{% endif %}</label>
-                <select name="currency_code" id="currency_code" class="form-input text-base min-h-[44px]{% if currency_error %} border-red-500{% endif %}"{% if not invoice %} required aria-describedby="currencyHint currencyError"{% endif %}{% if currency_error %} aria-invalid="true"{% endif %}>
+                <select name="currency_code" id="currency_code" class="form-input text-base min-h-[44px]{% if currency_error %} border-red-500{% endif %}"{% if not invoice %} required aria-describedby="currencyHint currencyError"{% elif currency_paid %} aria-describedby="currencyPaid"{% endif %}{% if currency_error %} aria-invalid="true"{% endif %}>
                     {% if not invoice %}<option value="">{{ _('Choose a currency') }}</option>{% endif %}
                     {{ currency_options(currency_choices, current_currency) }}
                 </select>
                 {% if not invoice %}
                 <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1 hidden" id="currencyHint"></p>
                 <p class="text-sm text-red-700 dark:text-red-300 mt-1{% if not currency_error %} hidden{% endif %}" id="currencyError" role="alert">{% if currency_error %}{{ _('Choose the currency of this invoice.') }}{% endif %}</p>
+                {% elif currency_paid %}
+                <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1" id="currencyPaid">{{ _('This invoice has a payment in %(currency)s, so its currency cannot change.', currency=invoice.currency_code) }}</p>
                 {% endif %}
             </div>
             {% if billing_enabled %}

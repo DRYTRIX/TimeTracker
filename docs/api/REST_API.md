@@ -1282,7 +1282,7 @@ Scopes: `read:invoices` / `write:invoices` (see [API_TOKEN_SCOPES.md](API_TOKEN_
 | `GET` | `/invoices` | `read:invoices` | List (paginated; optional `status`); includes `currency_code` |
 | `GET` | `/invoices/{id}` | `read:invoices` | Detail with line items and payments; includes `currency_code` |
 | `POST` | `/invoices` | `write:invoices` | Create draft |
-| `PUT`/`PATCH` | `/invoices/{id}` | `write:invoices` | Update draft fields |
+| `PUT`/`PATCH` | `/invoices/{id}` | `write:invoices` | Update draft fields; **409** `has_payments` when `currency_code` changes on an invoice with a payment |
 | `PUT` | `/invoices/{id}/items` | `write:invoices` | Replace draft line items (rows may include line `id`) |
 | `POST` | `/invoices/from-time-entries` | `write:invoices` | Create draft from time entries; optional `hours_layout`, `line_template` |
 | `POST` | `/invoices/{id}/generate-from-time` | `write:invoices` | Add/rebuild hours on a draft; optional `hours_layout`, `line_template`, `replace_existing` |

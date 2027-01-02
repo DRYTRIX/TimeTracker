@@ -207,6 +207,8 @@ def update_invoice(invoice_id):
     invoice_service = InvoiceService()
     result = invoice_service.update_invoice(invoice_id=invoice.id, user_id=g.api_user.id, **update_kwargs)
     if not result.get("success"):
+        if result.get("error") == "has_payments":
+            return error_response(result["message"], error_code="has_payments", status_code=409)
         return error_response(result.get("message", "Could not update invoice"), status_code=400)
     direct_dirty = False
     if "buyer_reference" in data:
