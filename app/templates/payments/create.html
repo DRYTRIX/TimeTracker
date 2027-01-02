@@ -72,10 +72,10 @@
                 <!-- Currency -->
                 <div>
                     <label for="currency" class="form-label">Currency</label>
-                    <input type="text" name="currency" id="currency" maxlength="3"
-                           value="{{ selected_invoice.currency_code if selected_invoice else 'EUR' }}"
+                    <input type="text" name="currency" id="currency" maxlength="3" readonly
+                           value="{{ selected_invoice.currency_code if selected_invoice else '' }}"
                            class="form-input">
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">3-letter currency code (e.g., EUR, USD)</p>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _('Same as the invoice') }}</p>
                 </div>
 
                 <!-- Payment Date -->
@@ -186,6 +186,7 @@ function updateInvoiceDetails(select) {
 
         detailsDiv.style.display = 'block';
     } else {
+        document.getElementById('currency').value = '';
         detailsDiv.style.display = 'none';
     }
 }

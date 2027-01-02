@@ -9,7 +9,7 @@ from flask import url_for
 from sqlalchemy.pool import StaticPool
 
 from app import create_app, db
-from app.models import Client, Invoice, Payment, Project, User
+from app.models import Client, Invoice, Payment, PaymentGateway, PaymentTransaction, Project, User
 
 
 @pytest.fixture
@@ -607,3 +607,141 @@ class TestInvoiceStatusFollowsWhatIsPaid:
         payment_id = self._pay(client, invoice_id, "1210.00", status="pending")
         self._set_in_bulk(client, [payment_id], status)
         assert self._state(invoice_id) == ("sent", "unpaid", Decimal("1210.00"))
+
+
+@pytest.mark.integration
+class TestPaymentCountsInTheInvoiceCurrency:
+    """Amounts are never converted. The invoice is 1,000.00 EUR, sent"""
+
+    @pytest.fixture
+    def invoice_id(self, test_invoice, authenticated_client):
+        test_invoice.subtotal = test_invoice.total_amount = Decimal("1000.00")
+        test_invoice.tax_rate = test_invoice.tax_amount = Decimal("0")
+        test_invoice.status = "sent"
+        db.session.commit()
+        return test_invoice.id
+
+    @staticmethod
+    def _form(amount, currency="EUR", status="completed", **fields):
+        payment_date = date.today().strftime("%Y-%m-%d")
+        return {"amount": amount, "currency": currency, "payment_date": payment_date, "status": status, **fields}
+
+    @staticmethod
+    def _stored(invoice_id, amount, currency, status):
+        """A payment that is already in the database, counted when it is completed"""
+        payment = PaymentFactory(invoice_id=invoice_id, amount=Decimal(amount), currency=currency, status=status)
+        if status == "completed":
+            invoice = db.session.get(Invoice, invoice_id)
+            invoice.amount_paid = Decimal(amount)
+            invoice.update_payment_status()
+        db.session.commit()
+        return payment.id
+
+    @staticmethod
+    def _state(invoice_id):
+        db.session.expire_all()
+        invoice = db.session.get(Invoice, invoice_id)
+        return invoice.amount_paid, invoice.payment_status, invoice.status
+
+    @staticmethod
+    def _payment(payment_id):
+        db.session.expire_all()
+        payment = db.session.get(Payment, payment_id)
+        return payment.amount, payment.currency, payment.status
+
+    def test_other_currency_is_refused(self, invoice_id, authenticated_client):
+        response = authenticated_client.post(
+            "/payments/create", data={"invoice_id": invoice_id, **self._form("1000.00", "GEL")}
+        )
+
+        assert response.status_code == 409
+        assert "The payment is in GEL, but the invoice is in EUR" in response.get_data(as_text=True)
+        assert Payment.query.count() == 0
+        assert self._state(invoice_id) == (Decimal("0"), "unpaid", "sent")
+
+    @pytest.mark.parametrize("currency", ["", "eur"])
+    def test_invoice_currency_is_stored(self, invoice_id, authenticated_client, currency):
+        authenticated_client.post(
+            "/payments/create", data={"invoice_id": invoice_id, **self._form("1000.00", currency)}
+        )
+        assert Payment.query.one().currency == "EUR"
+        assert self._state(invoice_id) == (Decimal("1000.00"), "fully_paid", "paid")
+
+    def test_payment_cannot_be_changed_into_another_currency(self, invoice_id, authenticated_client):
+        payment_id = self._stored(invoice_id, "400.00", "EUR", "completed")
+        response = authenticated_client.post(f"/payments/{payment_id}/edit", data=self._form("400.00", "GEL"))
+        assert response.status_code == 409
+        assert self._payment(payment_id) == (Decimal("400.00"), "EUR", "completed")
+
+    def test_old_payment_in_another_currency(self, invoice_id, authenticated_client):
+        """Its notes can change, its money only when entered in EUR"""
+        payment_id = self._stored(invoice_id, "1000.00", "GEL", "completed")
+        url = f"/payments/{payment_id}/edit"
+
+        # A form that sends no currency must not turn 1,000 GEL into 1,000 EUR
+        assert authenticated_client.post(url, data=self._form("1000.00", "", notes="Checked")).status_code == 302
+        assert authenticated_client.post(url, data=self._form("900.00", "GEL")).status_code == 409
+        assert self._payment(payment_id) == (Decimal("1000.00"), "GEL", "completed")
+
+        authenticated_client.post(url, data=self._form("361.16", "EUR"))
+        assert self._payment(payment_id) == (Decimal("361.16"), "EUR", "completed")
+        assert self._state(invoice_id) == (Decimal("361.16"), "partially_paid", "sent")
+
+    def test_old_payment_in_another_currency_can_be_refunded_but_not_completed_again(
+        self, invoice_id, authenticated_client
+    ):
+        payment_id = self._stored(invoice_id, "1000.00", "GEL", "completed")
+        authenticated_client.post(f"/payments/{payment_id}/refund")
+        assert self._payment(payment_id)[2] == "refunded"
+        assert self._state(invoice_id) == (Decimal("0"), "unpaid", "sent")
+
+        authenticated_client.post(f"/payments/{payment_id}/edit", data=self._form("1000.00", "GEL"))
+        assert self._payment(payment_id)[2] == "refunded"
+
+    def test_bulk_complete_skips_other_currency(self, invoice_id, authenticated_client):
+        euro = self._stored(invoice_id, "100.00", "EUR", "pending")
+        lari = self._stored(invoice_id, "900.00", "GEL", "pending")
+
+        page = authenticated_client.post(
+            "/payments/bulk-status",
+            data={"payment_ids[]": [euro, lari], "status": "completed"},
+            follow_redirects=True,
+        ).get_data(as_text=True)
+
+        assert [self._payment(row)[2] for row in (euro, lari)] == ["completed", "pending"]
+        assert self._state(invoice_id) == (Decimal("100.00"), "partially_paid", "sent")
+        assert "Skipped 1 payment: not in the currency of the invoice" in page
+        assert "no permission" not in page
+
+    @pytest.mark.parametrize("taken_in, sent", [("GEL", False), ("EUR", True)])
+    def test_provider_refunds_only_in_the_currency_it_took(
+        self, invoice_id, authenticated_client, monkeypatch, taken_in, sent
+    ):
+        """1,000 GEL taken and entered as 361.16 EUR: a refund of 361.16 would be in GEL"""
+        calls = []
+        monkeypatch.setattr(
+            "app.payments.stripe_provider.StripeProvider.refund",
+            lambda self, **call: calls.append((call["amount"], call["currency"])) or {"success": True},
+        )
+        payment = db.session.get(Payment, self._stored(invoice_id, "361.16", "EUR", "completed"))
+        payment.gateway_transaction_id, payment.method = "tx_1", "stripe"
+        gateway = PaymentGateway(name="Card", provider="stripe", config="{}", is_active=True, is_test_mode=True)
+        db.session.add(gateway)
+        db.session.flush()
+        db.session.add(
+            PaymentTransaction(
+                invoice_id=invoice_id,
+                gateway_id=gateway.id,
+                transaction_id="tx_1",
+                amount=Decimal("1000.00"),
+                currency=taken_in,
+                payment_method="stripe",
+                status="completed",
+            )
+        )
+        db.session.commit()
+
+        authenticated_client.post(f"/payments/{payment.id}/refund")
+
+        assert calls == ([(Decimal("361.16"), "EUR")] if sent else [])
+        assert self._payment(payment.id)[2] == ("refunded" if sent else "completed")

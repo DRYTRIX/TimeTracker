@@ -169,5 +169,6 @@ class CheckoutService:
             reference=webhook.transaction_id,
             status="completed",
             gateway_transaction_id=webhook.transaction_id,
+            already_received=True,
         )
         return result.get("payment")

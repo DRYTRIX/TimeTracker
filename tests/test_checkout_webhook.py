@@ -93,3 +93,17 @@ def test_replayed_webhook_is_idempotent(app, gateway, invoice):
 
     assert Payment.query.filter_by(gateway_transaction_id="tx_idem_1").count() == 1
     assert PaymentTransaction.query.filter_by(transaction_id="tx_idem_1").count() == 1
+
+
+def test_money_taken_in_another_currency_is_kept_but_not_counted(app, gateway, invoice):
+    """The provider already has the money, so the payment must be seen; it is pending until entered in EUR"""
+    wh = _valid_webhook(invoice.id)
+    wh.currency = "GEL"
+    with patch("app.payments.registry.get_provider", return_value=_FakeProvider(wh)):
+        for _repeat in range(2):
+            assert CheckoutService().complete_webhook(gateway, b"{}", {})["status"] == 200
+
+    payment = Payment.query.filter_by(gateway_transaction_id="tx_idem_1").one()
+    assert (payment.currency, payment.status) == ("GEL", "pending")
+    assert "the invoice is in EUR" in payment.notes
+    assert not invoice.amount_paid

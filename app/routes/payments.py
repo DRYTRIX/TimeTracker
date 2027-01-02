@@ -3,11 +3,18 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_babel import gettext as _
+from flask_babel import ngettext
 from flask_login import current_user, login_required
 from sqlalchemy import and_, func, or_
 
 from app import db, log_event, track_event
 from app.models import Client, Invoice, Payment, User
+from app.services.payment_service import (
+    gateway_refund_error,
+    payment_currency,
+    payment_currency_error,
+    payment_update_error,
+)
 from app.utils.db import safe_commit
 from app.utils.excel_export import create_payments_list_excel
 from app.utils.invoice_currency import single_currency_totals, sum_by_currency
@@ -226,11 +233,17 @@ def create_payment():
                 invoices = get_user_invoices()
                 return render_template("payments/create.html", invoices=invoices)
 
+        currency_error = payment_currency_error(invoice, currency)
+        if currency_error:
+            flash(currency_error, "error")
+            invoices = get_user_invoices()
+            return render_template("payments/create.html", invoices=invoices), 409
+
         # Create payment
         payment = Payment(
             invoice_id=invoice_id,
             amount=amount,
-            currency=currency if currency else invoice.currency_code,
+            currency=payment_currency(currency, invoice),
             payment_date=payment_date,
             method=method if method else None,
             reference=reference if reference else None,
@@ -378,9 +391,16 @@ def edit_payment(payment_id):
                 flash(_("Invalid gateway fee amount"), "error")
                 return render_template("payments/edit.html", payment=payment)
 
+        # Left empty, the payment keeps its own currency: 1,000 GEL must not become 1,000 EUR
+        currency = payment_currency(currency or payment.currency, payment.invoice)
+        currency_error = payment_update_error(payment, amount, currency, status)
+        if currency_error:
+            flash(currency_error, "error")
+            return render_template("payments/edit.html", payment=payment), 409
+
         # Update payment
         payment.amount = amount
-        payment.currency = currency if currency else payment.invoice.currency_code
+        payment.currency = currency
         payment.payment_date = payment_date
         payment.method = method if method else None
         payment.reference = reference if reference else None
@@ -566,6 +586,7 @@ def bulk_update_status():
 
     updated_count = 0
     skipped_count = 0
+    other_currency_count = 0
 
     for payment_id_str in payment_ids:
         savepoint = None
@@ -579,6 +600,10 @@ def bulk_update_status():
             # Check permissions
             if not current_user.is_admin and payment.invoice.created_by != current_user.id:
                 skipped_count += 1
+                continue
+
+            if payment_update_error(payment, payment.amount, payment.currency, new_status):
+                other_currency_count += 1
                 continue
 
             # A savepoint per payment: one whose draft invoice cannot get its number is left as it was,
@@ -639,6 +664,16 @@ def bulk_update_status():
 
     if skipped_count > 0:
         flash(f'Skipped {skipped_count} payment{"s" if skipped_count != 1 else ""} (no permission)', "warning")
+
+    if other_currency_count > 0:
+        flash(
+            ngettext(
+                "Skipped %(num)d payment: not in the currency of the invoice",
+                "Skipped %(num)d payments: not in the currency of the invoice",
+                other_currency_count,
+            ),
+            "warning",
+        )
 
     return redirect(url_for("payments.list_payments"))
 
@@ -801,6 +836,10 @@ def refund_payment(payment_id):
 
         gateway_service = PaymentGatewayService()
         gateway = gateway_service.get_active_gateway(provider=payment.method)
+        refund_error = gateway_refund_error(payment) if gateway else None
+        if refund_error:
+            flash(refund_error, "error")
+            return redirect(url_for("payments.view_payment", payment_id=payment_id))
         if gateway:
             try:
                 provider_impl = get_provider(gateway)

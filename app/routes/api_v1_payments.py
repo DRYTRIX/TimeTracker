@@ -116,6 +116,8 @@ def create_payment():
         notes=data.get("notes"),
         status=data.get("status", "completed"),
     )
+    if result.get("error") == "currency_mismatch":
+        return error_response(result["message"], error_code="currency_mismatch", status_code=409)
     if not result.get("success"):
         status = 409 if result.get("error") == "invoice_cancelled" else 400
         return jsonify({"error": result.get("message", "Could not create payment")}), status
@@ -157,6 +159,8 @@ def update_payment(payment_id):
             update_kwargs["payment_date"] = parsed
     payment_service = PaymentService()
     result = payment_service.update_payment(payment_id=payment_id, user_id=g.api_user.id, **update_kwargs)
+    if result.get("error") == "currency_mismatch":
+        return error_response(result["message"], error_code="currency_mismatch", status_code=409)
     if not result.get("success"):
         return error_response(result.get("message", "Could not update payment"), status_code=400)
     return jsonify({"message": "Payment updated successfully", "payment": result["payment"].to_dict()})
