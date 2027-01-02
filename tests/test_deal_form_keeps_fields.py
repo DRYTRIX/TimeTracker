@@ -9,6 +9,7 @@ from flask import g
 
 from app import db
 from app.models import Client, Contact, Deal, Lead, Project, Quote, Settings
+from app.utils.invoice_currency import save_organization_currencies
 
 pytestmark = [pytest.mark.unit, pytest.mark.routes]
 
@@ -241,6 +242,8 @@ def test_deal_stays_with_its_owner_when_an_admin_corrects_it(client, user, admin
 
 
 def test_values_missing_from_the_lists_are_marked_and_offered_for_this_deal_only(authenticated_client, user):
+    save_organization_currencies(["USD", "GBP"], default="EUR")
+    db.session.commit()
     client_id = _client("Old Shop", status="inactive")
     contact_id = _contact(client_id, user, is_active=False)
     quote_id = _quote(client_id, user, status="accepted")
@@ -257,7 +260,7 @@ def test_values_missing_from_the_lists_are_marked_and_offered_for_this_deal_only
     assert form.label("currency_code") == "CHF"
     assert form.label("stage") == "Demo Booked"
     assert form.sent["value"] == "0.00"
-    assert form.options["currency_code"] == ["EUR", "USD", "GBP", "CHF"]
+    assert form.options["currency_code"] == ["CHF", "EUR", "GBP", "USD"]
     assert form.label("client_id", str(active_id)) == "Active Shop"
 
     other = _Form(authenticated_client, f"/deals/{other_id}/edit")
@@ -269,7 +272,7 @@ def test_values_missing_from_the_lists_are_marked_and_offered_for_this_deal_only
         assert form.options["client_id"] == ["", str(active_id)]
         assert str(contact_id) not in form.options["contact_id"]
         assert form.options["related_quote_id"] == ["", str(sent_id)]
-        assert form.options["currency_code"] == ["EUR", "USD", "GBP"]
+        assert form.options["currency_code"] == ["EUR", "GBP", "USD"]
         assert len(form.options["stage"]) == 6
 
 

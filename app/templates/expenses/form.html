@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 {% from "components/ui.html" import page_header %}
 {% from "components/client_select.html" import client_select %}
 
@@ -102,10 +103,7 @@
                     </label>
                     <select name="currency_code" id="currency_code"
                             class="form-input">
-                        <option value="EUR" {% if not expense or expense.currency_code == 'EUR' %}selected{% endif %}>EUR</option>
-                        <option value="USD" {% if expense and expense.currency_code == 'USD' %}selected{% endif %}>USD</option>
-                        <option value="GBP" {% if expense and expense.currency_code == 'GBP' %}selected{% endif %}>GBP</option>
-                        <option value="CHF" {% if expense and expense.currency_code == 'CHF' %}selected{% endif %}>CHF</option>
+                        {{ currency_options(currency_choices, current_currency) }}
                     </select>
                 </div>
             </div>
@@ -113,7 +111,7 @@
             <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                 <p class="text-sm text-blue-800 dark:text-blue-200">
                     <i class="fas fa-info-circle mr-1"></i>
-                    <strong>Total Amount:</strong> <span id="total_display">{{ (expense.amount + (expense.tax_amount or 0)) if expense else '0.00' }}</span> {{ expense.currency_code if expense else 'EUR' }}
+                    <strong>Total Amount:</strong> <span id="total_display">{{ (expense.amount + (expense.tax_amount or 0)) if expense else '0.00' }} {{ current_currency }}</span>
                 </p>
             </div>
         </div>

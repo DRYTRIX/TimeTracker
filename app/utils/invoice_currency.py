@@ -1,8 +1,8 @@
-"""Currency choice for invoices created and edited in the web UI.
+"""Currencies the organization works with, and the currency choice of forms in the web UI.
 
-An invoice keeps its own currency_code. The create form offers a currency list and pre-selects the
-currency of the client's latest invoice, falling back to Settings.currency, so a client billed in EUR
-keeps getting EUR invoices while the global default stays e.g. USD.
+An administrator keeps one list of currencies in System Settings, and the forms offer only those. New
+records open with the default currency (Settings.currency). An invoice opens with the currency of the
+client's latest invoice; without one the user picks it, so nobody is billed in a currency by accident.
 """
 
 import re
@@ -12,6 +12,7 @@ from app import db
 
 _CODE = re.compile(r"^[A-Z]{3}$")
 _COMMON = ("EUR", "USD", "GBP", "CHF")
+_EXTRA_NAMES = {"XNO": "Nano"}  # not an ISO 4217 currency, so Babel does not know it
 
 
 def normalize_currency_code(value):
@@ -24,21 +25,111 @@ def settings_currency(settings):
     return normalize_currency_code(getattr(settings, "currency", None)) or "USD"
 
 
-def currency_choices(settings, extra=()):
-    """Codes for the currency select: active Currency rows, codes already used on invoices,
-    the global setting and any extra codes (e.g. the invoice being edited). Sorted, unique."""
-    from app.models import Currency, Invoice
+def _currencies_in_use():
+    """Codes, as stored, of every kind of record whose form has a currency select."""
+    from app import models as m
 
-    codes = {settings_currency(settings)}
-    codes.update(c for c in extra if normalize_currency_code(c))
-    try:
-        codes.update(code for (code,) in db.session.query(Currency.code).filter(Currency.is_active.is_(True)).all())
-    except Exception:
-        db.session.rollback()
-    codes.update(code for (code,) in db.session.query(Invoice.currency_code).distinct().all() if code)
-    if len(codes) < 2:
-        codes.update(_COMMON)
-    return sorted(c for c in codes if normalize_currency_code(c))
+    with_currency_code = (
+        *(m.Invoice, m.Quote, m.Deal, m.Lead, m.Expense, m.ProjectCost, m.RecurringProjectCost, m.ExtraGood),
+        *(m.StockItem, m.Supplier, m.PurchaseOrder, m.Mileage, m.PerDiemRate),
+    )
+    columns = [model.currency_code for model in with_currency_code]
+    columns += [m.QuoteTemplate.default_currency_code, m.PaymentAccount.currency]
+    return {code for (code,) in db.session.execute(db.union(*(db.select(column) for column in columns)))}
+
+
+def organization_currencies(settings):
+    """Codes the organization works with (Admin → System Settings), sorted; every currency select offers these.
+
+    The list is the active Currency rows plus the default currency. While no row is active the list was never
+    saved: then it is the common currencies plus the ones already in use (``_currencies_in_use``).
+    """
+    from app.models import Currency
+
+    codes = {code for (code,) in db.session.query(Currency.code).filter(Currency.is_active.is_(True)).all()}
+    if not codes:
+        codes.update(_COMMON, _currencies_in_use())
+    codes.add(settings_currency(settings))
+    return sorted({normalize_currency_code(code) for code in codes} - {None})
+
+
+def currency_choices(settings, extra=()):
+    """Codes for a currency select: the organization's currencies and ``extra``.
+
+    ``extra``: the currency of the record being edited. It is offered as stored, so that saving the form
+    does not change it, also when it is no longer in the list.
+    """
+    return sorted({*organization_currencies(settings), *(code for code in extra if code)})
+
+
+def currency_form_context(record=None, field="currency_code"):
+    """Template context of a form with a currency select: the codes to offer and the selected one.
+
+    ``field``: the record's attribute that holds its currency.
+    """
+    from app.models import Settings
+
+    settings = Settings.get_settings()
+    current = getattr(record, field, None)
+    return {
+        "currency_choices": currency_choices(settings, extra=(current,)),
+        "current_currency": current or settings_currency(settings),
+    }
+
+
+def posted_currency(form, record=None, field="currency_code"):
+    """Currency of a posted form; without a valid one the record's own, else the default currency."""
+    from app.models import Settings
+
+    current = getattr(record, field, None)
+    posted = (form.get(field) or "").strip()
+    if current and posted == current:
+        return current
+    return normalize_currency_code(posted) or current or settings_currency(Settings.get_settings())
+
+
+def currency_name(code, locale=None):
+    """Name of a currency in the page's language (``locale``: in another one); the code when it has none."""
+    from babel.numbers import get_currency_name
+    from flask_babel import get_locale
+
+    if code in _EXTRA_NAMES:
+        return _EXTRA_NAMES[code]
+    return get_currency_name(code, locale=locale or get_locale() or "en")
+
+
+def known_currencies():
+    """Codes an administrator can add: every currency in use somewhere today, and XNO for the Nano gateway."""
+    from babel.core import get_global
+
+    periods = (period for periods in get_global("territory_currencies").values() for period in periods)
+    return sorted({code for code, _start, end, tender in periods if end is None and tender} | set(_EXTRA_NAMES))
+
+
+def save_organization_currencies(codes, default):
+    """Make ``codes`` and the default currency the organization's list. Does not commit.
+
+    A currency that leaves the list keeps its row (exchange rates refer to it) and becomes inactive.
+    """
+    from babel.numbers import get_currency_precision, get_currency_symbol
+
+    from app.models import Currency
+
+    wanted = {normalize_currency_code(code) for code in (*codes, default)} - {None}
+    rows = {row.code: row for row in Currency.query.all()}
+    for code, row in rows.items():
+        row.is_active = code in wanted
+    for code in sorted(wanted - set(rows)):
+        symbol = get_currency_symbol(code, locale="en")
+        db.session.add(
+            Currency(
+                code=code,
+                name=currency_name(code, locale="en")[:64],
+                symbol=symbol if symbol != code else None,
+                decimal_places=get_currency_precision(code),
+                is_active=True,
+            )
+        )
 
 
 def default_currency_for_client(client_id, settings):
@@ -55,6 +146,20 @@ def default_currency_for_client(client_id, settings):
         if row and normalize_currency_code(row[0]):
             return row[0]
     return settings_currency(settings)
+
+
+def suggested_invoice_currency(client_id, settings, by_client=None):
+    """Currency step 1 fills in for a new invoice, or None when the user has to choose.
+
+    The client's latest invoice decides, as long as its currency is still in the organization's list. With
+    one currency in the list there is nothing to choose. ``by_client``: ``default_currencies_by_client``.
+    """
+    codes = organization_currencies(settings)
+    if len(codes) == 1:
+        return codes[0]
+    by_client = default_currencies_by_client(settings) if by_client is None else by_client
+    latest = by_client.get(client_id)
+    return latest if latest in codes else None
 
 
 def default_currencies_by_client(settings):

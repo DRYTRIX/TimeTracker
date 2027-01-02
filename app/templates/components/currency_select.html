@@ -1,0 +1,6 @@
+{# Options of a currency select. ``choices`` and ``current`` come from app.utils.invoice_currency.currency_form_context #}
+{% macro currency_options(choices, current) -%}
+{% for code in choices %}
+<option value="{{ code }}"{% if code == current %} selected{% endif %}>{{ code }}</option>
+{% endfor %}
+{%- endmacro %}

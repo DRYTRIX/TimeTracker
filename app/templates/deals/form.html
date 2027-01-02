@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 {% from "components/ui.html" import page_header, breadcrumb_nav %}
 
 {% block title %}{{ 'Edit' if deal else 'Create' }} Deal - {{ config.APP_NAME }}{% endblock %}
@@ -81,12 +82,7 @@
             <div>
                 <label for="currency_code" class="block text-sm font-medium mb-2">{{ _('Currency') }}</label>
                 <select name="currency_code" id="currency_code" class="form-input">
-                    <option value="EUR" {% if deal and deal.currency_code == 'EUR' or not deal %}selected{% endif %}>EUR</option>
-                    <option value="USD" {% if deal and deal.currency_code == 'USD' %}selected{% endif %}>USD</option>
-                    <option value="GBP" {% if deal and deal.currency_code == 'GBP' %}selected{% endif %}>GBP</option>
-                    {% if deal and deal.currency_code not in ['EUR', 'USD', 'GBP'] %}
-                    <option value="{{ deal.currency_code }}" selected>{{ deal.currency_code }}</option>
-                    {% endif %}
+                    {{ currency_options(currency_choices, current_currency) }}
                 </select>
             </div>
 

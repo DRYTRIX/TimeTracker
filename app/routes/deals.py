@@ -15,6 +15,7 @@ from app.models.deal import local_now
 from app.services.deal_forecast_service import summarize_open_deals
 from app.services.deal_results_service import known_loss_reasons, summarize_closed_deals
 from app.utils.db import safe_commit
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.module_helpers import module_enabled
 from app.utils.scope_filter import client_options, deal_link_refused
 from app.utils.timezone import parse_local_datetime_from_string
@@ -334,7 +335,7 @@ def create_deal():
                 description=request.form.get("description", "").strip() or None,
                 stage=request.form.get("stage", "prospecting").strip(),
                 value=value,
-                currency_code=request.form.get("currency_code", "EUR").strip(),
+                currency_code=posted_currency(request.form),
                 probability=int(request.form.get("probability", 50)),
                 expected_close_date=expected_close_date,
                 related_quote_id=(
@@ -375,6 +376,7 @@ def create_deal():
         pipeline_stages=PIPELINE_STAGES,
         loss_reasons=_loss_reason_suggestions(),
         loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
+        **currency_form_context(),
     )
 
 
@@ -456,7 +458,7 @@ def edit_deal(deal_id):
                 _sync_status_with_stage(deal)
             _update_loss_reason(deal)
             deal.value = value
-            deal.currency_code = request.form.get("currency_code", "EUR").strip()
+            deal.currency_code = posted_currency(request.form, deal)
             deal.probability = int(request.form.get("probability", 50))
             deal.expected_close_date = expected_close_date
             # The form has no project or owner field, and no quote field when there is no quote to choose
@@ -496,6 +498,7 @@ def edit_deal(deal_id):
         pipeline_stages=PIPELINE_STAGES,
         loss_reasons=_loss_reason_suggestions(),
         loss_reason_max_length=LOSS_REASON_MAX_LENGTH,
+        **currency_form_context(deal),
     )
 
 

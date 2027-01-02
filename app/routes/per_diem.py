@@ -8,10 +8,10 @@ from flask_babel import gettext as _
 from flask_login import current_user, login_required
 
 from app import db, log_event, track_event
-from app.constants import SUPPORTED_CURRENCIES
 from app.models import Client, PerDiem, PerDiemRate, Project, Settings
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
 from app.utils.scope_filter import client_options, project_options
@@ -778,7 +778,7 @@ def list_rates():
 def create_rate():
     """Create a new per diem rate"""
     if request.method == "GET":
-        return render_template("per_diem/rate_form.html", rate=None, supported_currencies=SUPPORTED_CURRENCIES)
+        return render_template("per_diem/rate_form.html", rate=None, **currency_form_context())
 
     try:
         country = request.form.get("country", "").strip()
@@ -799,7 +799,7 @@ def create_rate():
             lunch_rate=request.form.get("lunch_rate") or None,
             dinner_rate=request.form.get("dinner_rate") or None,
             incidental_rate=request.form.get("incidental_rate") or None,
-            currency_code=request.form.get("currency_code", "EUR"),
+            currency_code=posted_currency(request.form),
             effective_from=datetime.strptime(effective_from, "%Y-%m-%d").date(),
             effective_to=(
                 datetime.strptime(request.form.get("effective_to"), "%Y-%m-%d").date()
@@ -834,7 +834,7 @@ def edit_rate(rate_id):
     rate = PerDiemRate.query.get_or_404(rate_id)
 
     if request.method == "GET":
-        return render_template("per_diem/rate_form.html", rate=rate, supported_currencies=SUPPORTED_CURRENCIES)
+        return render_template("per_diem/rate_form.html", rate=rate, **currency_form_context(rate))
 
     try:
         country = request.form.get("country", "").strip()
@@ -859,7 +859,7 @@ def edit_rate(rate_id):
         rate.incidental_rate = (
             Decimal(request.form.get("incidental_rate")) if request.form.get("incidental_rate") else None
         )
-        rate.currency_code = request.form.get("currency_code", "EUR")
+        rate.currency_code = posted_currency(request.form, rate)
         rate.effective_from = datetime.strptime(effective_from, "%Y-%m-%d").date()
         rate.effective_to = (
             datetime.strptime(request.form.get("effective_to"), "%Y-%m-%d").date()

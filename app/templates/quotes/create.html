@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 {% from "components/ui.html" import page_header %}
 {% from "components/client_select.html" import client_select %}
 
@@ -159,9 +160,7 @@
                 <div>
                     <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
                     <select id="currency_code" name="currency_code" class="form-input">
-                        <option value="EUR" {% if request.form.get('currency_code','EUR') == 'EUR' %}selected{% endif %}>EUR</option>
-                        <option value="USD" {% if request.form.get('currency_code') == 'USD' %}selected{% endif %}>USD</option>
-                        <option value="GBP" {% if request.form.get('currency_code') == 'GBP' %}selected{% endif %}>GBP</option>
+                        {{ currency_options(currency_choices, request.form.get('currency_code') or current_currency) }}
                     </select>
                 </div>
                 <div>

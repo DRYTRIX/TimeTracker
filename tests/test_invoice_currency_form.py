@@ -1,7 +1,7 @@
 """Choosing an invoice's currency in step 1.
 
-Step 1 offers a Currency select. It defaults to the currency of the client's latest invoice,
-else Settings.currency. A draft invoice can change its currency in step 1; a sent or paid one
+Step 1 offers a Currency select. It opens with the currency of the client's latest invoice; for a
+client without invoices the user has to choose one. A draft invoice can change its currency in step 1; a sent or paid one
 cannot.
 """
 
@@ -42,13 +42,15 @@ def _newest_invoice():
     return Invoice.query.order_by(Invoice.id.desc()).first()
 
 
-def test_create_form_offers_currency_select(app, authenticated_client, project):
+def test_create_form_offers_currency_select(app, authenticated_client, project, invoice):
     _usd_settings()
+    invoice.currency_code = "USD"
+    db.session.commit()
     resp = authenticated_client.get(f"/invoices/new?project_id={project.id}")
     html = resp.get_data(as_text=True)
     assert resp.status_code == 200
     assert 'name="currency_code"' in html
-    assert '<option value="USD" selected>' in html  # the client's default currency
+    assert '<option value="USD" selected>' in html  # the currency of the client's last invoice
 
 
 def test_create_uses_chosen_currency(app, authenticated_client, project, test_client):
@@ -68,9 +70,18 @@ def test_create_defaults_to_clients_latest_invoice_currency(app, authenticated_c
     assert newest.currency_code == "RUB"
 
 
-def test_create_without_history_uses_settings_currency(app, authenticated_client, project, test_client):
+@pytest.mark.parametrize("code", ["", "bad!"])
+def test_create_without_a_currency_is_refused(app, authenticated_client, project, test_client, code):
     _usd_settings()
-    authenticated_client.post("/invoices/new", data=_create_form(project, test_client, currency_code="bad!"))
+    resp = authenticated_client.post("/invoices/new", data=_create_form(project, test_client, currency_code=code))
+    assert resp.status_code == 400
+    assert "Choose the currency of this invoice." in resp.get_data(as_text=True)
+    assert _newest_invoice() is None
+
+
+def test_create_without_the_field_uses_settings_currency(app, authenticated_client, project, test_client):
+    _usd_settings()
+    authenticated_client.post("/invoices/new", data=_create_form(project, test_client))
     assert _newest_invoice().currency_code == "USD"
 
 

@@ -9,6 +9,7 @@ from flask_login import current_user, login_required
 from app import db, log_event
 from app.models import BillingEntity, PaymentAccount
 from app.utils.db import safe_commit
+from app.utils.invoice_currency import currency_form_context
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
 
@@ -243,6 +244,7 @@ def _render_account(entity, account, form=None):
         account=account,
         form=form or {},
         created=request.args.get("created") == "1",
+        **currency_form_context(account, field="currency"),
     )
 
 
