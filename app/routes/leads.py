@@ -10,6 +10,7 @@ from flask_login import current_user, login_required
 from app import db
 from app.models import Client, Deal, Lead, LeadActivity
 from app.utils.db import safe_commit
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.module_helpers import module_enabled
 from app.utils.scope_filter import client_options
 from app.utils.timezone import parse_local_datetime_from_string
@@ -134,7 +135,7 @@ def create_lead():
                 status=request.form.get("status", "new").strip(),
                 score=int(request.form.get("score", 0)),
                 estimated_value=estimated_value,
-                currency_code=request.form.get("currency_code", "EUR").strip(),
+                currency_code=posted_currency(request.form),
                 notes=request.form.get("notes", "").strip() or None,
                 tags=request.form.get("tags", "").strip() or None,
                 owner_id=_resolve_lead_owner_id(request.form.get("owner_id")),
@@ -149,7 +150,7 @@ def create_lead():
             db.session.rollback()
             flash(_("Error creating lead: %(error)s", error=str(e)), "error")
 
-    return render_template("leads/form.html", lead=None, lead_statuses=LEAD_STATUSES)
+    return render_template("leads/form.html", lead=None, lead_statuses=LEAD_STATUSES, **currency_form_context())
 
 
 @leads_bp.route("/leads/<int:lead_id>")
@@ -223,7 +224,7 @@ def edit_lead(lead_id):
             else:
                 lead.score = new_score
             lead.estimated_value = estimated_value
-            lead.currency_code = request.form.get("currency_code", "EUR").strip()
+            lead.currency_code = posted_currency(request.form, lead)
             lead.notes = request.form.get("notes", "").strip() or None
             lead.tags = request.form.get("tags", "").strip() or None
             lead.owner_id = _resolve_lead_owner_id(request.form.get("owner_id"))
@@ -236,7 +237,7 @@ def edit_lead(lead_id):
             db.session.rollback()
             flash(_("Error updating lead: %(error)s", error=str(e)), "error")
 
-    return render_template("leads/form.html", lead=lead, lead_statuses=LEAD_STATUSES)
+    return render_template("leads/form.html", lead=lead, lead_statuses=LEAD_STATUSES, **currency_form_context(lead))
 
 
 @leads_bp.route("/leads/<int:lead_id>/convert-to-client", methods=["GET", "POST"])

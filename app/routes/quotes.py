@@ -11,6 +11,7 @@ from app.models import Client, Invoice, Project, Quote, QuoteAttachment, QuoteIm
 from app.utils.config_manager import ConfigManager
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.permissions import admin_or_permission_required, permission_required
 from app.utils.quote_access import quote_list_scope_user_id
 from app.utils.safe_redirect import safe_redirect, safe_redirect_target
@@ -35,8 +36,8 @@ def _pad_form_list(values, length):
     return out
 
 
-def _quote_form_inventory_context():
-    """Stock + warehouse lists and JSON for quote create/edit forms."""
+def _quote_form_inventory_context(quote=None):
+    """Stock + warehouse lists and JSON, and the currencies, for quote create/edit forms."""
     import json
 
     from app.models import StockItem, Warehouse
@@ -58,6 +59,7 @@ def _quote_form_inventory_context():
             for item in stock_items
         ],
         "warehouses_data": [{"id": wh.id, "code": wh.code, "name": wh.name} for wh in warehouses],
+        **currency_form_context(quote),
     }
 
 
@@ -139,7 +141,7 @@ def create_quote():
             hourly_rate = request.form.get("hourly_rate", "").strip()
             estimated_hours = request.form.get("estimated_hours", "").strip()
             tax_rate = request.form.get("tax_rate", "0").strip()
-            currency_code = request.form.get("currency_code", "EUR").strip()
+            currency_code = posted_currency(request.form)
             valid_until = request.form.get("valid_until", "").strip()
             notes = request.form.get("notes", "").strip()
             terms = request.form.get("terms", "").strip()
@@ -627,7 +629,7 @@ def edit_quote(quote_id):
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
         tax_rate = request.form.get("tax_rate", "0").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form, quote)
         valid_until = request.form.get("valid_until", "").strip()
         notes = request.form.get("notes", "").strip()
         terms = request.form.get("terms", "").strip()
@@ -646,7 +648,7 @@ def edit_quote(quote_id):
                 raise InvalidOperation
         except (InvalidOperation, ValueError):
             flash(_("Invalid tax rate format"), "error")
-            inv = _quote_form_inventory_context()
+            inv = _quote_form_inventory_context(quote)
             return render_template(
                 "quotes/edit.html", quote=quote, clients=client_options(current_user, include_id=quote.client_id), **inv
             )
@@ -666,7 +668,7 @@ def edit_quote(quote_id):
                     discount_type = None  # Invalid type, ignore discount
             except (InvalidOperation, ValueError):
                 flash(_("Invalid discount amount format"), "error")
-                inv = _quote_form_inventory_context()
+                inv = _quote_form_inventory_context(quote)
                 return render_template(
                     "quotes/edit.html",
                     quote=quote,
@@ -681,7 +683,7 @@ def edit_quote(quote_id):
                 valid_until_date = datetime.strptime(valid_until, "%Y-%m-%d").date()
             except ValueError:
                 flash(_("Invalid date format for valid until"), "error")
-                inv = _quote_form_inventory_context()
+                inv = _quote_form_inventory_context(quote)
                 return render_template(
                     "quotes/edit.html",
                     quote=quote,
@@ -948,7 +950,7 @@ def edit_quote(quote_id):
 
         if not safe_commit("edit_quote", {"quote_id": quote_id}):
             flash(_("Could not update quote due to a database error. Please check server logs."), "error")
-            inv = _quote_form_inventory_context()
+            inv = _quote_form_inventory_context(quote)
             return render_template(
                 "quotes/edit.html",
                 quote=quote,
@@ -962,7 +964,7 @@ def edit_quote(quote_id):
         flash(_("Quote updated successfully"), "success")
         return redirect(url_for("quotes.view_quote", quote_id=quote_id))
 
-    inv = _quote_form_inventory_context()
+    inv = _quote_form_inventory_context(quote)
     return render_template(
         "quotes/edit.html",
         quote=quote,
@@ -1594,11 +1596,11 @@ def create_template():
 
         if not name:
             flash(_("Template name is required"), "error")
-            return render_template("quotes/template_form.html")
+            return render_template("quotes/template_form.html", **currency_form_context())
 
         # Get template settings
         default_tax_rate = request.form.get("default_tax_rate", "0").strip()
-        default_currency_code = request.form.get("default_currency_code", "EUR").strip()
+        default_currency_code = posted_currency(request.form, field="default_currency_code")
         default_payment_terms = request.form.get("default_payment_terms", "").strip() or None
         default_terms = request.form.get("default_terms", "").strip() or None
         default_valid_until_days = request.form.get("default_valid_until_days", type=int) or 30
@@ -1649,7 +1651,7 @@ def create_template():
 
         if not safe_commit("create_quote_template", {"template_id": template.id}):
             flash(_("Could not create template due to a database error. Please check server logs."), "error")
-            return render_template("quotes/template_form.html")
+            return render_template("quotes/template_form.html", **currency_form_context())
 
         log_event("quote.template.created", user_id=current_user.id, template_id=template.id, template_name=name)
         track_event(current_user.id, "quote.template.created", {"template_id": template.id, "template_name": name})
@@ -1657,7 +1659,7 @@ def create_template():
         flash(_("Template created successfully"), "success")
         return redirect(url_for("quotes.list_templates"))
 
-    return render_template("quotes/template_form.html")
+    return render_template("quotes/template_form.html", **currency_form_context())
 
 
 @quotes_bp.route("/quotes/templates/<int:template_id>/save-from-quote", methods=["POST"])

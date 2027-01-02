@@ -14,7 +14,7 @@
 <section class="mt-6 rounded-lg border border-border-light dark:border-border-dark p-4" id="organizationCurrencies" aria-labelledby="organizationCurrenciesTitle">
     <h3 class="text-base font-semibold" id="organizationCurrenciesTitle">{{ _('Currencies we work with') }}</h3>
     <p class="mt-1 text-sm text-text-muted-light dark:text-text-muted-dark">
-        {{ _('Invoices, expenses and project costs offer only these. New expenses and project costs open with the default one. Changes apply after you save. Existing records keep their currency.') }}
+        {{ _('Invoices, quotes, expenses, project costs and goods, deals, leads, inventory, mileage, per diem rates and bank accounts offer only these. New records open with the default one, and an invoice with the currency of the client\'s last invoice. Changes apply after you save. Existing records keep their currency.') }}
     </p>
     <input type="hidden" name="currency" id="currency" value="{{ default_currency }}">
     <ul class="mt-3 divide-y divide-border-light dark:divide-border-dark" data-currency-list>

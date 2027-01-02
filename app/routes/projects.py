@@ -2422,6 +2422,7 @@ def add_good(project_id):
         stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).limit(500).all()
     except Exception:
         stock_items = []
+    form_context = {"stock_items": stock_items, **currency_form_context()}
 
     if request.method == "POST":
         name = request.form.get("name", "").strip()
@@ -2431,13 +2432,13 @@ def add_good(project_id):
         unit_price = request.form.get("unit_price", "").strip()
         sku = request.form.get("sku", "").strip()
         billable = request.form.get("billable") == "on"
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form)
         stock_item_id = request.form.get("stock_item_id", type=int) or None
 
         # Validate required fields
         if not name or not unit_price:
             flash(_("Name and unit price are required"), "error")
-            return render_template("projects/add_good.html", project=project, stock_items=stock_items)
+            return render_template("projects/add_good.html", project=project, **form_context)
 
         # Validate quantity
         try:
@@ -2446,7 +2447,7 @@ def add_good(project_id):
                 raise ValueError("Quantity must be positive")
         except (ValueError, Exception):
             flash(_("Invalid quantity format"), "error")
-            return render_template("projects/add_good.html", project=project, stock_items=stock_items)
+            return render_template("projects/add_good.html", project=project, **form_context)
 
         # Validate unit price
         try:
@@ -2455,7 +2456,7 @@ def add_good(project_id):
                 raise ValueError("Unit price cannot be negative")
         except (ValueError, Exception):
             flash(_("Invalid unit price format"), "error")
-            return render_template("projects/add_good.html", project=project, stock_items=stock_items)
+            return render_template("projects/add_good.html", project=project, **form_context)
 
         # Create extra good
         good = ExtraGood(
@@ -2475,12 +2476,12 @@ def add_good(project_id):
         db.session.add(good)
         if not safe_commit("add_project_good", {"project_id": project_id}):
             flash(_("Could not add extra good due to a database error. Please check server logs."), "error")
-            return render_template("projects/add_good.html", project=project, stock_items=stock_items)
+            return render_template("projects/add_good.html", project=project, **form_context)
 
         flash(_("Extra good added successfully"), "success")
         return redirect(url_for("projects.view_project", project_id=project.id))
 
-    return render_template("projects/add_good.html", project=project, stock_items=stock_items)
+    return render_template("projects/add_good.html", project=project, **form_context)
 
 
 @projects_bp.route("/projects/<int:project_id>/goods/<int:good_id>/edit", methods=["GET", "POST"])
@@ -2496,6 +2497,7 @@ def edit_good(project_id, good_id):
         stock_items = StockItem.query.filter_by(is_active=True).order_by(StockItem.name).limit(500).all()
     except Exception:
         stock_items = []
+    form_context = {"stock_items": stock_items, **currency_form_context(good)}
 
     # Verify good belongs to project
     if good.project_id != project_id:
@@ -2520,12 +2522,12 @@ def edit_good(project_id, good_id):
         unit_price = request.form.get("unit_price", "").strip()
         sku = request.form.get("sku", "").strip()
         billable = request.form.get("billable") == "on"
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form, good)
 
         # Validate required fields
         if not name or not unit_price:
             flash(_("Name and unit price are required"), "error")
-            return render_template("projects/edit_good.html", project=project, good=good, stock_items=stock_items)
+            return render_template("projects/edit_good.html", project=project, good=good, **form_context)
 
         # Validate quantity
         try:
@@ -2534,7 +2536,7 @@ def edit_good(project_id, good_id):
                 raise ValueError("Quantity must be positive")
         except (ValueError, Exception):
             flash(_("Invalid quantity format"), "error")
-            return render_template("projects/edit_good.html", project=project, good=good, stock_items=stock_items)
+            return render_template("projects/edit_good.html", project=project, good=good, **form_context)
 
         # Validate unit price
         try:
@@ -2543,7 +2545,7 @@ def edit_good(project_id, good_id):
                 raise ValueError("Unit price cannot be negative")
         except (ValueError, Exception):
             flash(_("Invalid unit price format"), "error")
-            return render_template("projects/edit_good.html", project=project, good=good, stock_items=stock_items)
+            return render_template("projects/edit_good.html", project=project, good=good, **form_context)
 
         # Update good
         good.name = name
@@ -2559,12 +2561,12 @@ def edit_good(project_id, good_id):
 
         if not safe_commit("edit_project_good", {"good_id": good_id}):
             flash(_("Could not update extra good due to a database error. Please check server logs."), "error")
-            return render_template("projects/edit_good.html", project=project, good=good, stock_items=stock_items)
+            return render_template("projects/edit_good.html", project=project, good=good, **form_context)
 
         flash(_("Extra good updated successfully"), "success")
         return redirect(url_for("projects.view_project", project_id=project.id))
 
-    return render_template("projects/edit_good.html", project=project, good=good, stock_items=stock_items)
+    return render_template("projects/edit_good.html", project=project, good=good, **form_context)
 
 
 @projects_bp.route("/projects/<int:project_id>/goods/<int:good_id>/delete", methods=["POST"])

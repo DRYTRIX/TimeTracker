@@ -14,7 +14,7 @@ The Extra Goods feature allows you to add physical products, services, materials
 - **Flexible pricing**: Set quantity and unit price with automatic total calculation
 - **SKU/Product codes**: Track items with unique identifiers
 - **Billable/Non-billable**: Mark items as billable or non-billable
-- **Multi-currency support**: Each good can have its own currency code
+- **Multi-currency support**: Each good can have its own currency, from the list in Admin → System Settings → Currencies we work with
 
 ### Integration
 
@@ -76,7 +76,7 @@ class ExtraGood(db.Model):
    - SKU/Product Code (optional)
    - Quantity (required, default: 1)
    - Unit Price (required)
-   - Currency (default: EUR)
+   - Currency (default: the default currency in System Settings)
    - Billable checkbox (default: checked)
 4. Click "Add Good"
 

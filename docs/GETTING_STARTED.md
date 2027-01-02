@@ -154,7 +154,7 @@ The Admin Settings page has multiple sections. Configure what you need:
 
 #### General Settings
 - **Timezone**: Your local timezone (e.g., `America/New_York`, `Europe/Rome`)
-- **Currencies we work with**: The currencies your invoices, expenses and project costs can be in, and the default one
+- **Currencies we work with**: The currencies your invoices, quotes, expenses and other records can be in, and the default one
 
 #### Timer Settings
 - **Rounding (Minutes)**: Round to nearest 1/5/15 minutes

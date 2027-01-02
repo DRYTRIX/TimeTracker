@@ -106,26 +106,6 @@ DEFAULT_REMEMBER_COOKIE_DAYS = 365
 DEFAULT_RATE_LIMIT = "200 per day;50 per hour"
 STRICT_RATE_LIMIT = "100 per day;20 per hour"
 
-# Currency codes (ISO 4217)
-SUPPORTED_CURRENCIES = [
-    "USD",
-    "EUR",
-    "GBP",
-    "JPY",
-    "AUD",
-    "CAD",
-    "CHF",
-    "CNY",
-    "SEK",
-    "NOK",
-    "DKK",
-    "PLN",
-    "BRL",
-    "INR",
-    "ZAR",
-    "MXN",
-]
-
 # Date/time formats
 DATE_FORMAT = "%Y-%m-%d"
 TIME_FORMAT = "%H:%M"

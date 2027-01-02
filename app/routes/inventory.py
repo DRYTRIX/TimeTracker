@@ -26,6 +26,7 @@ from app.models import (
     WarehouseStock,
 )
 from app.utils.db import safe_commit
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.module_helpers import module_enabled
 from app.utils.permissions import admin_or_permission_required
 from app.utils.spreadsheet_safe import csv_writer
@@ -217,31 +218,33 @@ def new_stock_item():
             # Validate required fields
             if not sku:
                 flash(_("SKU is required"), "error")
-                return render_template("inventory/stock_items/form.html", item=None)
+                return render_template("inventory/stock_items/form.html", item=None, **currency_form_context())
 
             if not name:
                 flash(_("Name is required"), "error")
-                return render_template("inventory/stock_items/form.html", item=None)
+                return render_template("inventory/stock_items/form.html", item=None, **currency_form_context())
 
             # Validate and sanitize SKU
             try:
                 sku = validate_string(sku, min_length=1, max_length=50)
             except Exception as e:
                 flash(_("Invalid SKU: %(error)s", error=str(e)), "error")
-                return render_template("inventory/stock_items/form.html", item=None)
+                return render_template("inventory/stock_items/form.html", item=None, **currency_form_context())
 
             # Validate and sanitize name
             try:
                 name = validate_string(sanitize_input(name), min_length=1, max_length=200)
             except Exception as e:
                 flash(_("Invalid name: %(error)s", error=str(e)), "error")
-                return render_template("inventory/stock_items/form.html", item=None)
+                return render_template("inventory/stock_items/form.html", item=None, **currency_form_context())
 
             # Check if SKU already exists
             existing = StockItem.query.filter_by(sku=sku).first()
             if existing:
                 flash(_("SKU already exists. Please use a different SKU."), "error")
-                return render_template("inventory/stock_items/form.html", item=None, error="sku_exists")
+                return render_template(
+                    "inventory/stock_items/form.html", item=None, error="sku_exists", **currency_form_context()
+                )
 
             # Sanitize optional fields
             description = request.form.get("description", "").strip() or None
@@ -265,7 +268,7 @@ def new_stock_item():
                 unit=request.form.get("unit", "pcs").strip(),
                 default_cost=request.form.get("default_cost") or None,
                 default_price=request.form.get("default_price") or None,
-                currency_code=request.form.get("currency_code", "EUR").upper(),
+                currency_code=posted_currency(request.form),
                 barcode=request.form.get("barcode", "").strip() or None,
                 is_active=request.form.get("is_active") == "on",
                 is_trackable=request.form.get("is_trackable") != "off",
@@ -328,11 +331,15 @@ def new_stock_item():
             flash(_("Error creating stock item: %(error)s", error=str(e)), "error")
             suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
             suppliers_dict = [supplier.to_dict() for supplier in suppliers]
-            return render_template("inventory/stock_items/form.html", item=None, suppliers=suppliers_dict)
+            return render_template(
+                "inventory/stock_items/form.html", item=None, suppliers=suppliers_dict, **currency_form_context()
+            )
 
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
     suppliers_dict = [supplier.to_dict() for supplier in suppliers]
-    return render_template("inventory/stock_items/form.html", item=None, suppliers=suppliers_dict)
+    return render_template(
+        "inventory/stock_items/form.html", item=None, suppliers=suppliers_dict, **currency_form_context()
+    )
 
 
 @inventory_bp.route("/inventory/items/<int:item_id>")
@@ -477,7 +484,12 @@ def edit_stock_item(item_id):
                     flash(_("SKU already exists. Please use a different SKU."), "error")
                     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
                     suppliers_dict = [supplier.to_dict() for supplier in suppliers]
-                    return render_template("inventory/stock_items/form.html", item=item, suppliers=suppliers_dict)
+                    return render_template(
+                        "inventory/stock_items/form.html",
+                        item=item,
+                        suppliers=suppliers_dict,
+                        **currency_form_context(item),
+                    )
 
             item.sku = new_sku
             item.name = request.form.get("name", "").strip()
@@ -488,7 +500,7 @@ def edit_stock_item(item_id):
             item.default_price = (
                 Decimal(request.form.get("default_price")) if request.form.get("default_price") else None
             )
-            item.currency_code = request.form.get("currency_code", "EUR").upper()
+            item.currency_code = posted_currency(request.form, item)
             item.barcode = request.form.get("barcode", "").strip() or None
             item.is_active = request.form.get("is_active") == "on"
             item.is_trackable = request.form.get("is_trackable") != "off"
@@ -600,7 +612,9 @@ def edit_stock_item(item_id):
 
     suppliers = Supplier.query.filter_by(is_active=True).order_by(Supplier.name).all()
     suppliers_dict = [supplier.to_dict() for supplier in suppliers]
-    return render_template("inventory/stock_items/form.html", item=item, suppliers=suppliers_dict)
+    return render_template(
+        "inventory/stock_items/form.html", item=item, suppliers=suppliers_dict, **currency_form_context(item)
+    )
 
 
 @inventory_bp.route("/inventory/items/<int:item_id>/delete", methods=["POST"])
@@ -2034,7 +2048,7 @@ def new_supplier():
             existing = Supplier.query.filter_by(code=code).first()
             if existing:
                 flash(_("Supplier with code '%(code)s' already exists", code=code), "error")
-                return render_template("inventory/suppliers/form.html", supplier=None)
+                return render_template("inventory/suppliers/form.html", supplier=None, **currency_form_context())
 
             supplier = Supplier(
                 code=code,
@@ -2048,7 +2062,7 @@ def new_supplier():
                 website=request.form.get("website", "").strip() or None,
                 tax_id=request.form.get("tax_id", "").strip() or None,
                 payment_terms=request.form.get("payment_terms", "").strip() or None,
-                currency_code=request.form.get("currency_code", "EUR"),
+                currency_code=posted_currency(request.form),
                 is_active=request.form.get("is_active") == "on",
                 notes=request.form.get("notes", "").strip() or None,
             )
@@ -2064,7 +2078,7 @@ def new_supplier():
             db.session.rollback()
             flash(_("Error creating supplier: %(error)s", error=str(e)), "error")
 
-    return render_template("inventory/suppliers/form.html", supplier=None)
+    return render_template("inventory/suppliers/form.html", supplier=None, **currency_form_context())
 
 
 @inventory_bp.route("/inventory/suppliers/<int:supplier_id>")
@@ -2107,7 +2121,9 @@ def edit_supplier(supplier_id):
                 existing = Supplier.query.filter_by(code=new_code).first()
                 if existing:
                     flash(_("Supplier code already exists. Please use a different code."), "error")
-                    return render_template("inventory/suppliers/form.html", supplier=supplier)
+                    return render_template(
+                        "inventory/suppliers/form.html", supplier=supplier, **currency_form_context(supplier)
+                    )
 
             supplier.code = new_code
             supplier.name = request.form.get("name", "").strip()
@@ -2119,7 +2135,7 @@ def edit_supplier(supplier_id):
             supplier.website = request.form.get("website", "").strip() or None
             supplier.tax_id = request.form.get("tax_id", "").strip() or None
             supplier.payment_terms = request.form.get("payment_terms", "").strip() or None
-            supplier.currency_code = request.form.get("currency_code", "EUR")
+            supplier.currency_code = posted_currency(request.form, supplier)
             supplier.is_active = request.form.get("is_active") == "on"
             supplier.notes = request.form.get("notes", "").strip() or None
             supplier.updated_at = datetime.utcnow()
@@ -2134,7 +2150,7 @@ def edit_supplier(supplier_id):
             db.session.rollback()
             flash(_("Error updating supplier: %(error)s", error=str(e)), "error")
 
-    return render_template("inventory/suppliers/form.html", supplier=supplier)
+    return render_template("inventory/suppliers/form.html", supplier=supplier, **currency_form_context(supplier))
 
 
 @inventory_bp.route("/inventory/suppliers/<int:supplier_id>/delete", methods=["POST"])
@@ -2318,7 +2334,7 @@ def new_purchase_order():
                 ),
                 notes=request.form.get("notes", "").strip() or None,
                 internal_notes=request.form.get("internal_notes", "").strip() or None,
-                currency_code=request.form.get("currency_code", "EUR"),
+                currency_code=posted_currency(request.form),
             )
             purchase_order.project_id = project_id
 
@@ -2483,6 +2499,7 @@ def new_purchase_order():
         stock_items=stock_items,
         prefill_supplier_id=prefill_supplier_id,
         prefill_items=prefill_items,
+        **currency_form_context(),
     )
 
 
@@ -2607,7 +2624,7 @@ def edit_purchase_order(po_id):
             )
             purchase_order.notes = request.form.get("notes", "").strip() or None
             purchase_order.internal_notes = request.form.get("internal_notes", "").strip() or None
-            purchase_order.currency_code = request.form.get("currency_code", "EUR")
+            purchase_order.currency_code = posted_currency(request.form, purchase_order)
 
             # Handle items - remove existing and recreate
             PurchaseOrderItem.query.filter_by(purchase_order_id=purchase_order.id).delete()
@@ -2694,6 +2711,7 @@ def edit_purchase_order(po_id):
         projects=projects,
         warehouses=warehouses,
         stock_items=stock_items,
+        **currency_form_context(purchase_order),
     )
 
 

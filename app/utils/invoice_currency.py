@@ -25,19 +25,30 @@ def settings_currency(settings):
     return normalize_currency_code(getattr(settings, "currency", None)) or "USD"
 
 
+def _currencies_in_use():
+    """Codes, as stored, of every kind of record whose form has a currency select."""
+    from app import models as m
+
+    with_currency_code = (
+        *(m.Invoice, m.Quote, m.Deal, m.Lead, m.Expense, m.ProjectCost, m.RecurringProjectCost, m.ExtraGood),
+        *(m.StockItem, m.Supplier, m.PurchaseOrder, m.Mileage, m.PerDiemRate),
+    )
+    columns = [model.currency_code for model in with_currency_code]
+    columns += [m.QuoteTemplate.default_currency_code, m.PaymentAccount.currency]
+    return {code for (code,) in db.session.execute(db.union(*(db.select(column) for column in columns)))}
+
+
 def organization_currencies(settings):
     """Codes the organization works with (Admin → System Settings), sorted; every currency select offers these.
 
     The list is the active Currency rows plus the default currency. While no row is active the list was never
-    saved: then it is the common currencies plus the ones invoices, expenses and project costs already use.
+    saved: then it is the common currencies plus the ones already in use (``_currencies_in_use``).
     """
-    from app.models import Currency, Expense, Invoice, ProjectCost, RecurringProjectCost
+    from app.models import Currency
 
     codes = {code for (code,) in db.session.query(Currency.code).filter(Currency.is_active.is_(True)).all()}
     if not codes:
-        codes.update(_COMMON)
-        for model in (Invoice, Expense, ProjectCost, RecurringProjectCost):
-            codes.update(code for (code,) in db.session.query(model.currency_code).distinct().all())
+        codes.update(_COMMON, _currencies_in_use())
     codes.add(settings_currency(settings))
     return sorted({normalize_currency_code(code) for code in codes} - {None})
 
@@ -51,24 +62,27 @@ def currency_choices(settings, extra=()):
     return sorted({*organization_currencies(settings), *(code for code in extra if code)})
 
 
-def currency_form_context(record=None):
-    """Template context of a form with a currency select: the codes to offer and the selected one."""
+def currency_form_context(record=None, field="currency_code"):
+    """Template context of a form with a currency select: the codes to offer and the selected one.
+
+    ``field``: the record's attribute that holds its currency.
+    """
     from app.models import Settings
 
     settings = Settings.get_settings()
-    current = getattr(record, "currency_code", None)
+    current = getattr(record, field, None)
     return {
         "currency_choices": currency_choices(settings, extra=(current,)),
         "current_currency": current or settings_currency(settings),
     }
 
 
-def posted_currency(form, record=None):
-    """``currency_code`` of a posted form; without a valid one the record's own, else the default currency."""
+def posted_currency(form, record=None, field="currency_code"):
+    """Currency of a posted form; without a valid one the record's own, else the default currency."""
     from app.models import Settings
 
-    current = getattr(record, "currency_code", None)
-    posted = (form.get("currency_code") or "").strip()
+    current = getattr(record, field, None)
+    posted = (form.get(field) or "").strip()
     if current and posted == current:
         return current
     return normalize_currency_code(posted) or current or settings_currency(Settings.get_settings())
