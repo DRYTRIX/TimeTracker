@@ -1,6 +1,7 @@
 {# One draft line: its fields, the line menu (VAT, discount, position) and, for an hours line, its entries #}
+{% from 'invoices/_costs_macros.html' import other_currency %}
 {% set item = line.item %}
-<div class="draft-line border-t border-border-light dark:border-border-dark p-4" id="line-{{ item.id }}" data-line-id="{{ item.id }}" data-kind="{{ line.kind }}">
+<div class="draft-line scroll-mt-24 border-t border-border-light dark:border-border-dark p-4" id="line-{{ item.id }}" data-line-id="{{ item.id }}" data-kind="{{ line.kind }}">
     <form method="POST" action="{{ url_for('invoices.draft_update_line', invoice_id=invoice.id, item_id=item.id) }}" data-line-form id="line-form-{{ item.id }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {# First submit button: Enter in a field saves the line (and never removes it) #}
@@ -27,7 +28,7 @@
                 <span class="block text-xs mt-1 text-text-muted-light dark:text-text-muted-dark" data-field="price_note">{{ line.price_note }}</span>
             </div>
             <div class="col-span-4 md:col-span-2 flex items-start justify-end gap-2">
-                <span class="font-semibold pt-2 whitespace-nowrap" data-field="amount">{{ money(item.total_amount) }} {{ invoice.currency_code }}</span>
+                <span class="font-semibold pt-2 whitespace-nowrap{% if item.id in (held_line_ids or ()) %} text-text-muted-light dark:text-text-muted-dark{% endif %}" data-field="amount">{{ money(item.total_amount) }} {{ invoice.currency_code }}</span>
                 <button type="submit" formaction="{{ url_for('invoices.draft_delete_line', invoice_id=invoice.id, item_id=item.id) }}"
                         class="px-2 py-1 border border-border-light dark:border-border-dark rounded hover:bg-background-light dark:hover:bg-background-dark"
                         title="{{ _('Remove the line') }}" aria-label="{{ _('Remove the line') }}" data-delete-line
@@ -90,6 +91,12 @@
         </div>
     </form>
 
+    {% if line.kind == 'cost' %}
+    {# Outside the closed list of costs: the line leaves these out, and they stop the invoice #}
+    {% for row in line.costs if row.other_currency %}
+    <p class="mt-2">{{ other_currency('cost', money(row.amount), row.cost.currency_code, invoice.currency_code, edit_cost_url(row.cost)) }}</p>
+    {% endfor %}
+    {% endif %}
     {% if line.kind == 'cost' %}{% include 'invoices/_draft_cost_rows.html' %}{% endif %}
 
     {% if line.entry_count %}

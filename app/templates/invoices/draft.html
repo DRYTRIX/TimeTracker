@@ -9,7 +9,7 @@
     </a>
     <button type="submit" form="notesTermsForm" formaction="{{ url_for('invoices.draft_save', invoice_id=invoice.id) }}" class="btn btn-secondary" data-save-draft
             title="{{ _('Saves what is on the page and opens the invoice; it stays a draft') }}">{{ _('Save as draft') }}</button>
-    <button type="button" class="btn btn-success" data-mark-issued
+    <button type="button" class="btn btn-success" data-mark-issued{% if currency_blockers %} disabled aria-describedby="currencyBlock"{% endif %}
             title="{{ _('The invoice is ready: lines and amounts are locked, its time entries are billed') }}">
         <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
     </button>
@@ -26,6 +26,7 @@
 {{ page_header('fas fa-file-invoice', _('Invoice %(number)s', number=invoice.invoice_number), subtitle_text=_('Draft · lines and their time entries'), actions_html=actions, breadcrumbs=[{'text': _('Invoices'), 'url': url_for('invoices.list_invoices')}, {'text': invoice.invoice_number}]) }}
 
 <div id="invoiceDraft" class="space-y-6" data-invoice-id="{{ invoice.id }}">
+    {% include 'invoices/_currency_block.html' %}
     {% if reissue_of %}
     <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-sm text-blue-900 dark:text-blue-100" id="reissueNotice">
         <i class="fas fa-redo mr-1"></i>{{ _('Reissue of') }}

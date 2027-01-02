@@ -212,7 +212,8 @@ class InvoiceCorrectionService:
         if prepaid:
             times.link_entries(draft, None, prepaid, created_by=user_id)
 
-        draft.calculate_totals()
+        # What the issued invoice billed in another currency does not count on the draft
+        InvoiceCostsService().sync_currency(draft)
         self._log_cancel(invoice, previous_status, reason, user_id, reissued_as=draft)
         self._log_reissue(draft, invoice, reason, user_id)
         db.session.flush()

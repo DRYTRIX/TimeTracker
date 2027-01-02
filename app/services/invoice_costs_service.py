@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from dateutil.relativedelta import relativedelta
+from flask_babel import gettext as _
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import joinedload
 
@@ -26,6 +27,7 @@ from app.services.invoice_time_service import (
     InvoiceTimeError,
     InvoiceTimeService,
 )
+from app.utils.invoice_currency import same_currency
 
 COSTS_BY_COST = "cost"
 COSTS_BY_CATEGORY = "category"
@@ -43,6 +45,9 @@ STATUS_PENDING = "pending"
 STATUS_NON_BILLABLE = "non_billable"
 STATUS_RECURRING = "recurring"
 STATUS_LOGGED = "logged"
+
+# Error code of an invoice that cannot be issued or sent: it has items in another currency
+CURRENCY_MISMATCH = "currency_mismatch"
 
 MONEY = Decimal("0.01")
 
@@ -105,6 +110,12 @@ class DateOutsidePeriodError(InvoiceCostsError):
         super().__init__(f"date {side} the period")
 
 
+class CurrencyMismatchError(InvoiceCostsError):
+    """An expense or a cost in another currency was to be added to the invoice."""
+
+    code = CURRENCY_MISMATCH
+
+
 def normalize_costs_layout(value) -> Optional[str]:
     value = (value or "").strip().lower() if isinstance(value, str) else None
     return value if value in COSTS_LAYOUTS else None
@@ -147,6 +158,32 @@ def category_key(cost: ProjectCost) -> Tuple:
     if cost.category_id is not None:
         return ("id", cost.category_id)
     return ("legacy", (cost.category or "").strip().lower())
+
+
+def other_currency_text(item: Dict, invoice_currency: str) -> str:
+    """One sentence on an item in another currency and what to do about it (see ``other_currency_items``)."""
+    values = {
+        "title": item["title"],
+        "amount": "%.2f" % item["amount"],
+        "currency": item["currency"],
+        "invoice": invoice_currency,
+    }
+    if item["kind"] == "expense":
+        return _(
+            'The expense "%(title)s" is %(amount)s %(currency)s, the invoice is in %(invoice)s. '
+            "Enter the expense amount in %(invoice)s or take it off the invoice.",
+            **values,
+        )
+    return _(
+        'The cost "%(title)s" is %(amount)s %(currency)s, the invoice is in %(invoice)s. '
+        "Enter the cost amount in %(invoice)s or take it off the invoice.",
+        **values,
+    )
+
+
+def costs_price(costs: Sequence[ProjectCost], currency: Optional[str]) -> Decimal:
+    """Price of a line that bills ``costs``: the sum of those in the invoice's currency."""
+    return sum((cost_amount(c) for c in costs if same_currency(c.currency_code, currency)), Decimal("0"))
 
 
 class InvoiceCostsService:
@@ -297,7 +334,7 @@ class InvoiceCostsService:
         next_position = self.times._next_position(invoice) if position is None else position
         items = []
         for description, group in self.group_costs(costs, layout):
-            amount = sum((cost_amount(c) for c in group), Decimal("0"))
+            amount = costs_price(group, invoice.currency_code)
             item = InvoiceItem(
                 invoice_id=invoice.id,
                 description=description,
@@ -353,7 +390,8 @@ class InvoiceCostsService:
     def refresh_cost_line(self, invoice: Invoice, item: InvoiceItem, removed: Decimal = Decimal("0")) -> str:
         """Bring a cost line in step with its costs after some were taken off. Returns ``updated`` or ``deleted``.
 
-        A line left without costs is deleted. Otherwise its price is the sum of its costs; on a line
+        A line left without costs is deleted. Otherwise its price is the sum of its costs in the
+        invoice's currency; on a line
         whose price or quantity was changed by hand the amount goes down by ``removed`` instead, never
         below 0: the price goes down by ``removed`` / quantity. When that is not a whole cent (3 × 50
         less 50 would be 3 × 33.33 = 99.99), a price typed by hand stays and the quantity goes down by
@@ -389,7 +427,7 @@ class InvoiceCostsService:
                 item.unit_price = max(price - step, Decimal("0")).quantize(MONEY)
         else:
             item.quantity = Decimal("1")
-            item.unit_price = sum((cost_amount(c) for c in costs), Decimal("0"))
+            item.unit_price = costs_price(costs, invoice.currency_code)
         if not item.description_edited:
             item.description = self.describe(costs, self.invoice_layout(invoice))
         item.total_amount = item.line_net
@@ -527,6 +565,7 @@ class InvoiceCostsService:
         """Bill these expenses and costs on a new draft. The caller commits."""
         expenses = list(expenses)
         costs = list(costs)
+        self._require_currency(invoice, expenses + costs)
         for expense in expenses:
             expense.mark_as_invoiced(invoice.id)
         layout = normalize_costs_layout(layout) or COSTS_BY_COST
@@ -549,6 +588,12 @@ class InvoiceCostsService:
         """
         self.times._require_draft(invoice)
         wanted_expenses = {e.id: e for e in expenses}
+        wanted_costs = {c.id: c for c in costs}
+        # What the draft already has stays when its currency changes: it is shown there and blocks issuing
+        self._require_currency(
+            invoice,
+            [r for r in (*wanted_expenses.values(), *wanted_costs.values()) if r.invoice_id != invoice.id],
+        )
         released = added = 0
         for expense in invoice.expenses.all():
             if expense.id not in wanted_expenses:
@@ -560,7 +605,6 @@ class InvoiceCostsService:
                 added += 1
 
         layout = normalize_costs_layout(layout) or self.invoice_layout(invoice)
-        wanted_costs = {c.id: c for c in costs}
         linked = {c.id for c in self.invoice_costs(invoice) if c.invoice_item_id}
         costs_changed = set(wanted_costs) != linked or layout != self.invoice_layout(invoice)
         if costs_changed:
@@ -575,8 +619,92 @@ class InvoiceCostsService:
             new_items = self.add_cost_lines(invoice, list(wanted_costs.values()), layout, position=position)
             self._shift_after(invoice, new_items, position)
         invoice.costs_layout = layout
-        invoice.calculate_totals()
+        self.sync_currency(invoice)
         return {"expenses_released": released, "expenses_added": added, "costs_rebuilt": int(costs_changed)}
+
+    # ------------------------------------------------------------------
+    # Another currency than the invoice's
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _require_currency(invoice: Invoice, records: Iterable) -> None:
+        if any(not same_currency(record.currency_code, invoice.currency_code) for record in records):
+            raise CurrencyMismatchError()
+
+    def other_currency_items(self, invoice: Invoice) -> List[Dict]:
+        """A draft's expenses and project costs in another currency, oldest first; [] for an issued invoice.
+
+        Each is ``{"kind": "expense" or "cost", "record", "title", "amount", "currency"}``.
+        """
+        if invoice is None or invoice.id is None or (invoice.status or "draft") != "draft":
+            return []
+        expenses = invoice.expenses.order_by(Expense.expense_date.asc(), Expense.id.asc()).all()
+        costs = (
+            ProjectCost.query.filter(ProjectCost.invoice_id == invoice.id)
+            .order_by(ProjectCost.cost_date.asc(), ProjectCost.id.asc())
+            .all()
+        )
+        rows = [("expense", e, e.title, expense_amount(e)) for e in expenses]
+        rows += [("cost", c, c.description, cost_amount(c)) for c in costs]
+        return [
+            {"kind": kind, "record": record, "title": title, "amount": amount, "currency": record.currency_code}
+            for kind, record, title, amount in rows
+            if not same_currency(record.currency_code, invoice.currency_code)
+        ]
+
+    def currency_refusal(self, invoice: Invoice) -> Optional[str]:
+        """Why a draft cannot be issued or sent: the expenses and costs in another currency. None: it can."""
+        items = self.other_currency_items(invoice)
+        if not items:
+            return None
+        return " ".join(
+            [
+                _("This invoice can't be issued or sent yet."),
+                *(other_currency_text(item, invoice.currency_code) for item in items),
+            ]
+        )
+
+    def sync_currency(self, invoice: Invoice) -> None:
+        """Bring a draft's cost lines and totals in step with its currency and the amounts of its costs.
+
+        Call after the invoice's currency, or an amount or currency of what it bills, changed. A line whose
+        price or quantity was typed by hand keeps them. The caller commits.
+        """
+        self.times._require_draft(invoice)
+        db.session.flush()
+        by_line = self.costs_by_line(invoice)
+        for item in self.cost_lines(invoice):
+            costs = by_line.get(item.id)
+            if not costs or item.price_edited or item.quantity_edited:
+                continue
+            price = costs_price(costs, invoice.currency_code)
+            if Decimal(str(item.unit_price or 0)) != price:
+                item.unit_price = price
+                item.total_amount = item.line_net
+        db.session.flush()
+        invoice.calculate_totals()
+
+    def record_changed(self, record) -> None:
+        """An expense or a cost was edited: the draft that bills it follows. The caller commits."""
+        invoice = db.session.get(Invoice, record.invoice_id) if record.invoice_id else None
+        if invoice is not None and invoice.status == "draft":
+            self.sync_currency(invoice)
+
+    def costs_total_in(self, invoice: Invoice, currency: Optional[str]) -> Decimal:
+        """What the draft's cost lines come to if the invoice is in ``currency``, as ``sync_currency`` leaves them."""
+        held = invoice.held_line_ids(currency)
+        by_line = self.costs_by_line(invoice)
+        total = Decimal("0")
+        for item in self.cost_lines(invoice):
+            if item.id in held:
+                continue
+            costs = by_line.get(item.id)
+            if not costs or item.price_edited or item.quantity_edited:
+                total += item.line_net
+                continue
+            price = costs_price(costs, currency)
+            discount = Decimal(str(item.discount_amount or 0)) or price * Decimal(str(item.discount_percent or 0)) / 100
+            total += price - discount
+        return total
 
     # ------------------------------------------------------------------
     # Draft page
@@ -1121,7 +1249,9 @@ __all__ = [
     "COSTS_LAYOUTS",
     "COSTS_LAYOUT_LABELS",
     "COSTS_ONE_LINE",
+    "CURRENCY_MISMATCH",
     "AlreadyRecurringError",
+    "CurrencyMismatchError",
     "CostAlreadyLoggedError",
     "CostNotOnInvoiceError",
     "DateOutsidePeriodError",
@@ -1138,4 +1268,5 @@ __all__ = [
     "expense_amount",
     "expense_statuses",
     "normalize_costs_layout",
+    "other_currency_text",
 ]

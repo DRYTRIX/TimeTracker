@@ -186,10 +186,13 @@ class InvoiceService:
 
         if include_expenses:
             from app.models import Expense
+            from app.utils.invoice_currency import same_currency
 
             uninvoiced_expenses = Expense.get_uninvoiced_expenses(project_id=project_id)
             for expense in uninvoiced_expenses:
-                expense.mark_as_invoiced(invoice.id)
+                # An expense in another currency stays unbilled: amounts are never converted
+                if same_currency(expense.currency_code, invoice.currency_code):
+                    expense.mark_as_invoiced(invoice.id)
 
         # Derive subtotal/tax/total from the persisted line items. Invoice.__init__
         # ignores subtotal/tax_amount/total_amount kwargs, so the values passed to
@@ -398,6 +401,8 @@ class InvoiceService:
         is rolled back (``rollback_on_number_error=False``: the caller rolls back its savepoint).
         ``confirm_duplicate_printed``: the printed number the person agreed to issue although the client
         already has it.
+        A draft with an expense or a project cost in another currency stays a draft (also with *force*):
+        ``error`` ``currency_mismatch``, ``message`` names them. It can still be cancelled.
         When *force* is True (e.g. full credit note cancel), skip the transition
         map but still apply side effects. Reverting a finalized invoice to
         draft/issued is never allowed, even with force.
@@ -467,6 +472,9 @@ class InvoiceService:
 
         issuing = prev == "draft" and new_status not in ("draft", "cancelled")
         if issuing:
+            refusal = self._currency_refusal(invoice)
+            if refusal:
+                return {**refusal, "previous_status": previous_status, "status": previous_status}
             if confirm_duplicate_printed:
                 billing.set_confirmed_repeat(invoice, confirm_duplicate_printed)
             # A DRAFT-… draft no series numbers any more (the module was switched off): Settings number now
@@ -549,6 +557,14 @@ class InvoiceService:
             "invoice": invoice,
         }
 
+    @staticmethod
+    def _currency_refusal(invoice: Invoice) -> Optional[Dict[str, Any]]:
+        """The failure to return when the draft has expenses or costs in another currency, else None."""
+        from app.services.invoice_costs_service import CURRENCY_MISMATCH, InvoiceCostsService
+
+        message = InvoiceCostsService().currency_refusal(invoice)
+        return {"success": False, "error": CURRENCY_MISMATCH, "message": message} if message else None
+
     def issue_before_sending(
         self, invoice: Invoice, actor_id: Optional[int] = None, confirm_duplicate_printed: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
@@ -556,10 +572,14 @@ class InvoiceService:
 
         Only for a draft its legal entity's series numbers (or one with a DRAFT- number): the email,
         Peppol and SDI then carry the real number, and a failed send leaves it issued with that number.
+        Any draft with an expense or a project cost in another currency is refused (``currency_mismatch``).
         Returns None when there is nothing to do or it worked, else the failed ``transition_status`` result.
         """
         from app.utils import billing_entities as billing
 
+        refusal = self._currency_refusal(invoice)
+        if refusal:
+            return refusal
         if not billing.number_before_sending(invoice):
             return None
         result = self.transition_status(
@@ -731,6 +751,10 @@ class InvoiceService:
         payment_reference: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Mark an invoice as paid"""
+        current = self.invoice_repo.get_by_id(invoice_id)
+        refusal = self._currency_refusal(current) if current else None
+        if refusal:
+            return refusal
         invoice = self.invoice_repo.mark_as_paid(
             invoice_id=invoice_id,
             payment_date=payment_date,
@@ -824,6 +848,10 @@ class InvoiceService:
             invoice.tax_rate = Decimal(str(kwargs["tax_rate"]))
         if "currency_code" in kwargs:
             invoice.currency_code = kwargs["currency_code"]
+            if invoice.status == "draft":
+                from app.services.invoice_costs_service import InvoiceCostsService
+
+                InvoiceCostsService().sync_currency(invoice)
         # status transitions only when explicitly allowed (e.g. cancel soft-delete)
         previous_status = invoice.status
         if "status" in kwargs and kwargs.get("_allow_status"):

@@ -15,12 +15,24 @@ from app.utils.api_responses import error_response, validation_error_response
 api_v1_invoices_bp = Blueprint("api_v1_invoices", __name__, url_prefix="/api/v1")
 
 
+def _currency_refusal_api(invoice):
+    """409 ``currency_mismatch`` when the draft has expenses or costs in another currency, else None."""
+    from app.services.invoice_costs_service import CURRENCY_MISMATCH, InvoiceCostsService
+
+    message = InvoiceCostsService().currency_refusal(invoice)
+    return error_response(message, status_code=409, error_code=CURRENCY_MISMATCH) if message else None
+
+
 def _issue_before_send_api(invoice):
     """Issue a draft numbered by its series before it is sent; None, or the 409 / error response.
 
     A printed number the client already has: 409 ``duplicate_printed_number`` with the details; send
-    again with ``confirm_duplicate_printed_number=<that printed number>`` to issue anyway.
+    again with ``confirm_duplicate_printed_number=<that printed number>`` to issue anyway. A draft with
+    an expense or a project cost in another currency: 409 ``currency_mismatch``.
     """
+    refusal = _currency_refusal_api(invoice)
+    if refusal:
+        return refusal
     from app.services import InvoiceService
 
     data = request.get_json(silent=True) or {}
@@ -696,6 +708,9 @@ def export_invoice_ubl_api(invoice_id):
     invoice, err = _load_invoice_for_api(invoice_id)
     if err:
         return err
+    refusal = _currency_refusal_api(invoice)
+    if refusal:
+        return refusal
     try:
         from app.integrations.peppol import build_peppol_ubl_invoice_xml
         from app.services.peppol_service import PeppolService
@@ -725,11 +740,15 @@ def export_invoice_xrechnung_api(invoice_id):
     if err:
         return err
     from app.models import Settings
+    from app.services.invoice_costs_service import InvoiceCostsService
     from app.utils.xrechnung import build_xrechnung_ubl_invoice_xml, validate_xrechnung_ready
 
     settings = Settings.get_settings()
     client_obj = getattr(invoice, "client", None)
     errors = validate_xrechnung_ready(invoice, settings, client_obj)
+    refusal = InvoiceCostsService().currency_refusal(invoice)
+    if refusal:
+        errors = [refusal, *errors]
     if errors:
         return jsonify({"error": "xrechnung_not_ready", "messages": errors}), 400
     try:
@@ -753,11 +772,15 @@ def export_invoice_fatturapa_api(invoice_id):
     if err:
         return err
     from app.models import Settings
+    from app.services.invoice_costs_service import InvoiceCostsService
     from app.utils.fatturapa import build_fatturapa_xml, progressivo_from_id, validate_fatturapa_ready
 
     settings = Settings.get_settings()
     client_obj = getattr(invoice, "client", None)
     errors = validate_fatturapa_ready(invoice, settings, client_obj)
+    refusal = InvoiceCostsService().currency_refusal(invoice)
+    if refusal:
+        errors = [refusal, *errors]
     if errors:
         return jsonify({"error": "fatturapa_not_ready", "messages": errors}), 400
     try:

@@ -9,6 +9,16 @@
 {% endfor %}
 {%- endmacro %}
 
-{% macro other_currency(code, invoice_currency) -%}
-<span class="block text-xs text-amber-700 dark:text-amber-300" data-warning="other-currency">{{ _('in %(code)s, the invoice is in %(invoice)s: the amount is billed as it is', code=code, invoice=invoice_currency) }}</span>
+{# An expense or a cost in another currency than the invoice's: what is wrong, what to do, and where #}
+{% macro other_currency(kind, amount, code, invoice_currency, edit_url, new_tab=False) -%}
+<span class="block text-xs text-amber-700 dark:text-amber-300" data-warning="other-currency">
+    <strong>{% if kind == 'expense' %}{{ _('The expense is %(amount)s %(code)s, the invoice is in %(invoice)s.', amount=amount, code=code, invoice=invoice_currency) }}{% else %}{{ _('The cost is %(amount)s %(code)s, the invoice is in %(invoice)s.', amount=amount, code=code, invoice=invoice_currency) }}{% endif %}</strong>
+    {% if kind == 'expense' %}{{ _('Enter the expense amount in %(invoice)s.', invoice=invoice_currency) }}{% else %}{{ _('Enter the cost amount in %(invoice)s.', invoice=invoice_currency) }}{% endif %}
+    {% if edit_url %}<a href="{{ edit_url }}" class="font-medium underline" data-edit-record{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ _('Edit expense') if kind == 'expense' else _('Edit cost') }}</a>{% endif %}
+</span>
+{%- endmacro %}
+
+{# What the total leaves out: "1 expense in RUB, 1 cost in USD" #}
+{% macro not_in_total_note(text) -%}
+{% if text %}<div class="text-sm text-amber-700 dark:text-amber-300" data-not-in-total>{{ _('Not in the total: %(items)s', items=text) }}</div>{% endif %}
 {%- endmacro %}

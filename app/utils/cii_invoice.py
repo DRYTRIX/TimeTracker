@@ -18,6 +18,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Optional, Tuple
 
+from app.utils.invoice_currency import billed_rows
+
 NS_RSM = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
 NS_RAM = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
 NS_UDT = "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"
@@ -369,7 +371,7 @@ def build_cii_invoice_xml(
 
     # Invoice items
     try:
-        for it in list(getattr(invoice, "items", []) or []):
+        for it in billed_rows(invoice, "items"):
             _it_tax = None
             if getattr(it, "tax_rate", None) is not None:
                 _it_tax = Decimal(str(it.tax_rate))
@@ -391,9 +393,7 @@ def build_cii_invoice_xml(
 
     # Expenses
     try:
-        expenses_rel = getattr(invoice, "expenses", None)
-        expenses = list(expenses_rel) if expenses_rel is not None else []
-        for ex in expenses:
+        for ex in billed_rows(invoice, "expenses"):
             desc = getattr(ex, "title", "Expense")
             if getattr(ex, "vendor", None):
                 desc = f"{desc} ({ex.vendor})"

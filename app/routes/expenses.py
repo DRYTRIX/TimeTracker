@@ -730,6 +730,7 @@ def edit_expense(expense_id):
                     flash(_("Error uploading receipt file."), "error")
 
         expense.updated_at = datetime.utcnow()
+        InvoiceCostsService().record_changed(expense)
 
         if safe_commit(db):
             flash(_("Expense updated successfully"), "success")

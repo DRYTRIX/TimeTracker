@@ -461,7 +461,7 @@ def _step_one_warning_texts(summary, currency):
             item["expenses"] = [
                 {
                     "id": e["id"],
-                    "text": "%s – %s %s" % (e["title"], "%.2f" % e["amount"], currency or ""),
+                    "text": "%s – %s %s" % (e["title"], "%.2f" % e["amount"], e["currency"]),
                 }
                 for e in w["expenses"]
             ]
@@ -473,7 +473,7 @@ def _step_one_warning_texts(summary, currency):
                 "the invoice.",
                 len(w["items"]),
             )
-            item["listed"] = ["%s – %s %s" % (i["title"], "%.2f" % i["amount"], currency or "") for i in w["items"]]
+            item["listed"] = ["%s – %s %s" % (i["title"], "%.2f" % i["amount"], i["currency"]) for i in w["items"]]
         elif kind == "short_entries":
             item["text"] = _short_entries_text(w["entries"])
         elif kind == "manual_lines":
@@ -541,6 +541,9 @@ def _step_one_parts(selection, projects, summary, remove_line_ids=()):
         "projects": projects,
         "warnings": _step_one_warning_texts(summary, selection.currency),
         "currency": selection.currency or "",
+        "not_in_total": _not_in_total_text(summary.not_in_total),
+        "edit_expense_url": _edit_expense_url,
+        "edit_cost_url": _edit_cost_url,
         "hours_label": _hours_label,
         "prepaid_month": lambda month: _prepaid_months_text([month]),
     }
@@ -552,6 +555,74 @@ def _step_one_parts(selection, projects, summary, remove_line_ids=()):
         "warnings": render_template("invoices/_step1_warnings.html", **context),
         "summary": render_template("invoices/_step1_summary.html", **context),
     }
+
+
+def _not_in_total_text(items):
+    """ "1 expense in RUB, 1 cost in USD": what an invoice leaves out of its total. ``items``: (kind, code)."""
+    from flask_babel import ngettext
+
+    parts = []
+    for kind, code in sorted(set(items), key=lambda item: (item[0] != "expense", item[1])):
+        count = items.count((kind, code))
+        if kind == "expense":
+            parts.append(ngettext("%(num)d expense in %(code)s", "%(num)d expenses in %(code)s", count, code=code))
+        else:
+            parts.append(ngettext("%(num)d cost in %(code)s", "%(num)d costs in %(code)s", count, code=code))
+    return ", ".join(parts)
+
+
+def _edit_expense_url(expense):
+    """Where the user corrects the amount of an expense, or None when they may not edit it."""
+    if current_user.is_admin or (
+        expense.user_id == current_user.id and expense.status not in ("approved", "reimbursed")
+    ):
+        return url_for("expenses.edit_expense", expense_id=expense.id)
+    return None
+
+
+def _edit_cost_url(cost):
+    """Where the user corrects the amount of a project cost, or None when they may not edit it."""
+    if current_user.is_admin or cost.user_id == current_user.id:
+        return url_for("projects.edit_cost", project_id=cost.project_id, cost_id=cost.id)
+    return None
+
+
+def _flash_other_currency(extra, currency):
+    """Save was sent with expenses or costs ticked that are in another currency: say which."""
+    for record in extra.refused:
+        title = record.title if isinstance(record, Expense) else record.description
+        flash(
+            _(
+                '"%(title)s" is in %(code)s and the invoice is in %(currency)s, so it is not ticked any more. '
+                "Check the total and save again.",
+                title=title,
+                code=record.currency_code,
+                currency=currency,
+            ),
+            "error",
+        )
+
+
+def _settle_currency(invoice):
+    """A draft with items in another currency opens with totals that leave them out.
+
+    Drafts made before that rule still count them, so their totals are brought up to date here.
+    """
+    from app.services.invoice_costs_service import InvoiceCostsService
+
+    service = InvoiceCostsService()
+    if service.other_currency_items(invoice):
+        service.sync_currency(invoice)
+        if db.session.dirty:
+            safe_commit("settle_invoice_currency", {"invoice_id": invoice.id})
+
+
+def _currency_refusal_response(invoice):
+    """409 when the draft has expenses or costs in another currency and so cannot be sent, else None."""
+    from app.services.invoice_costs_service import CURRENCY_MISMATCH, InvoiceCostsService
+
+    message = InvoiceCostsService().currency_refusal(invoice)
+    return (jsonify({"error": message, "error_code": CURRENCY_MISMATCH}), 409) if message else None
 
 
 def _can_approve_invoice_expenses():
@@ -812,6 +883,10 @@ def new_invoice():
     # A request without the field (not the page's form) gets the client's currency, as before
     currency_code = currency_code or default_currency_for_client(client.id, settings)
     selection.currency = currency_code
+    extra = service.expenses_and_costs(selection)
+    if extra.refused:
+        _flash_other_currency(extra, currency_code)
+        return _render_step_one(form=form, selection=selection, status=409)
     _t0 = time.monotonic()
 
     billing_entity = payment_account = None
@@ -877,7 +952,6 @@ def new_invoice():
         billing.number_new_draft(invoice, set_now)
         billing.apply_printed_from_form(invoice, form)
 
-    extra = service.expenses_and_costs(selection)
     db.session.add(invoice)
     try:
         db.session.flush()
@@ -990,6 +1064,9 @@ def edit_step_one(invoice_id):
     before = service.draft_selection(invoice)
     # Expenses and costs to bill after Save, decided before the draft changes
     extra = service.expenses_and_costs(selection)
+    if extra.refused:
+        _flash_other_currency(extra, selection.currency)
+        return _render_step_one(invoice, selection=selection, form=form, status=409)
 
     # The number may change on a draft; another invoice's number is refused. {YYYY} and {MM} are
     # the month the invoice bills and {DD} its issue day, as for a new invoice
@@ -1233,6 +1310,7 @@ def view_invoice(invoice_id):
     # Track invoice previewed
     track_invoice_previewed(current_user.id, {"invoice_id": invoice.id, "invoice_number": invoice.invoice_number})
 
+    _settle_currency(invoice)
     # A draft opens on its lines and their time entries; ?view=full shows the full page (email, Peppol, …)
     if invoice.status == "draft" and request.args.get("view") != "full":
         return render_template("invoices/draft.html", **_draft_page_context(invoice))
@@ -1373,6 +1451,7 @@ def view_invoice(invoice_id):
         invoice=invoice,
         email_templates=email_templates,
         email_history=email_history,
+        **_other_currency_context(invoice),
         peppol_history=peppol_history,
         peppol_enabled=peppol_enabled_flag,
         peppol_recipient_ready=peppol_recipient_ready,
@@ -1604,6 +1683,7 @@ def edit_invoice(invoice_id):
         if request.method == "POST":
             flash(_("Edit the draft on its page"), "info")
             return redirect(url_for("invoices.view_invoice", invoice_id=invoice.id))
+        _settle_currency(invoice)
         return render_template("invoices/draft.html", **_draft_page_context(invoice))
 
     if request.method == "POST":
@@ -1739,6 +1819,8 @@ def update_invoice_status(invoice_id):
     )
     if result.get("number_error") is not None:
         return _number_error_response(result["number_error"], db.session.get(Invoice, invoice_id))
+    if result.get("error") == "currency_mismatch":
+        return jsonify({"error": result["error"], "message": result["message"]}), 409
     if not result.get("success"):
         err = result.get("error") or "invalid_status_transition"
         # Stable client messages only — never echo service/exception text
@@ -1976,6 +2058,7 @@ def bulk_update_status():
     skipped_count = 0
     not_allowed_count = 0
     has_payments_count = 0
+    other_currency = []  # numbers of drafts with an expense or a cost in another currency
     not_issued = []  # "ACME-20 (draft 812): No. 13 is already used for this client"
 
     for invoice_id_str in invoice_ids:
@@ -2010,6 +2093,8 @@ def bulk_update_status():
             if not result.get("success"):
                 if result.get("error") == "has_payments":
                     has_payments_count += 1
+                elif result.get("error") == "currency_mismatch":
+                    other_currency.append(db.session.get(Invoice, invoice_id).invoice_number)
                 else:
                     not_allowed_count += 1
                 continue
@@ -2041,6 +2126,18 @@ def bulk_update_status():
                 status=new_status,
             ),
             "success",
+        )
+
+    if other_currency:
+        flash(
+            ngettext(
+                "%(numbers)s stays a draft: it has expenses or project costs in another currency. Open it to see them.",
+                "%(numbers)s stay drafts: they have expenses or project costs in another currency. "
+                "Open them to see which.",
+                len(other_currency),
+                numbers=", ".join(other_currency),
+            ),
+            "error",
         )
 
     if skipped_count > 0:
@@ -2169,6 +2266,9 @@ def export_invoice_csv(invoice_id):
         flash(_("You do not have permission to export this invoice"), "error")
         return redirect(url_for("invoices.list_invoices"))
 
+    from app.utils.invoice_currency import billed_rows
+
+    _settle_currency(invoice)
     # Create CSV output
     output = io.StringIO()
     writer = csv_writer(output)
@@ -2183,11 +2283,11 @@ def export_invoice_csv(invoice_id):
 
     # Write items
     writer.writerow(["Description", "Quantity (Hours)", "Unit Price", "Total Amount"])
-    for item in invoice.items:
+    for item in billed_rows(invoice, "items"):
         writer.writerow([item.description, float(item.quantity), float(item.unit_price), float(item.total_amount)])
 
     # Write expenses
-    for expense in invoice.expenses:
+    for expense in billed_rows(invoice, "expenses"):
         writer.writerow(
             [f"{expense.title} ({expense.category})", 1, float(expense.total_amount), float(expense.total_amount)]
         )
@@ -2221,6 +2321,12 @@ def export_invoice_ubl(invoice_id):
         return safe_redirect(
             request.referrer, allow_absolute_same_host=True, fallback=url_for("invoices.list_invoices")
         )
+    from app.services.invoice_costs_service import InvoiceCostsService
+
+    refusal = InvoiceCostsService().currency_refusal(invoice)
+    if refusal:
+        flash(refusal, "error")
+        return redirect(url_for("invoices.view_invoice", invoice_id=invoice_id))
     try:
         from app.integrations.peppol import build_peppol_ubl_invoice_xml
         from app.services.peppol_service import PeppolService
@@ -2249,6 +2355,7 @@ def export_invoice_ubl(invoice_id):
 def export_invoice_xrechnung(invoice_id):
     """Export invoice as XRechnung 3.0 UBL XML (CIUS-DE)."""
     from app.models import Settings
+    from app.services.invoice_costs_service import InvoiceCostsService
     from app.utils.xrechnung import build_xrechnung_ubl_invoice_xml, validate_xrechnung_ready
 
     invoice = Invoice.query.get_or_404(invoice_id)
@@ -2261,6 +2368,9 @@ def export_invoice_xrechnung(invoice_id):
     settings = Settings.get_settings()
     client = getattr(invoice, "client", None)
     errors = validate_xrechnung_ready(invoice, settings, client)
+    refusal = InvoiceCostsService().currency_refusal(invoice)
+    if refusal:
+        errors = [refusal, *errors]
     if errors:
         return Response(
             json.dumps({"error": "xrechnung_not_ready", "messages": errors}), status=400, mimetype="application/json"
@@ -2285,6 +2395,7 @@ def export_invoice_xrechnung(invoice_id):
 def export_invoice_fatturapa(invoice_id):
     """Export invoice as FatturaPA 1.2 XML (FPR12 / FPA12)."""
     from app.models import Settings
+    from app.services.invoice_costs_service import InvoiceCostsService
     from app.utils.fatturapa import build_fatturapa_xml, progressivo_from_id, validate_fatturapa_ready
 
     invoice = Invoice.query.get_or_404(invoice_id)
@@ -2297,6 +2408,9 @@ def export_invoice_fatturapa(invoice_id):
     settings = Settings.get_settings()
     client = getattr(invoice, "client", None)
     errors = validate_fatturapa_ready(invoice, settings, client)
+    refusal = InvoiceCostsService().currency_refusal(invoice)
+    if refusal:
+        errors = [refusal, *errors]
     if errors:
         return Response(
             json.dumps({"error": "fatturapa_not_ready", "messages": errors}), status=400, mimetype="application/json"
@@ -2366,6 +2480,8 @@ def export_invoice_pdf(invoice_id):
         return safe_redirect(
             request.referrer, allow_absolute_same_host=True, fallback=url_for("invoices.list_invoices")
         )
+
+    _settle_currency(invoice)
 
     # Get page size from query parameter, default to A4
     page_size_raw = request.args.get("size", "A4")
@@ -2676,6 +2792,8 @@ def send_invoice_email_route(invoice_id):
         )
         if failed and failed.get("number_error") is not None:
             return _number_error_response(failed["number_error"], db.session.get(Invoice, invoice_id))
+        if failed and failed.get("error") == "currency_mismatch":
+            return jsonify({"error": failed["message"], "error_code": failed["error"]}), 409
         if failed:
             return client_error_response("Failed to send invoice email", 500)
         issued_here = invoice.status == "issued"
@@ -2733,6 +2851,9 @@ def send_invoice_peppol_route(invoice_id):
     # Check access permissions
     if not current_user.is_admin and invoice.created_by != current_user.id:
         return jsonify({"error": "Permission denied"}), 403
+    refusal = _currency_refusal_response(invoice)
+    if refusal is not None:
+        return refusal
 
     try:
         from app.services import PeppolService
@@ -2769,6 +2890,9 @@ def send_invoice_sdi_route(invoice_id):
         and request.form.get("resend") != "true"
     ):
         return jsonify({"error": "Invoice was already sent via SDI", "error_code": "sdi_already_sent"}), 409
+    refusal = _currency_refusal_response(invoice)
+    if refusal is not None:
+        return refusal
 
     try:
         from app.services import SdiService
@@ -2843,6 +2967,10 @@ def resend_invoice_email(invoice_id, email_id):
     # Verify the email belongs to this invoice
     if original_email.invoice_id != invoice_id:
         return jsonify({"error": "Email record does not belong to this invoice"}), 400
+
+    refusal = _currency_refusal_response(invoice)
+    if refusal is not None:
+        return refusal
 
     # Get recipient email from request or use original
     recipient_email = (
@@ -3509,6 +3637,29 @@ def _draft_page_context(invoice):
     }
 
 
+def _other_currency_context(invoice):
+    """A draft's items in another currency: why it cannot be issued, and what its total leaves out."""
+    from app.services.invoice_costs_service import InvoiceCostsService, other_currency_text
+
+    items = InvoiceCostsService().other_currency_items(invoice)
+    blockers = []
+    for item in items:
+        record = item["record"]
+        if item["kind"] == "expense":
+            anchor = f"expense-{record.id}"
+        else:
+            anchor = f"line-{record.invoice_item_id}" if record.invoice_item_id else "oldCosts"
+        blockers.append({**item, "text": other_currency_text(item, invoice.currency_code), "anchor": anchor})
+    # A cost no line bills (a draft made before cost lines) was never a part of the total by itself
+    counted = [(i["kind"], i["currency"]) for i in items if i["kind"] == "expense" or i["record"].invoice_item_id]
+    return {
+        "currency_blockers": blockers,
+        "not_in_total": _not_in_total_text(counted),
+        "edit_expense_url": _edit_expense_url,
+        "edit_cost_url": _edit_cost_url,
+    }
+
+
 def _expense_category_label(category, directory):
     """The name an expense's category shows: the directory category it matches by code or name, ignoring
     case, else the category as stored, title-cased."""
@@ -3531,6 +3682,7 @@ def _draft_costs_context(invoice, cost_rows):
         expense_amount,
         expense_statuses,
     )
+    from app.utils.invoice_currency import same_currency
 
     service = InvoiceCostsService()
     currency = invoice.currency_code
@@ -3548,10 +3700,11 @@ def _draft_costs_context(invoice, cost_rows):
                 "category": _expense_category_label(expense.category, category_directory),
                 "amount": expense_amount(expense),
                 "statuses": expense_statuses(expense),
-                "other_currency": expense.currency_code != currency,
+                "other_currency": not same_currency(expense.currency_code, currency),
             }
         )
     by_line = service.costs_by_line(invoice)
+    held = invoice.held_line_ids()
     cost_lines = []
     for row in cost_rows:
         item = row["item"]
@@ -3560,7 +3713,7 @@ def _draft_costs_context(invoice, cost_rows):
                 "cost": cost,
                 "amount": cost_amount(cost),
                 "statuses": cost_statuses(cost),
-                "other_currency": cost.currency_code != currency,
+                "other_currency": not same_currency(cost.currency_code, currency),
             }
             for cost in by_line.get(item.id, [])
         ]
@@ -3611,9 +3764,14 @@ def _draft_costs_context(invoice, cost_rows):
         "missing_bills": missing_bills,
         "expense_rows": expense_rows,
         "expenses": [row["expense"] for row in expense_rows],
-        "expenses_total": sum((row["amount"] for row in expense_rows), Decimal("0")),
+        "expenses_total": sum((row["amount"] for row in expense_rows if not row["other_currency"]), Decimal("0")),
         "cost_lines": cost_lines,
-        "costs_total": sum((Decimal(str(line["item"].total_amount or 0)) for line in cost_lines), Decimal("0")),
+        "costs_total": sum(
+            (Decimal(str(line["item"].total_amount or 0)) for line in cost_lines if line["item"].id not in held),
+            Decimal("0"),
+        ),
+        "held_line_ids": held,
+        **_other_currency_context(invoice),
         "costs_layout": service.invoice_layout(invoice),
         "costs_layouts": list(COSTS_LAYOUT_LABELS.items()),
         "edited_cost_lines": service.edited_cost_lines(invoice),

@@ -21,6 +21,24 @@ def normalize_currency_code(value):
     return code if _CODE.match(code) else None
 
 
+def same_currency(first, second):
+    """Whether two stored codes name one currency. A record without a code counts as the same one."""
+    first, second = ((code or "").strip().upper() for code in (first, second))
+    return not first or not second or first == second
+
+
+def billed_rows(invoice, name):
+    """``items`` or ``expenses`` the invoice's PDF and CSV print: on a draft without those in another currency.
+
+    ``invoice`` may be a stand-in with plain lists (a template preview).
+    """
+    billed = getattr(type(invoice), f"billed_{name}", None)
+    if billed is not None:
+        return billed(invoice)
+    rows = getattr(invoice, name, None)
+    return list(rows.all() if hasattr(rows, "all") else rows or [])
+
+
 def settings_currency(settings):
     return normalize_currency_code(getattr(settings, "currency", None)) or "USD"
 

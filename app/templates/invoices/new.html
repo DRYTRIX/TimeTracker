@@ -585,6 +585,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }).catch(function () { btn.disabled = false; });
     });
 
+    // An expense or a cost opened to enter its amount in the invoice's currency: shown anew on return
+    var editing = false;
+    form.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-edit-record]')) editing = true;
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden || !editing) return;
+        editing = false;
+        refresh();
+    });
+
     function body() {
         var b = {
             client_id: clientId(),

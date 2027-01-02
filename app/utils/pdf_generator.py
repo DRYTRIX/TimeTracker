@@ -28,6 +28,7 @@ from flask_babel import gettext as _
 
 from app import db
 from app.models import InvoicePDFTemplate, QuotePDFTemplate, Settings
+from app.utils.invoice_currency import billed_rows
 from app.utils.invoice_numbering import pdf_display_number
 
 try:
@@ -655,10 +656,7 @@ class InvoicePDFGenerator:
 
         # Convert relationships to lists
         try:
-            if hasattr(self.invoice.items, "all"):
-                invoice_wrapper.items = self.invoice.items.all()
-            else:
-                invoice_wrapper.items = list(self.invoice.items) if self.invoice.items else []
+            invoice_wrapper.items = billed_rows(self.invoice, "items")
         except Exception:
             invoice_wrapper.items = []
 
@@ -671,12 +669,7 @@ class InvoicePDFGenerator:
             invoice_wrapper.extra_goods = []
 
         try:
-            if hasattr(self.invoice, "expenses") and hasattr(self.invoice.expenses, "all"):
-                invoice_wrapper.expenses = self.invoice.expenses.all()
-            else:
-                invoice_wrapper.expenses = (
-                    list(self.invoice.expenses) if hasattr(self.invoice, "expenses") and self.invoice.expenses else []
-                )
+            invoice_wrapper.expenses = billed_rows(self.invoice, "expenses")
         except Exception:
             invoice_wrapper.expenses = []
 
@@ -964,12 +957,7 @@ class InvoicePDFGenerator:
         # Convert lazy='dynamic' relationships to lists for template rendering
         # This ensures {% for item in invoice.items %} works correctly
         try:
-            if hasattr(self.invoice.items, "all"):
-                # It's a SQLAlchemy Query object - need to call .all()
-                invoice_items = self.invoice.items.all()
-            else:
-                # Already a list or other iterable
-                invoice_items = list(self.invoice.items) if self.invoice.items else []
+            invoice_items = billed_rows(self.invoice, "items")
         except Exception:
             invoice_items = []
 
@@ -1001,10 +989,7 @@ class InvoicePDFGenerator:
 
         # Convert expenses from Query to list
         try:
-            if hasattr(self.invoice, "expenses") and hasattr(self.invoice.expenses, "all"):
-                invoice_expenses = self.invoice.expenses.all()
-            else:
-                invoice_expenses = list(self.invoice.expenses) if self.invoice.expenses else []
+            invoice_expenses = billed_rows(self.invoice, "expenses")
         except Exception:
             invoice_expenses = []
         invoice_data.expenses = invoice_expenses
@@ -1311,7 +1296,7 @@ class InvoicePDFGenerator:
         rows = []
 
         # Add regular invoice items
-        for item in self.invoice.items:
+        for item in billed_rows(self.invoice, "items"):
             row = f"""
             <tr>
                 <td>

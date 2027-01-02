@@ -1895,6 +1895,7 @@ def edit_cost(project_id, cost_id):
         cost.notes = notes
         cost.currency_code = currency_code
         cost.updated_at = datetime.utcnow()
+        InvoiceCostsService().record_changed(cost)
 
         if not safe_commit("edit_project_cost", {"cost_id": cost_id}):
             flash(_("Could not update cost due to a database error. Please check server logs."), "error")

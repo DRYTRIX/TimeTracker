@@ -42,7 +42,7 @@ Expenses are added on the **new-invoice step 1** and on the draft page (Expenses
 2. Choose the client, period, and projects
 3. Under Hours, review **expenses and project costs** for the period (all billable ones ticked by default)
 4. Pending approval shows **Approve** in the row when you may approve; rejected expenses are not listed; non-billable expenses are listed but unticked (ticking bills them without changing the flag)
-5. An expense or cost in another currency than the invoice shows a warning and is billed as-is
+5. An expense or cost in another currency than the invoice cannot be ticked and is left out of the total: amounts are never converted. Use **Edit expense** in its row to enter the amount in the invoice currency (the original amount can go in the notes)
 6. **Create draft** (or save step 1) bills the ticked expenses and costs with the hours
 
 On the draft, the **Expenses** block supports View / Add / Replace receipt, × to remove, and **+ Log an expense** (approved immediately when logged by someone who may approve). **Before you issue** lists expenses still waiting for approval.
@@ -203,9 +203,13 @@ A: On step 1, set **Show hours as** to **one line per entry** (or another layout
 
 A: Make sure you've saved the invoice after adding the expense. The totals are recalculated when you save.
 
+**Q: Why can't I issue or send a draft?**
+
+A: It has an expense or a project cost in another currency. This happens when the invoice currency changes after the expense was added. The draft names each one at the top and leaves it out of the total. Enter its amount in the invoice currency, or take it off the invoice. Invoices that are already issued do not change.
+
 **Q: Can I edit expense details from the invoice?**
 
-A: No, expense details are read-only when viewing them on an invoice. You must edit the expense directly from the Expenses section.
+A: No, expense details are read-only when viewing them on an invoice. You must edit the expense directly from the Expenses section. A draft that bills the expense takes the new amount at once.
 
 **Q: What happens if I delete an invoice with expenses?**
 
@@ -216,7 +220,6 @@ A: The expenses are automatically unlinked and become available for other invoic
 Potential future improvements to the expense feature:
 
 - Bulk expense import
-- Richer multi-currency conversion when expense currency differs from the invoice
 - Expense templates
 - Automated expense categorization
 - Integration with accounting systems
