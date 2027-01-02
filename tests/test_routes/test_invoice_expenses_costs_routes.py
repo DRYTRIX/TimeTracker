@@ -2007,3 +2007,10 @@ def test_the_api_switches_the_currency_and_corrects_a_cost(client, user, setup):
     change = {"amount": 55, "currency_code": "USD"}
     client.put(f"/api/v1/expenses/{setup['expenses']['train'].id}", json=change, headers=headers)
     assert Decimal(_reload(invoice).subtotal) == Decimal("355")
+
+
+def test_editing_an_expense_does_not_fill_its_empty_fields_with_none(client, user, setup):
+    """The edit form of an expense without a description showed "None", saved it and printed it on the invoice."""
+    _login(client, user)
+    page = client.get(f"/expenses/{setup['expenses']['train'].id}/edit").get_data(as_text=True)
+    assert 'value="None"' not in page and ">None</textarea>" not in page
