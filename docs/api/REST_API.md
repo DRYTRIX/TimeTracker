@@ -1284,7 +1284,7 @@ Scopes: `read:invoices` / `write:invoices` (see [API_TOKEN_SCOPES.md](API_TOKEN_
 | `GET` | `/invoices` | `read:invoices` | List (paginated; optional `status`); includes `currency_code` |
 | `GET` | `/invoices/{id}` | `read:invoices` | Detail with line items and payments; includes `currency_code` |
 | `POST` | `/invoices` | `write:invoices` | Create draft |
-| `PUT`/`PATCH` | `/invoices/{id}` | `write:invoices` | Update draft fields |
+| `PUT`/`PATCH` | `/invoices/{id}` | `write:invoices` | Update draft fields; **409** `has_payments` when `currency_code` changes on an invoice with a payment |
 | `PUT` | `/invoices/{id}/items` | `write:invoices` | Replace draft line items (rows may include line `id`) |
 | `POST` | `/invoices/from-time-entries` | `write:invoices` | Create draft from time entries; optional `hours_layout`, `line_template` |
 | `POST` | `/invoices/{id}/generate-from-time` | `write:invoices` | Add/rebuild hours on a draft; optional `hours_layout`, `line_template`, `replace_existing` |
@@ -1296,6 +1296,8 @@ Scopes: `read:invoices` / `write:invoices` (see [API_TOKEN_SCOPES.md](API_TOKEN_
 | `POST` | `/invoices/{id}/send-email` | `write:invoices` | Body: optional `recipient_email` / `recipient`, `subject`, `custom_message` |
 | `POST` | `/invoices/{id}/send-peppol` | `write:invoices` | Send via Peppol access point |
 | `POST` | `/invoices/{id}/send-sdi` | `write:invoices` | Send via SDI (FatturaPA) |
+
+A draft with an expense or a project cost in another currency is not sent: the three `send-*` calls and `/ubl` return **409** `currency_mismatch`, and the message names each one. `/xrechnung` and `/fatturapa` return **400** with the same text in `messages`.
 
 **Hours layouts** (`hours_layout`): per-entry, by task, by person, by task+person, one line per project, or `none` (do not add hours). Unknown layout → `400`. Responses may include `warnings` (e.g. zero rate).
 

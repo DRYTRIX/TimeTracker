@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 
 {% block title %}{% if recurring %}{{ _('Edit Recurring Cost') }}{% else %}{{ _('Add Recurring Cost') }}{% endif %} · {{ project.name }} - {{ app_name }}{% endblock %}
 
@@ -40,9 +41,7 @@
                 <div>
                     <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
                     <select id="currency_code" name="currency_code" class="form-input">
-                        {% for code in ['EUR', 'USD', 'GBP', 'CHF'] %}
-                        <option value="{{ code }}" {% if (recurring and recurring.currency_code == code) or (not recurring and code == 'EUR') %}selected{% endif %}>{{ code }}</option>
-                        {% endfor %}
+                        {{ currency_options(currency_choices, current_currency) }}
                     </select>
                 </div>
                 <div class="flex items-end">

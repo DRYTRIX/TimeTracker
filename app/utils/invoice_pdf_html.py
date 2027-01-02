@@ -29,6 +29,8 @@ from jinja2 import StrictUndefined, TemplateSyntaxError, Undefined, UndefinedErr
 from jinja2.sandbox import SandboxedEnvironment, SecurityError
 from markupsafe import Markup, escape
 
+from app.utils.invoice_currency import billed_rows
+
 DEFAULT_DATE_FORMAT = "%d/%m/%Y"
 MAX_TEMPLATE_BYTES = 512 * 1024
 MAX_DATA_URI_BYTES = 1024 * 1024
@@ -169,7 +171,7 @@ def _line_items(invoice) -> List[SimpleNamespace]:
 
     rows: List[SimpleNamespace] = []
 
-    items = _as_list(getattr(invoice, "items", None))
+    items = billed_rows(invoice, "items")
     items.sort(key=lambda i: (getattr(i, "position", 0) or 0, getattr(i, "id", 0) or 0))
     for item in items:
         kind = getattr(item, "kind", None) or "manual"
@@ -199,7 +201,7 @@ def _line_items(invoice) -> List[SimpleNamespace]:
             )
         )
 
-    for expense in _as_list(getattr(invoice, "expenses", None)):
+    for expense in billed_rows(invoice, "expenses"):
         parts = [getattr(expense, "title", "") or ""]
         if getattr(expense, "description", None):
             parts.append(str(expense.description))

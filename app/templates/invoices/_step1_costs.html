@@ -15,13 +15,13 @@
                 {% for c in summary.costs %}
                 <tr class="border-t border-border-light dark:border-border-dark align-top" data-cost-id="{{ c.id }}">
                     <td class="p-1">
-                        <input type="hidden" name="cost_seen" value="{{ c.id }}">
-                        <input type="checkbox" class="js-cost" name="cost_ids" value="{{ c.id }}" aria-label="{{ _('Bill %(title)s', title=c.description) }}"{% if c.checked %} checked{% endif %}>
+                        {% if not c.locked or c.unticked %}<input type="hidden" name="cost_seen" value="{{ c.id }}">{% endif %}
+                        <input type="checkbox" class="js-cost" name="cost_ids" value="{{ c.id }}" aria-label="{{ _('Bill %(title)s', title=c.description) }}"{% if c.checked %} checked{% endif %}{% if c.locked %} disabled{% endif %}>
                     </td>
                     <td class="p-1 whitespace-nowrap">{{ c.date|format_date }}</td>
-                    <td class="p-1">{{ c.description }}</td>
+                    <td class="p-1">{{ c.description }}{% if c.other_currency %}{{ other_currency('cost', "%.2f"|format(c.amount), c.currency, currency, edit_cost_url(c.record), new_tab=True) }}{% endif %}</td>
                     <td class="p-1">{{ c.category or '' }}</td>
-                    <td class="p-1 text-right whitespace-nowrap">{{ "%.2f"|format(c.amount) }} {{ c.currency }}{% if c.other_currency %}{{ other_currency(c.currency, currency) }}{% endif %}</td>
+                    <td class="p-1 text-right whitespace-nowrap{% if c.other_currency %} text-text-muted-light dark:text-text-muted-dark{% endif %}">{{ "%.2f"|format(c.amount) }} {{ c.currency }}</td>
                     <td class="p-1">{{ status_badges(c.statuses) }}</td>
                 </tr>
                 {% endfor %}

@@ -1,4 +1,5 @@
 {# Invoice total: number, From, period, tiles, Notes and Terms, Preview PDF and Mark as issued; money on the right #}
+{% from 'invoices/_costs_macros.html' import not_in_total_note %}
 <section id="total" class="bg-card-light dark:bg-card-dark p-6 rounded-xl border border-border-light dark:border-border-dark shadow-sm">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div class="space-y-4">
@@ -38,7 +39,7 @@
                 <a href="{{ url_for('invoices.export_invoice_pdf', invoice_id=invoice.id) }}" target="_blank" rel="noopener" class="btn btn-secondary" id="previewPdf">{{ _('Preview PDF') }}</a>
                 <button type="submit" form="notesTermsForm" formaction="{{ url_for('invoices.draft_save', invoice_id=invoice.id) }}" class="btn btn-secondary" data-save-draft id="saveDraftButton"
                         title="{{ _('Saves what is on the page and opens the invoice; it stays a draft') }}">{{ _('Save as draft') }}</button>
-                <button type="button" class="btn btn-success" data-mark-issued id="markIssuedButton">
+                <button type="button" class="btn btn-success" data-mark-issued id="markIssuedButton"{% if currency_blockers %} disabled aria-describedby="currencyBlock"{% endif %}>
                     <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
                 </button>
             </div>
@@ -83,6 +84,7 @@
                 <span class="font-semibold">{{ _('Amount Due') }}</span>
                 <span class="text-2xl font-bold" id="draftAmountDue" data-live>{{ money(invoice.total_amount) }} {{ invoice.currency_code }}</span>
             </div>
+            <div class="mt-2 text-right">{{ not_in_total_note(not_in_total) }}</div>
         </div>
     </div>
 </section>

@@ -4,7 +4,7 @@
     <div class="bg-card-light dark:bg-card-dark rounded-xl border border-border-light dark:border-border-dark shadow-sm">
         {% if old_costs %}
         <form method="POST" action="{{ url_for('invoices.draft_link_costs', invoice_id=invoice.id) }}" id="oldCosts"
-              class="p-4 text-sm bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 rounded-t-xl space-y-3" data-draft-form data-once>
+              class="scroll-mt-24 p-4 text-sm bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 rounded-t-xl space-y-3" data-draft-form data-once>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <p class="text-amber-900 dark:text-amber-100">{{ ngettext('%(num)d project cost (%(amount)s) is on this invoice but not linked to a line: a draft made before cost lines existed. Pick the line that bills it, or take it off the invoice.', '%(num)d project costs (%(amount)s) are on this invoice but not linked to a line: a draft made before cost lines existed. Pick the line that bills each, or take it off the invoice.', old_costs|length, amount=money(old_costs_total) ~ ' ' ~ invoice.currency_code) }}</p>
             {% for row in old_costs %}

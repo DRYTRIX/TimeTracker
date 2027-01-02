@@ -17,14 +17,14 @@
                 {% for e in summary.expenses %}
                 <tr class="border-t border-border-light dark:border-border-dark align-top" data-expense-id="{{ e.id }}">
                     <td class="p-1">
-                        <input type="hidden" name="expense_seen" value="{{ e.id }}">
-                        <input type="checkbox" class="js-expense" name="expense_ids" value="{{ e.id }}" aria-label="{{ _('Bill %(title)s', title=e.title) }}"{% if e.checked %} checked{% endif %}>
+                        {% if not e.locked or e.unticked %}<input type="hidden" name="expense_seen" value="{{ e.id }}">{% endif %}
+                        <input type="checkbox" class="js-expense" name="expense_ids" value="{{ e.id }}" aria-label="{{ _('Bill %(title)s', title=e.title) }}"{% if e.checked %} checked{% endif %}{% if e.locked %} disabled{% endif %}>
                     </td>
                     <td class="p-1 whitespace-nowrap">{{ e.date|format_date }}</td>
-                    <td class="p-1">{{ e.title }}{% if e.project %} <span class="text-text-muted-light dark:text-text-muted-dark">· {{ e.project }}</span>{% endif %}</td>
+                    <td class="p-1">{{ e.title }}{% if e.project %} <span class="text-text-muted-light dark:text-text-muted-dark">· {{ e.project }}</span>{% endif %}{% if e.other_currency %}{{ other_currency('expense', "%.2f"|format(e.amount), e.currency, currency, edit_expense_url(e.record), new_tab=True) }}{% endif %}</td>
                     <td class="p-1">{{ e.category }}</td>
                     <td class="p-1">{{ e.person }}</td>
-                    <td class="p-1 text-right whitespace-nowrap">{{ "%.2f"|format(e.amount) }} {{ e.currency }}{% if e.other_currency %}{{ other_currency(e.currency, currency) }}{% endif %}</td>
+                    <td class="p-1 text-right whitespace-nowrap{% if e.other_currency %} text-text-muted-light dark:text-text-muted-dark{% endif %}">{{ "%.2f"|format(e.amount) }} {{ e.currency }}</td>
                     <td class="p-1">
                         {{ status_badges(e.statuses) }}
                         {% if 'pending' in e.statuses and can_approve %}<button type="button" class="ml-1 text-xs font-medium underline" data-approve-expense="{{ e.id }}">{{ _('Approve') }}</button>{% endif %}

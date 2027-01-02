@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'components/ui.html' import page_header %}
+{% from 'components/currency_select.html' import currency_options %}
 
 {% block content %}
 {% if invoice %}
@@ -56,13 +57,17 @@
                 {% endif %}
             </div>
             <div class="min-w-0">
-                <label for="currency_code" class="form-label">{{ _('Currency') }}</label>
-                {% set current_currency = values.currency_code or (invoice.currency_code if invoice else (client_currencies.get(client.id|string, default_currency) if client else default_currency)) %}
-                <select name="currency_code" id="currency_code" class="form-input text-base min-h-[44px]" data-default-currency="{{ default_currency }}">
-                    {% for code in currency_choices %}
-                    <option value="{{ code }}"{% if code == current_currency %} selected{% endif %}>{{ code }}</option>
-                    {% endfor %}
+                <label for="currency_code" class="form-label">{{ _('Currency') }}{% if not invoice %} *{% endif %}</label>
+                <select name="currency_code" id="currency_code" class="form-input text-base min-h-[44px]{% if currency_error %} border-red-500{% endif %}"{% if not invoice %} required aria-describedby="currencyHint currencyError"{% elif currency_paid %} aria-describedby="currencyPaid"{% endif %}{% if currency_error %} aria-invalid="true"{% endif %}>
+                    {% if not invoice %}<option value="">{{ _('Choose a currency') }}</option>{% endif %}
+                    {{ currency_options(currency_choices, current_currency) }}
                 </select>
+                {% if not invoice %}
+                <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1 hidden" id="currencyHint"></p>
+                <p class="text-sm text-red-700 dark:text-red-300 mt-1{% if not currency_error %} hidden{% endif %}" id="currencyError" role="alert">{% if currency_error %}{{ _('Choose the currency of this invoice.') }}{% endif %}</p>
+                {% elif currency_paid %}
+                <p class="text-xs text-text-muted-light dark:text-text-muted-dark mt-1" id="currencyPaid">{{ _('This invoice has a payment in %(currency)s, so its currency cannot change.', currency=invoice.currency_code) }}</p>
+                {% endif %}
             </div>
             {% if billing_enabled %}
             {% if invoice %}{% set mode = 'edit' %}{% set current_entity_id = invoice.billing_entity_id %}{% set current_account_id = invoice.payment_account_id %}
@@ -277,11 +282,13 @@
 <script type="application/json" id="stepOneData" nonce="{{ csp_nonce() }}">{{ {
     'clients': client_details,
     'currencies': client_currencies,
-    'defaultCurrency': default_currency,
+    'organizationCurrencies': organization_currencies,
     'defaults': invoice_defaults,
     'layoutDefaults': default_line_templates,
     'texts': {
         'noLines': _('No hours lines'),
+        'currencyFirst': _('No invoices for this client yet, so nothing is filled in.'),
+        'currencyRemoved': _('The last invoice for this client is in %(currency)s, which is no longer in your list of currencies, so nothing is filled in.', currency='__CURRENCY__'),
         'dueOne': _('%(num)s day after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__'),
         'dueMany': _('%(num)s days after the issue date, like the last invoice for %(client)s', num='__DAYS__', client='__CLIENT__'),
         'dueSame': _('Due on the issue date'),
@@ -330,6 +337,35 @@ document.addEventListener('DOMContentLoaded', function () {
     [issueEl, dueEl].forEach(markTouched);
     if (termsEl) termsEl.addEventListener('input', function () { termsEl.dataset.touched = '1'; });
     if (currencySel) currencySel.addEventListener('change', function () { currencySel.dataset.touched = '1'; });
+
+    // Currency: the one of the client's last invoice while it is in the organization's list, else the user
+    // chooses; a list of one leaves nothing to choose. The note says why nothing is filled in.
+    var currencyHint = document.getElementById('currencyHint');
+    var currencyError = document.getElementById('currencyError');
+    function applyCurrency() {
+        if (!currencySel || touched(currencySel)) return;
+        var offered = data.organizationCurrencies || [];
+        var last = (data.currencies || {})[clientId()];
+        currencySel.value = offered.length === 1 ? offered[0] : (clientId() && offered.indexOf(last) !== -1 ? last : '');
+    }
+    function renderCurrencyNotes() {
+        if (!currencySel || !currencyHint) return;
+        if (currencySel.value) {
+            currencySel.classList.remove('border-red-500');
+            currencySel.removeAttribute('aria-invalid');
+            currencyError.textContent = '';
+            currencyError.classList.add('hidden');
+        }
+        var last = (data.currencies || {})[clientId()];
+        var failed = !!currencyError.textContent;
+        var show = !currencySel.value && !!clientId() && !failed && (!last || (data.organizationCurrencies || []).indexOf(last) === -1);
+        currencyHint.textContent = !show ? '' : (last ? T.currencyRemoved.replace('__CURRENCY__', last) : T.currencyFirst);
+        currencyHint.classList.toggle('hidden', !show);
+    }
+    if (currencySel) currencySel.addEventListener('change', renderCurrencyNotes);
+    // Picking a payment account sets the currency (billing_entities/_invoice_seller_fields.html)
+    var accountSel = document.getElementById('payment_account_id');
+    if (accountSel) accountSel.addEventListener('change', function () { setTimeout(renderCurrencyNotes, 0); });
 
     // Dates
     function parseDay(s) {
@@ -551,6 +587,17 @@ document.addEventListener('DOMContentLoaded', function () {
         }).catch(function () { btn.disabled = false; });
     });
 
+    // An expense or a cost opened to enter its amount in the invoice's currency: shown anew on return
+    var editing = false;
+    form.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-edit-record]')) editing = true;
+    });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden || !editing) return;
+        editing = false;
+        refresh();
+    });
+
     function body() {
         var b = {
             client_id: clientId(),
@@ -624,10 +671,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (emailEl) emailEl.value = c.email || '';
             if (addrEl) addrEl.value = c.address || '';
             renderBillTo();
-            if (currencySel && !touched(currencySel)) {
-                var code = (data.currencies || {})[clientId()] || data.defaultCurrency;
-                if (code) currencySel.value = code;
-            }
+            applyCurrency();
+            renderCurrencyNotes();
             projectInput.value = c.project || '';
             projectInput.dispatchEvent(new Event('change'));
             setTimeout(function () { applyTerms(); applyDue(); renderSummaryHead(); renderBillTo(); }, 0);
@@ -637,6 +682,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     syncPeriodFields();
     syncTemplateField();
+    renderCurrencyNotes();
     renderBillTo();
     if (!editMode && clientId() && nameEl && !nameEl.value) {
         var c0 = (data.clients || {})[clientId()] || {};

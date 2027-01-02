@@ -73,11 +73,12 @@ def invoice_files(invoice) -> List[Tuple[str, Optional[str]]]:
     Receipts of its expenses (with ``attach_receipts``), then the supplier bills of its project costs
     (with ``attach_bills``), each by date. A path is None when the expense or cost has no file.
     """
-    from app.models import Expense, ProjectCost
+    from app.models import ProjectCost
+    from app.services.invoice_costs_service import InvoiceCostsService
 
     files: List[Tuple[str, Optional[str]]] = []
     if getattr(invoice, "attach_receipts", False):
-        for expense in invoice.expenses.order_by(Expense.expense_date.asc(), Expense.id.asc()).all():
+        for expense in sorted(invoice.billed_expenses(), key=lambda e: (e.expense_date, e.id)):
             files.append((expense.title, expense.receipt_path))
     if getattr(invoice, "attach_bills", False):
         costs = (
@@ -85,7 +86,13 @@ def invoice_files(invoice) -> List[Tuple[str, Optional[str]]]:
             .order_by(ProjectCost.cost_date.asc(), ProjectCost.id.asc())
             .all()
         )
+        # As for the amounts: a draft leaves out what is in another currency
+        other = {
+            item["record"].id for item in InvoiceCostsService().other_currency_items(invoice) if item["kind"] == "cost"
+        }
         for cost in costs:
+            if cost.id in other:
+                continue
             files.append((cost.description, cost.receipt_path))
     return files
 

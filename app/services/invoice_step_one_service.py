@@ -36,11 +36,13 @@ from app.services.invoice_costs_service import (
     InvoiceCostsService,
     cost_amount,
     cost_statuses,
+    costs_price,
     expense_amount,
     expense_statuses,
     normalize_costs_layout,
 )
 from app.services.invoice_time_service import LINE_KIND_MANUAL, LINE_KIND_MANUAL_HOURS, InvoiceTimeService
+from app.utils.invoice_currency import same_currency
 from app.utils.invoice_time_entry_items import (
     LAYOUT_NONE,
     BillableTimeEntry,
@@ -266,6 +268,8 @@ class StepOneSummary:
     costs_total: Decimal = Decimal("0")
     costs_layout: str = COSTS_BY_COST
     cost_lines: int = 0
+    # Ticked items in another currency than the invoice's: not billed, [("expense" or "cost", code)]
+    not_in_total: List[Tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -279,6 +283,10 @@ class ExpensesAndCosts:
     layout: str = COSTS_BY_COST
     # Step 1 of a draft: the costs and their layout are those the draft already bills
     costs_unchanged: bool = False
+    # Would be ticked, but in another currency than the invoice's. One the draft already has stays on it
+    other_currency: List = field(default_factory=list)
+    # Those of them posted as ticked and not on the draft: Save refuses
+    refused: List = field(default_factory=list)
 
 
 class InvoiceStepOneService:
@@ -653,9 +661,9 @@ class InvoiceStepOneService:
         )
         goods = sum((Decimal(str(g.total_amount or 0)) for g in invoice.extra_goods), Decimal("0"))
         if expenses_net is None:
-            expenses_net = sum((Decimal(str(e.total_amount or 0)) for e in invoice.expenses), Decimal("0"))
+            expenses_net = sum((Decimal(str(e.total_amount or 0)) for e in invoice.billed_expenses()), Decimal("0"))
         if costs_net is None:
-            costs_net = sum((Decimal(i.line_net) for i in self.costs.cost_lines(invoice)), Decimal("0"))
+            costs_net = self.costs.costs_total_in(invoice, invoice.currency_code)
         combined = Decimal(hours_net) + by_hand + goods + Decimal(expenses_net) + Decimal(costs_net)
         discount = Decimal(str(invoice.discount_amount or 0))
         if not discount and invoice.discount_percent and combined:
@@ -690,6 +698,9 @@ class InvoiceStepOneService:
         draft bills (ticked) and the rest of the period (not ticked, as for hours: Save changes
         nothing); with another period or other projects every billable one of the new period is
         ticked, and what the draft billed outside it is let go.
+
+        An item in another currency is listed and cannot be ticked: amounts are never converted. One
+        the draft already has (its currency changed) stays ticked until it is taken off or corrected.
         """
         invoice = selection.invoice
         draft = invoice is not None and invoice.id is not None
@@ -714,12 +725,25 @@ class InvoiceStepOneService:
         layout = normalize_costs_layout(selection.costs_layout)
         if layout is None:
             layout = self.costs.invoice_layout(invoice) if draft else COSTS_BY_COST
+        ticked_expenses = self.costs.choose(expenses, selection.expense_ids, selection.expense_seen, default)
+        ticked_costs = self.costs.choose(costs, selection.cost_ids, selection.cost_seen, default)
+
+        def can_bill(item):
+            return self._on_draft(item, invoice) or same_currency(item.currency_code, selection.currency)
+
+        posted = {
+            *((Expense, i) for i in selection.expense_ids or ()),
+            *((ProjectCost, i) for i in selection.cost_ids or ()),
+        }
+        ticked = ticked_expenses + ticked_costs
         result = ExpensesAndCosts(
             expenses=expenses,
-            chosen_expenses=self.costs.choose(expenses, selection.expense_ids, selection.expense_seen, default),
+            chosen_expenses=[e for e in ticked_expenses if can_bill(e)],
             costs=costs,
-            chosen_costs=self.costs.choose(costs, selection.cost_ids, selection.cost_seen, default),
+            chosen_costs=[c for c in ticked_costs if can_bill(c)],
             layout=layout,
+            other_currency=[i for i in ticked if not same_currency(i.currency_code, selection.currency)],
+            refused=[i for i in ticked if not can_bill(i) and (type(i), i.id) in posted],
         )
         if draft:
             linked = {c.id for c in self.costs.invoice_costs(invoice) if c.invoice_item_id}
@@ -733,6 +757,19 @@ class InvoiceStepOneService:
         currency = selection.currency
         chosen_expenses = {e.id for e in extra.chosen_expenses}
         chosen_costs = {c.id for c in extra.chosen_costs}
+
+        def row(record, chosen, posted, seen):
+            other = not same_currency(record.currency_code, currency)
+            return {
+                "record": record,
+                "other_currency": other,
+                "checked": record.id in chosen,
+                # In another currency and not on the draft: it cannot be ticked
+                "locked": other and record.id not in chosen and not self._on_draft(record, selection.invoice),
+                # Unticked by the person: remembered while the row is locked
+                "unticked": record.id in seen and record.id not in (posted or ()),
+            }
+
         for expense in extra.expenses:
             person = (expense.user.display_name or expense.user.username) if expense.user else ""
             result.expenses.append(
@@ -745,9 +782,8 @@ class InvoiceStepOneService:
                     "project": expense.project.name if expense.project else None,
                     "amount": expense_amount(expense),
                     "currency": expense.currency_code,
-                    "other_currency": bool(currency) and expense.currency_code != currency,
                     "statuses": expense_statuses(expense),
-                    "checked": expense.id in chosen_expenses,
+                    **row(expense, chosen_expenses, selection.expense_ids, selection.expense_seen),
                 }
             )
         for cost in extra.costs:
@@ -759,19 +795,22 @@ class InvoiceStepOneService:
                     "category": cost.category_name,
                     "amount": cost_amount(cost),
                     "currency": cost.currency_code,
-                    "other_currency": bool(currency) and cost.currency_code != currency,
                     "statuses": cost_statuses(cost),
-                    "checked": cost.id in chosen_costs,
+                    **row(cost, chosen_costs, selection.cost_ids, selection.cost_seen),
                 }
             )
-        result.expenses_total = sum((expense_amount(e) for e in extra.chosen_expenses), Decimal("0"))
+        result.not_in_total = [
+            ("expense" if isinstance(i, Expense) else "cost", i.currency_code) for i in extra.other_currency
+        ]
+        result.expenses_total = sum(
+            (expense_amount(e) for e in extra.chosen_expenses if same_currency(e.currency_code, currency)), Decimal("0")
+        )
         result.costs_layout = extra.layout
         if extra.costs_unchanged:
-            current = self.costs.cost_lines(selection.invoice)
-            result.costs_total = sum((Decimal(item.line_net) for item in current), Decimal("0"))
-            result.cost_lines = len(current)
+            result.costs_total = self.costs.costs_total_in(selection.invoice, currency)
+            result.cost_lines = len(self.costs.cost_lines(selection.invoice))
         else:
-            result.costs_total = sum((cost_amount(c) for c in extra.chosen_costs), Decimal("0"))
+            result.costs_total = costs_price(extra.chosen_costs, currency)
             result.cost_lines = len(self.costs.group_costs(extra.chosen_costs, extra.layout))
 
         pending = [e for e in extra.chosen_expenses if e.status == "pending"]
@@ -779,20 +818,27 @@ class InvoiceStepOneService:
             result.warnings.append(
                 {
                     "kind": "expenses_pending",
-                    "expenses": [{"id": e.id, "title": e.title, "amount": expense_amount(e)} for e in pending],
+                    "expenses": [
+                        {"id": e.id, "title": e.title, "amount": expense_amount(e), "currency": e.currency_code}
+                        for e in pending
+                    ],
                 }
             )
         non_billable = [
-            {"kind": "expense", "id": e.id, "title": e.title, "amount": expense_amount(e)}
+            {"id": e.id, "title": e.title, "amount": expense_amount(e), "currency": e.currency_code, "kind": "expense"}
             for e in extra.chosen_expenses
             if not e.billable
         ] + [
-            {"kind": "cost", "id": c.id, "title": c.description, "amount": cost_amount(c)}
+            {"id": c.id, "title": c.description, "amount": cost_amount(c), "currency": c.currency_code, "kind": "cost"}
             for c in extra.chosen_costs
             if not c.billable
         ]
         if non_billable:
             result.warnings.append({"kind": "was_non_billable", "items": non_billable})
+
+    @staticmethod
+    def _on_draft(record, invoice: Optional[Invoice]) -> bool:
+        return invoice is not None and invoice.id is not None and record.invoice_id == invoice.id
 
     def add_expenses_and_costs(self, invoice: Invoice, extra: ExpensesAndCosts) -> Dict[str, int]:
         """Bill the ticked expenses and costs on a new draft. The caller commits."""

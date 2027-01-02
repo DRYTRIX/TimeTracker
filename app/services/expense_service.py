@@ -223,6 +223,7 @@ class ExpenseService:
             for bfield in ("reimbursed", "invoiced"):
                 if bfield in kwargs:
                     setattr(expense, bfield, bool(kwargs[bfield]))
+        InvoiceCostsService().record_changed(expense)
 
         if not safe_commit("update_expense", {"expense_id": expense_id, "user_id": user_id}):
             return {

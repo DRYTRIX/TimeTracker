@@ -26,12 +26,12 @@
 <a id="duplicate-link" href="{{ url_for('invoices.duplicate_invoice', invoice_id=invoice.id) }}" class="btn btn-secondary"
    title="{{ _('A new draft with the same lines') }}">{{ _('Duplicate') }}</a>
 {% if invoice.status == 'draft' %}
-<button type="button" id="markIssuedButton" onclick="markInvoiceIssued()" class="btn btn-success"
+<button type="button" id="markIssuedButton" onclick="markInvoiceIssued()" class="btn btn-success"{% if currency_blockers %} disabled aria-describedby="currencyBlock"{% endif %}
         title="{{ _('The invoice is ready: lines and amounts are locked, its time entries are billed') }}">
     <i class="fas fa-lock mr-1"></i>{{ _('Mark as issued') }}
 </button>
 {% endif %}
-<button type="button" onclick="showSendEmailModal()" class="btn bg-primary text-white hover:bg-primary-dark">
+<button type="button" onclick="showSendEmailModal()" class="btn bg-primary text-white hover:bg-primary-dark"{% if currency_blockers %} disabled aria-describedby="currencyBlock"{% endif %}>
     <i class="fas fa-envelope mr-1"></i>Send Email
 </button>
 {% if peppol_enabled %}
@@ -142,6 +142,9 @@
     });
 </script>
 
+{% if currency_blockers %}
+<div class="mb-4">{% with on_full_page = true %}{% include 'invoices/_currency_block.html' %}{% endwith %}</div>
+{% endif %}
 {% if reissue_of %}
 <div class="mb-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-sm text-blue-900 dark:text-blue-100" id="reissueNotice">
     <i class="fas fa-redo mr-1"></i>

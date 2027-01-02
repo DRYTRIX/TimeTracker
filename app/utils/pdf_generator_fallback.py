@@ -17,6 +17,7 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.models import Settings
+from app.utils.invoice_currency import billed_rows
 from app.utils.invoice_numbering import pdf_display_number
 from app.utils.pdf_fonts import ensure_pdf_fonts_registered, resolve_font
 from app.utils.pdf_watermark import make_page_callback, should_draw_watermark
@@ -268,7 +269,7 @@ class InvoicePDFGeneratorFallback:
         data = [headers]
 
         # Add regular invoice items
-        for item in self.invoice.items:
+        for item in billed_rows(self.invoice, "items"):
             row = [
                 item.description,
                 f"{item.quantity:.2f}",
@@ -299,12 +300,7 @@ class InvoicePDFGeneratorFallback:
             data.append(row)
 
         # Add expenses
-        expenses = (
-            self.invoice.expenses.all()
-            if hasattr(self.invoice.expenses, "all")
-            else list(self.invoice.expenses) if getattr(self.invoice, "expenses", None) else []
-        )
-        for expense in expenses:
+        for expense in billed_rows(self.invoice, "expenses"):
             description_parts = [expense.title]
             if expense.description:
                 description_parts.append(f"\n{expense.description}")

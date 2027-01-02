@@ -1715,3 +1715,348 @@ def test_log_forms_send_one_request_at_a_time(client, user, setup):
     html = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
     assert re.search(r'<form[^>]*id="logExpense"[^>]*data-once', html)
     assert re.search(r'<form[^>]*id="logCost"[^>]*data-once', html)
+
+
+# --- another currency than the invoice's ----------------------------------------------------------
+
+
+def _in_other_currencies(setup):
+    """Taxi: an expense of 21,600 RUB; Hosting: a cost of 300 USD. Both billable, in the period."""
+    setup["expenses"]["rub"] = setup["expense"]("Taxi to the airport", "21600", day=12, currency_code="RUB")
+    setup["costs"]["usd"] = setup["cost"]("Hosting", "300", setup["software"], day=12, currency_code="USD")
+    return setup["expenses"]["rub"], setup["costs"]["usd"]
+
+
+def _draft_with_foreign(client, setup, currency="USD"):
+    """A EUR draft with Train (50), Looker (200) and 2 h (80), switched to another currency in step 1."""
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    form = _form(setup, expenses=("train",), costs=("looker",), currency_code=currency)
+    assert client.post(f"/invoices/{invoice.id}/step-1", data=form).status_code == 302
+    return _reload(invoice)
+
+
+def _flashes(client):
+    with client.session_transaction() as sess:
+        return " ".join(m for _c, m in sess.pop("_flashes", []))
+
+
+def _edit_expense(client, expense, **changes):
+    data = {
+        "title": expense.title,
+        "category": "travel",
+        "amount": str(expense.amount),
+        "currency_code": expense.currency_code,
+        "expense_date": expense.expense_date.isoformat(),
+        "project_id": expense.project_id,
+        "billable": "on",
+        **changes,
+    }
+    assert client.post(f"/expenses/{expense.id}/edit", data=data).status_code == 302
+
+
+def test_step_one_does_not_offer_another_currency(client, user, setup):
+    _login(client, user)
+    taxi, hosting = _in_other_currencies(setup)
+    html = _summary(client, _body(setup))["html"]
+    row = re.search(rf'<tr[^>]*data-expense-id="{taxi.id}".*?</tr>', html["expenses"], re.S).group(0)
+    assert " disabled" in row and " checked" not in row and "expense_seen" not in row
+    assert "The expense is 21600.00 RUB, the invoice is in EUR." in row
+    assert f"/expenses/{taxi.id}/edit" in row
+    row = re.search(rf'<tr[^>]*data-cost-id="{hosting.id}".*?</tr>', html["costs"], re.S).group(0)
+    assert " disabled" in row and "The cost is 300.00 USD, the invoice is in EUR." in row
+    assert f"/projects/{setup['analytics'].id}/costs/{hosting.id}/edit" in row
+    assert "Not in the total: 1 expense in RUB, 1 cost in USD" in html["summary"]
+    invoice = _create(client, setup)
+    assert _amount(html["summary"]) == Decimal(invoice.subtotal) == Decimal("80") + 170 + 340
+    assert (_reload(taxi).invoice_id, _reload(hosting).invoice_id) == (None, None)
+
+
+def test_step_one_ticks_follow_the_currency_there_and_back(client, user, setup):
+    _login(client, user)
+    _in_other_currencies(setup)
+    train, hotel = setup["expenses"]["train"], setup["expenses"]["hotel"]
+    # Hotel was unticked by hand; then the invoice goes to USD
+    body = _body(setup, expenses=("train",), costs=("looker",), currency_code="USD")
+    html = _summary(client, body)["html"]
+    assert _ticked(html["expenses"], "expense_ids", train) is False
+    assert _ticked(html["costs"], "cost_ids", setup["costs"]["usd"]) is False  # seen and left unticked
+    assert "Not in the total: 1 expense in EUR, 1 cost in EUR" in html["summary"]
+    # Back to EUR, with what the page posts now: no ticks, and only the unticked rows as seen
+    seen = [int(i) for i in re.findall(r'name="expense_seen" value="(\d+)"', html["expenses"])]
+    assert hotel.id in seen and train.id not in seen
+    body = {**body, "currency_code": "EUR", "expense_ids": [], "expense_seen": seen}
+    html = _summary(client, body)["html"]
+    assert _ticked(html["expenses"], "expense_ids", train) is True
+    assert _ticked(html["expenses"], "expense_ids", hotel) is False
+
+
+def test_step_one_refuses_a_ticked_expense_in_another_currency(client, user, setup):
+    _login(client, user)
+    _in_other_currencies(setup)
+    before = Invoice.query.count()
+    resp = client.post("/invoices/new", data=_form(setup, expenses=("train", "rub"), costs=("usd",)))
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 409 and Invoice.query.count() == before
+    assert "Taxi to the airport" in html and "is not ticked any more" in html
+    invoice = _create(client, setup, expenses=("train",), costs=())
+    resp = client.post(f"/invoices/{invoice.id}/step-1", data=_form(setup, expenses=("train", "rub"), costs=()))
+    assert resp.status_code == 409
+    assert [e.title for e in _reload(invoice).expenses] == ["Train"]
+
+
+def test_an_expense_entered_in_the_invoices_currency_is_billed(client, user, setup):
+    _login(client, user)
+    taxi, _hosting = _in_other_currencies(setup)
+    _edit_expense(client, taxi, amount="234.78", currency_code="EUR", notes="21,600.00 RUB")
+    invoice = _create(client, setup, expenses=("train", "rub"), costs=())
+    assert Decimal(invoice.subtotal) == Decimal("80") + 50 + Decimal("234.78")
+
+
+def test_a_draft_switched_to_another_currency_waits_for_its_expenses_and_costs(client, user, setup):
+    _login(client, user)
+    invoice = _draft_with_foreign(client, setup)
+    train, looker = setup["expenses"]["train"], setup["costs"]["looker"]
+    # They stay on the draft and out of its total
+    assert {e.title for e in invoice.expenses} == {"Train"} and _reload(looker).invoice_id == invoice.id
+    assert (Decimal(invoice.subtotal), Decimal(invoice.total_amount)) == (Decimal("80"), Decimal("80"))
+    html = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    block = re.search(r'<div id="currencyBlock" role="alert".*?</ul>', html, re.S).group(0)
+    assert "The expense &#34;Train&#34; is 50.00 EUR, the invoice is in USD." in block
+    assert "The cost &#34;Looker&#34; is 200.00 EUR, the invoice is in USD." in block
+    assert len(re.findall(r"<button[^>]*data-mark-issued[^>]*disabled", html)) == 2
+    assert "Not in the total: 1 expense in EUR, 1 cost in EUR" in html
+    assert 'id="expensesTotal">0.00 USD' in html
+    full = client.get(f"/invoices/{invoice.id}?view=full").get_data(as_text=True)
+    assert 'id="currencyBlock"' in full and re.search(r'id="markIssuedButton"[^>]*disabled', full)
+    # Step 1 of the draft says the same as its page
+    summary = _summary(client, {**_body(setup, currency_code="USD"), "invoice_id": invoice.id})["html"]["summary"]
+    assert _amount(summary) == Decimal("80")
+
+    # Not issued, in any way
+    for status in ("issued", "sent"):
+        resp = client.post(f"/invoices/{invoice.id}/status", data={"new_status": status}, headers=JSON)
+        assert (resp.status_code, resp.get_json()["error"]) == (409, "currency_mismatch")
+        assert "Train" in resp.get_json()["message"] and "Looker" in resp.get_json()["message"]
+    client.post("/invoices/bulk-status", data={"invoice_ids[]": [invoice.id], "status": "sent"})
+    assert f"{invoice.invoice_number} stays a draft" in _flashes(client)
+    assert _reload(invoice).status == "draft"
+
+    # The expense is entered in USD, the cost is taken off: issued, with the amount of the edit
+    _edit_expense(client, _reload(train), amount="55.10", currency_code="USD")
+    assert Decimal(_reload(invoice).subtotal) == Decimal("135.10")
+    client.post(f"/invoices/{invoice.id}/costs/{looker.id}/remove", headers=JSON)
+    assert _reload(looker).invoice_id is None and not _cost_lines(invoice)
+    html = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert 'id="currencyBlock"' not in html and "data-not-in-total" not in html
+    resp = client.post(f"/invoices/{invoice.id}/status", data={"new_status": "issued"}, headers=JSON)
+    assert resp.status_code == 200 and _reload(invoice).status == "issued"
+    assert Decimal(_reload(invoice).total_amount) == Decimal("135.10")
+
+
+def test_a_draft_goes_back_to_its_first_currency(client, user, setup):
+    _login(client, user)
+    invoice = _draft_with_foreign(client, setup)
+    form = _form(setup, expenses=("train",), costs=("looker",))
+    client.post(f"/invoices/{invoice.id}/step-1", data=form)
+    assert Decimal(_reload(invoice).subtotal) == Decimal("330")
+    assert [Decimal(line.unit_price) for line in _cost_lines(invoice)] == [Decimal("200")]
+
+
+def test_a_line_of_several_costs_counts_those_in_its_currency(client, user, setup):
+    _login(client, user)
+    ticked = dict(expenses=(), costs=("metabase", "looker"), layout="one_line")
+    invoice = _create(client, setup, **ticked)
+    looker = setup["costs"]["looker"]
+    edit = {
+        "description": "Looker",
+        "category_id": setup["software"].id,
+        "cost_date": looker.cost_date.isoformat(),
+        "billable": "on",
+    }
+    url = f"/projects/{setup['analytics'].id}/costs/{looker.id}/edit"
+    client.post(url, data={**edit, "amount": "220", "currency_code": "USD"})
+    (line,) = _cost_lines(invoice)
+    assert Decimal(line.total_amount) == Decimal("100") and Decimal(_reload(invoice).subtotal) == Decimal("180")
+    client.post(url, data={**edit, "amount": "205", "currency_code": "EUR"})
+    (line,) = _cost_lines(invoice)
+    assert Decimal(line.total_amount) == Decimal("305") and Decimal(_reload(invoice).subtotal) == Decimal("385")
+
+    # A price typed by hand: no telling which part is the cost in USD, so the whole line waits
+    line.unit_price, line.price_edited = Decimal("310"), True
+    line.total_amount = line.line_net
+    db.session.commit()
+    client.post(url, data={**edit, "amount": "220", "currency_code": "USD"})
+    assert Decimal(_reload(invoice).subtotal) == Decimal("80")
+    client.post(url, data={**edit, "amount": "205", "currency_code": "EUR"})
+    assert Decimal(_reload(invoice).subtotal) == Decimal("390")
+
+
+def test_an_old_draft_with_another_currency_opens_with_the_right_total(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    # As the version before this rule left it: counted one to one
+    Expense.query.filter_by(id=setup["expenses"]["train"].id).update({"currency_code": "USD"})
+    ProjectCost.query.filter_by(id=setup["costs"]["looker"].id).update({"currency_code": "USD"})
+    db.session.commit()
+    assert Decimal(_reload(invoice).subtotal) == Decimal("330")
+    client.get(f"/invoices/{invoice.id}")
+    assert Decimal(_reload(invoice).subtotal) == Decimal("80")
+
+
+def test_pdf_and_csv_of_a_draft_leave_another_currency_out(client, user, setup):
+    from app.utils.invoice_currency import billed_rows
+
+    _login(client, user)
+    invoice = _draft_with_foreign(client, setup)
+    assert billed_rows(invoice, "expenses") == []
+    assert [item.kind for item in billed_rows(invoice, "items")] == ["time"]
+    text = client.get(f"/invoices/{invoice.id}/export/csv").get_data(as_text=True)
+    assert "Train" not in text and "Looker" not in text and "Subtotal,,,80.0" in text
+    resp = client.get(f"/invoices/{invoice.id}/export/pdf")
+    assert resp.status_code == 200 and resp.data.startswith(b"%PDF")
+
+
+def test_an_issued_invoice_keeps_what_it_was_issued_with(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    client.post(f"/invoices/{invoice.id}/status", data={"new_status": "issued"}, headers=JSON)
+    # Issued before this rule with an expense in USD counted one to one
+    _reload(setup["expenses"]["train"]).currency_code = "USD"
+    db.session.commit()
+    invoice = _reload(invoice)
+    invoice.calculate_totals()
+    assert Decimal(invoice.subtotal) == Decimal("330") and invoice.held_line_ids() == set()
+    html = client.get(f"/invoices/{invoice.id}").get_data(as_text=True)
+    assert 'id="currencyBlock"' not in html
+    assert client.post(f"/invoices/{invoice.id}/status", data={"new_status": "sent"}).status_code == 200
+
+
+def test_sending_a_draft_with_another_currency_is_refused(client, user, setup, monkeypatch):
+    _login(client, user)
+    sent = []
+    monkeypatch.setattr("app.utils.email.mail.send", sent.append)
+    invoice = _draft_with_foreign(client, setup)
+    for url in ("send-email", "send-peppol", "send-sdi"):
+        resp = client.post(f"/invoices/{invoice.id}/{url}", data={"recipient_email": "a@example.com"})
+        assert resp.status_code == 409 and resp.get_json()["error_code"] == "currency_mismatch", url
+        assert "Train" in resp.get_json()["error"]
+
+    headers = _api_headers(user, "read:invoices,write:invoices")
+    for url in ("send-email", "send-peppol", "send-sdi"):
+        resp = client.post(
+            f"/api/v1/invoices/{invoice.id}/{url}", json={"recipient_email": "a@example.com"}, headers=headers
+        )
+        assert resp.status_code == 409 and resp.get_json()["error_code"] == "currency_mismatch", url
+    assert client.get(f"/api/v1/invoices/{invoice.id}/ubl", headers=headers).status_code == 409
+    for kind in ("xrechnung", "fatturapa"):
+        for base in ("/invoices/%d/export/", "/api/v1/invoices/%d/"):
+            resp = client.get(base % invoice.id + kind, headers=headers)
+            assert resp.status_code == 400 and "Train" in resp.get_data(as_text=True)
+    assert not sent and _reload(invoice).status == "draft"
+
+
+def test_a_payment_in_full_or_an_approval_does_not_issue_such_a_draft(client, user, setup):
+    from app.models import InvoiceApproval
+    from app.services.invoice_approval_service import InvoiceApprovalService
+    from app.services.payment_service import PaymentService
+
+    _login(client, user)
+    invoice = _draft_with_foreign(client, setup)
+    service = InvoiceApprovalService()
+    approval = service.request_approval(invoice_id=invoice.id, requested_by=user.id, approvers=[user.id])["approval"]
+    result = service.approve(approval.id, user.id)
+    assert not result["success"] and "Train" in result["message"]
+    assert db.session.get(InvoiceApproval, approval.id).status == "pending"
+
+    result = PaymentService().create_payment(
+        invoice_id=invoice.id, amount=Decimal("80"), payment_date=date.today(), received_by=user.id, currency="USD"
+    )
+    assert result["success"]
+    invoice = _reload(invoice)
+    assert (invoice.status, Decimal(invoice.amount_paid)) == ("draft", Decimal("80"))
+
+
+def test_cancelling_and_reissuing_with_another_currency(client, user, setup):
+    from app.services.invoice_correction_service import InvoiceCorrectionService
+
+    _login(client, user)
+    draft = _draft_with_foreign(client, setup)
+    client.post(f"/invoices/{draft.id}/status", data={"new_status": "cancelled"}, headers=JSON)
+    assert _reload(draft).status == "cancelled"
+
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    client.post(f"/invoices/{invoice.id}/status", data={"new_status": "issued"}, headers=JSON)
+    Expense.query.filter_by(id=setup["expenses"]["train"].id).update({"currency_code": "USD"})
+    ProjectCost.query.filter_by(id=setup["costs"]["looker"].id).update({"currency_code": "USD"})
+    db.session.commit()
+    copy = InvoiceCorrectionService().reissue(_reload(invoice), "Wrong currency", user.id)
+    db.session.commit()
+    assert Decimal(copy.subtotal) == Decimal("80")
+    assert len(InvoiceCostsService().other_currency_items(copy)) == 2
+
+
+def test_the_api_switches_the_currency_and_corrects_a_cost(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    headers = _api_headers(user, "write:invoices,write:projects,read:projects,write:expenses")
+    resp = client.put(f"/api/v1/invoices/{invoice.id}", json={"currency_code": "USD"}, headers=headers)
+    assert resp.status_code == 200 and resp.get_json()["invoice"]["subtotal"] == 80.0
+    change = {"amount": 220, "currency_code": "USD"}
+    client.patch(f"/api/v1/project-costs/{setup['costs']['looker'].id}", json=change, headers=headers)
+    assert Decimal(_reload(invoice).subtotal) == Decimal("300")
+    change = {"amount": 55, "currency_code": "USD"}
+    client.put(f"/api/v1/expenses/{setup['expenses']['train'].id}", json=change, headers=headers)
+    assert Decimal(_reload(invoice).subtotal) == Decimal("355")
+
+
+def test_editing_an_expense_does_not_fill_its_empty_fields_with_none(client, user, setup):
+    """The edit form of an expense without a description showed "None", saved it and printed it on the invoice."""
+    _login(client, user)
+    page = client.get(f"/expenses/{setup['expenses']['train'].id}/edit").get_data(as_text=True)
+    assert 'value="None"' not in page and ">None</textarea>" not in page
+
+
+def _pay(invoice, user, amount="30"):
+    from app.services.payment_service import PaymentService
+
+    result = PaymentService().create_payment(
+        invoice_id=invoice.id,
+        amount=Decimal(amount),
+        payment_date=date.today(),
+        received_by=user.id,
+        currency=invoice.currency_code,
+    )
+    assert result["success"]
+
+
+def test_a_draft_with_a_payment_keeps_its_currency(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup, expenses=("train",), costs=("looker",))
+    _pay(invoice, user)
+    total = Decimal(_reload(invoice).total_amount)
+    page = client.get(f"/invoices/{invoice.id}/step-1").get_data(as_text=True)
+    select = re.search(r'<select name="currency_code".*?</select>', page, re.S).group(0)
+    assert re.findall(r'value="(\w+)"', select) == ["EUR"] and 'id="currencyPaid"' in page
+
+    form = _form(setup, expenses=("train",), costs=("looker",), currency_code="USD", notes="Changed")
+    resp = client.post(f"/invoices/{invoice.id}/step-1", data=form)
+    assert resp.status_code == 409 and "its currency cannot change" in resp.get_data(as_text=True)
+    invoice = _reload(invoice)
+    assert (invoice.currency_code, Decimal(invoice.total_amount)) == ("EUR", total) and invoice.notes != "Changed"
+
+    form["currency_code"] = "EUR"
+    assert client.post(f"/invoices/{invoice.id}/step-1", data=form).status_code == 302
+    assert _reload(invoice).notes == "Changed"
+
+
+def test_the_api_keeps_the_currency_of_an_invoice_with_a_payment(client, user, setup):
+    _login(client, user)
+    invoice = _create(client, setup)
+    _pay(invoice, user)
+    headers = _api_headers(user, "write:invoices")
+    url = f"/api/v1/invoices/{invoice.id}"
+    resp = client.put(url, json={"currency_code": "USD", "notes": "Changed"}, headers=headers)
+    assert resp.status_code == 409 and resp.get_json()["error_code"] == "has_payments"
+    invoice = _reload(invoice)
+    assert invoice.currency_code == "EUR" and invoice.notes != "Changed"
+    assert client.put(url, json={"currency_code": "eur", "notes": "Same"}, headers=headers).status_code == 200

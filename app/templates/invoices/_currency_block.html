@@ -1,0 +1,14 @@
+{# A draft with expenses or costs in another currency: it cannot be issued or sent until each is corrected or taken off #}
+{% if currency_blockers %}
+<div id="currencyBlock" role="alert" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-4 text-sm text-red-900 dark:text-red-100">
+    <h2 class="font-semibold mb-2"><i class="fas fa-ban mr-1" aria-hidden="true"></i>{{ _("This invoice can't be issued or sent yet") }}</h2>
+    <ul class="space-y-1">
+        {% for item in currency_blockers %}
+        <li class="flex flex-wrap justify-between gap-x-4" data-currency-blocker="{{ item.kind }}-{{ item.record.id }}">
+            <span>{{ item.text }}</span>
+            <a href="{{ url_for('invoices.view_invoice', invoice_id=invoice.id) if on_full_page }}#{{ item.anchor }}" class="underline whitespace-nowrap">{{ _('Go to the expense') if item.kind == 'expense' else _('Go to the cost') }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}

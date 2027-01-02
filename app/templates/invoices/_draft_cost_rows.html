@@ -1,5 +1,5 @@
 {# The costs a cost line bills: date, description, category, status, the supplier's bill, × #}
-{% from 'invoices/_costs_macros.html' import status_badges, other_currency %}
+{% from 'invoices/_costs_macros.html' import status_badges %}
 <div id="costs-{{ item.id }}" class="hidden mt-3 overflow-x-auto" data-costs>
     <table class="w-full text-sm">
         <thead>
@@ -15,7 +15,7 @@
                 <td class="p-1 whitespace-nowrap">{{ c.cost_date|format_date }}</td>
                 <td class="p-1">{{ c.description }}</td>
                 <td class="p-1">{{ c.category_name or '' }}</td>
-                <td class="p-1 text-right whitespace-nowrap">{{ money(row.amount) }} {{ c.currency_code }}{% if row.other_currency %}{{ other_currency(c.currency_code, invoice.currency_code) }}{% endif %}</td>
+                <td class="p-1 text-right whitespace-nowrap{% if row.other_currency %} text-text-muted-light dark:text-text-muted-dark{% endif %}">{{ money(row.amount) }} {{ c.currency_code }}</td>
                 <td class="p-1">{{ status_badges(row.statuses) }}</td>
                 <td class="p-1 whitespace-nowrap">
                     {% if c.receipt_path %}<a href="{{ url_for('invoices.invoice_cost_bill', invoice_id=invoice.id, cost_id=c.id) }}" target="_blank" rel="noopener" class="text-primary underline" data-bill="view">{{ _('View') }}</a>{% endif %}

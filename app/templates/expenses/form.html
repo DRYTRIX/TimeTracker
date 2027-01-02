@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/currency_select.html" import currency_options %}
 {% from "components/ui.html" import page_header %}
 {% from "components/client_select.html" import client_select %}
 
@@ -40,7 +41,7 @@
                     </label>
                     <textarea name="description" id="description" rows="3"
                               placeholder="{{ _('Additional details about the expense...') }}"
-                              class="form-input">{{ expense.description if expense else '' }}</textarea>
+                              class="form-input">{{ (expense.description or '') if expense else '' }}</textarea>
                 </div>
 
                 <div>
@@ -102,10 +103,7 @@
                     </label>
                     <select name="currency_code" id="currency_code"
                             class="form-input">
-                        <option value="EUR" {% if not expense or expense.currency_code == 'EUR' %}selected{% endif %}>EUR</option>
-                        <option value="USD" {% if expense and expense.currency_code == 'USD' %}selected{% endif %}>USD</option>
-                        <option value="GBP" {% if expense and expense.currency_code == 'GBP' %}selected{% endif %}>GBP</option>
-                        <option value="CHF" {% if expense and expense.currency_code == 'CHF' %}selected{% endif %}>CHF</option>
+                        {{ currency_options(currency_choices, current_currency) }}
                     </select>
                 </div>
             </div>
@@ -113,7 +111,7 @@
             <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                 <p class="text-sm text-blue-800 dark:text-blue-200">
                     <i class="fas fa-info-circle mr-1"></i>
-                    <strong>Total Amount:</strong> <span id="total_display">{{ (expense.amount + (expense.tax_amount or 0)) if expense else '0.00' }}</span> {{ expense.currency_code if expense else 'EUR' }}
+                    <strong>Total Amount:</strong> <span id="total_display">{{ (expense.amount + (expense.tax_amount or 0)) if expense else '0.00' }} {{ current_currency }}</span>
                 </p>
             </div>
         </div>
@@ -188,7 +186,7 @@
                         Vendor
                     </label>
                     <input type="text" name="vendor" id="vendor"
-                           value="{{ expense.vendor if expense else '' }}"
+                           value="{{ (expense.vendor or '') if expense else '' }}"
                            placeholder="{{ _('e.g., Lufthansa') }}"
                            class="form-input">
                 </div>
@@ -222,7 +220,7 @@
                         {{ _('Receipt/Invoice Number') }}
                     </label>
                     <input type="text" name="receipt_number" id="receipt_number"
-                           value="{{ expense.receipt_number if expense else '' }}"
+                           value="{{ (expense.receipt_number or '') if expense else '' }}"
                            placeholder="{{ _('e.g., INV-2024-001') }}"
                            class="form-input">
                 </div>
@@ -233,7 +231,7 @@
                     Tags (comma-separated)
                 </label>
                 <input type="text" name="tags" id="tags"
-                       value="{{ expense.tags if expense else '' }}"
+                       value="{{ (expense.tags or '') if expense else '' }}"
                        placeholder="{{ _('e.g., conference, client-meeting, urgent') }}"
                        class="form-input">
             </div>
@@ -244,7 +242,7 @@
                 </label>
                 <textarea name="notes" id="notes" rows="3"
                           placeholder="{{ _('Additional notes...') }}"
-                          class="form-input">{{ expense.notes if expense else '' }}</textarea>
+                          class="form-input">{{ (expense.notes or '') if expense else '' }}</textarea>
             </div>
         </div>
 

@@ -2140,6 +2140,7 @@ def update_project_cost(cost_id):
         parsed = _parse_date(data["cost_date"])
         if parsed:
             cost.cost_date = parsed
+    InvoiceCostsService().record_changed(cost)
     db.session.commit()
     return jsonify({"message": "Project cost updated successfully", "cost": cost.to_dict()})
 

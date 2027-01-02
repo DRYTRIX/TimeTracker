@@ -368,8 +368,55 @@ class Invoice(db.Model):
         for consumption in consumptions:
             db.session.delete(consumption)
 
+    def held_line_ids(self, currency=None):
+        """Ids of the cost lines a draft does not count: what they bill is in another currency.
+
+        A line is held when all its project costs are in another currency, or when one is and the line's
+        price or quantity was typed by hand (there is no telling which part is that cost).
+        ``currency``: as if the invoice were in it.
+        """
+        if self.id is None or (self.status or "draft") != "draft":
+            return set()
+        from app.utils.invoice_currency import same_currency
+
+        from .project_cost import ProjectCost
+
+        currency = currency or self.currency_code
+        costs = (
+            db.session.query(ProjectCost.invoice_item_id, ProjectCost.currency_code)
+            .filter(ProjectCost.invoice_id == self.id, ProjectCost.invoice_item_id.isnot(None))
+            .all()
+        )
+        counted = {item_id for item_id, code in costs if same_currency(code, currency)}
+        held = set()
+        for item_id in {item_id for item_id, code in costs if not same_currency(code, currency)}:
+            item = db.session.get(InvoiceItem, item_id)
+            if item_id not in counted or (item is not None and (item.price_edited or item.quantity_edited)):
+                held.add(item_id)
+        return held
+
+    def billed_items(self):
+        """The lines the invoice counts: on a draft without those held for another currency."""
+        held = self.held_line_ids()
+        return [item for item in self.items if item.id not in held]
+
+    def billed_expenses(self):
+        """The expenses the invoice counts: on a draft only those in its currency.
+
+        An issued invoice keeps every expense it was issued with.
+        """
+        from app.utils.invoice_currency import same_currency
+
+        expenses = list(self.expenses)
+        if (self.status or "draft") != "draft":
+            return expenses
+        return [expense for expense in expenses if same_currency(expense.currency_code, self.currency_code)]
+
     def calculate_totals(self):
         """Calculate invoice totals from items, extra goods, and expenses.
+
+        Amounts are never converted: a draft leaves out the expenses and project costs in another currency
+        (``billed_items``, ``billed_expenses``), and it cannot be issued while it has any.
 
         Supports per-line tax rates (item.tax_rate), per-line discounts
         (item.discount_percent / item.discount_amount), and invoice-level
@@ -389,7 +436,7 @@ class Invoice(db.Model):
         inv_vat_cat = (self.vat_category or "S").upper()
 
         try:
-            for item in self.items:
+            for item in self.billed_items():
                 lnet = item.line_net
                 items_net += lnet
                 rate = item.effective_tax_rate(self)
@@ -409,7 +456,7 @@ class Invoice(db.Model):
         except Exception:
             pass
         try:
-            expenses_total = sum(expense.total_amount for expense in self.expenses)
+            expenses_total = sum(expense.total_amount for expense in self.billed_expenses())
         except Exception:
             pass
 
@@ -458,7 +505,7 @@ class Invoice(db.Model):
         groups: dict = {}
 
         try:
-            for item in self.items:
+            for item in self.billed_items():
                 lnet = item.line_net
                 rate = item.effective_tax_rate(self)
                 cat = (item.vat_category or inv_vat_cat).upper()
@@ -472,7 +519,7 @@ class Invoice(db.Model):
         except Exception:
             goods_total = Decimal("0")
         try:
-            expenses_total = sum(expense.total_amount for expense in self.expenses)
+            expenses_total = sum(expense.total_amount for expense in self.billed_expenses())
         except Exception:
             expenses_total = Decimal("0")
 

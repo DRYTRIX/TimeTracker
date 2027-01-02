@@ -41,6 +41,7 @@ from app.models import (
 from app.services import ProjectService
 from app.utils.db import safe_commit
 from app.utils.error_handling import DEFAULT_CLIENT_ERROR, client_error_payload, client_error_response, safe_log
+from app.utils.invoice_currency import currency_form_context, posted_currency
 from app.utils.permissions import admin_or_permission_required, permission_required
 from app.utils.posthog_funnels import (
     track_onboarding_first_project,
@@ -1658,8 +1659,14 @@ def unfavorite_project(project_id):
 
 
 def _cost_form_context(record=None):
-    """Template context for cost forms: active expense categories plus the record's current one."""
-    return {"expense_categories": ExpenseCategory.get_choices(include_id=getattr(record, "category_id", None))}
+    """Template context for cost forms: active expense categories and the organization's currencies.
+
+    The record's own category and currency are offered too when they are no longer in use.
+    """
+    return {
+        "expense_categories": ExpenseCategory.get_choices(include_id=getattr(record, "category_id", None)),
+        **currency_form_context(record),
+    }
 
 
 def _has_cost_category():
@@ -1758,7 +1765,7 @@ def add_cost(project_id):
         cost_date_str = request.form.get("cost_date", "").strip()
         billable = request.form.get("billable") == "on"
         notes = request.form.get("notes", "").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form)
 
         # Validate required fields
         if not description or not _has_cost_category() or not amount or not cost_date_str:
@@ -1834,7 +1841,7 @@ def edit_cost(project_id, cost_id):
         cost_date_str = request.form.get("cost_date", "").strip()
         billable = request.form.get("billable") == "on"
         notes = request.form.get("notes", "").strip()
-        currency_code = request.form.get("currency_code", "EUR").strip()
+        currency_code = posted_currency(request.form, cost)
 
         # Validate required fields
         if not description or not _has_cost_category() or not amount or not cost_date_str:
@@ -1888,6 +1895,7 @@ def edit_cost(project_id, cost_id):
         cost.notes = notes
         cost.currency_code = currency_code
         cost.updated_at = datetime.utcnow()
+        InvoiceCostsService().record_changed(cost)
 
         if not safe_commit("edit_project_cost", {"cost_id": cost_id}):
             flash(_("Could not update cost due to a database error. Please check server logs."), "error")
@@ -2153,7 +2161,7 @@ def api_project_costs(project_id):
 # ===== RECURRING PROJECT COSTS ROUTES =====
 
 
-def _parse_recurring_cost_form(project_id):
+def _parse_recurring_cost_form(project_id, recurring=None):
     """Parse and validate recurring cost form fields."""
     description = request.form.get("description", "").strip()
     amount = request.form.get("amount", "").strip()
@@ -2162,7 +2170,7 @@ def _parse_recurring_cost_form(project_id):
     next_run_date_str = request.form.get("next_run_date", "").strip()
     end_date_str = request.form.get("end_date", "").strip()
     billable = request.form.get("billable") == "on"
-    currency_code = request.form.get("currency_code", "EUR").strip()
+    currency_code = posted_currency(request.form, recurring)
     is_active = request.form.get("is_active") == "on" if "is_active" in request.form else True
 
     if not description or not _has_cost_category() or not amount or not frequency or not next_run_date_str:
@@ -2270,7 +2278,7 @@ def edit_recurring_cost(project_id, rid):
         return redirect(url_for("projects.list_recurring_costs", project_id=project_id))
 
     if request.method == "POST":
-        data, error = _parse_recurring_cost_form(project_id)
+        data, error = _parse_recurring_cost_form(project_id, recurring)
         if error:
             flash(error, "error")
             return render_template(

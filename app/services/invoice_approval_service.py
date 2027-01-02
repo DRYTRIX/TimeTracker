@@ -136,12 +136,16 @@ class InvoiceApprovalService:
                 invoice = Invoice.query.get(approval.invoice_id)
                 if invoice and invoice.status == "draft":
                     from app.services import InvoiceService
+                    from app.services.invoice_costs_service import CURRENCY_MISMATCH
 
                     transition = InvoiceService().transition_status(invoice, "sent", actor_id=approver_id)
                     if transition.get("number_error") is not None:
                         from app.utils.billing_entities import issue_error_text
 
                         return {"success": False, "message": issue_error_text(transition["number_error"])}
+                    if transition.get("error") == CURRENCY_MISMATCH:
+                        db.session.rollback()
+                        return {"success": False, "message": transition["message"]}
 
             if not safe_commit("approve_invoice", {"approval_id": approval_id}):
                 return {"success": False, "message": "Could not update approval due to a database error."}
