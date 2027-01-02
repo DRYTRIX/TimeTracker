@@ -40,9 +40,20 @@ document.addEventListener('DOMContentLoaded', function () {
     var list = block.querySelector('[data-currency-list]');
     var defaultInput = document.getElementById('currency');
     var picker = document.getElementById('add_currency');
-    var rowTemplate = document.getElementById('currencyRowTemplate').innerHTML;
+    var rowTemplate = document.getElementById('currencyRowTemplate').content.querySelector('[data-currency-row]');
 
     function rows() { return Array.prototype.slice.call(list.querySelectorAll('[data-currency-row]')); }
+    function newRow(code, name) {
+        var row = rowTemplate.cloneNode(true);
+        row.dataset.currencyRow = code;
+        row.querySelector('input[name="currencies"]').value = code;
+        row.querySelector('[data-currency-code]').textContent = code;
+        row.querySelector('[data-currency-name]').textContent = name;
+        row.querySelectorAll('button').forEach(function (button) {
+            button.setAttribute('aria-label', button.getAttribute('aria-label').replace('__CODE__', code));
+        });
+        return row;
+    }
     function offer(code, available) {
         var option = picker.querySelector('option[value="' + code + '"]');
         if (!option) return;
@@ -70,8 +81,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('addCurrencyButton').addEventListener('click', function () {
         var option = picker.options[picker.selectedIndex];
         if (!option || !option.value) return;
-        list.insertAdjacentHTML('beforeend', rowTemplate.replace(/__CODE__/g, option.value));
-        list.lastElementChild.querySelector('[data-currency-name]').textContent = option.dataset.name;
+        list.appendChild(newRow(option.value, option.dataset.name));
         offer(option.value, false);
         picker.value = '';
     });
