@@ -1130,7 +1130,7 @@ def payments_over_time():
         func.date(Payment.payment_date).label("date"),
         func.sum(Payment.amount).label("total_amount"),
         func.count(Payment.id).label("payment_count"),
-    ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date)
+    ).filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date, Payment.status == "completed")
 
     if not current_user.is_admin:
         query = query.join(Invoice).filter(Invoice.created_by == current_user.id)

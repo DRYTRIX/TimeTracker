@@ -73,7 +73,11 @@ class MetricsService:
         payment_q = (
             db.session.query(Invoice.project_id, func.sum(Payment.amount).label("total"))
             .join(Payment, Payment.invoice_id == Invoice.id)
-            .filter(Payment.payment_date >= start_date, Payment.payment_date <= end_date)
+            .filter(
+                Payment.payment_date >= start_date,
+                Payment.payment_date <= end_date,
+                Payment.status == "completed",
+            )
             .group_by(Invoice.project_id)
         )
         if own_only:
