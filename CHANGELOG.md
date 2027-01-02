@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Analytics** — The "Payments Over Time" chart and the revenue in project profitability count completed payments only. Until now pending, failed and refunded payments were added too (#1201).
 - **Integrations** — The DATEV, Dexxter, QuickBooks and Xero exports include overdue invoices. Until now an invoice was left out from the day it became overdue until it was paid.
 - **API** — Time entries sent with a UTC offset or `Z` are now stored at the right time in the app's timezone. Until now `09:00Z` was stored as 09:00, whatever the timezone, so entries could land on another day or month. Times without an offset are stored as sent, as before (#1183).
 - **API and web** — Answering the idle check with "keep until" and a time with a UTC offset or `Z` no longer fails with a server error.

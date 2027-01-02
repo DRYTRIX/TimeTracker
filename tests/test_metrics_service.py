@@ -11,7 +11,7 @@ pytestmark = [pytest.mark.integration]
 from datetime import date, datetime, timedelta
 
 from app import db
-from app.models import TimeEntry
+from app.models import Invoice, Payment, TimeEntry
 from app.services.metrics_service import MetricsService
 
 # ---------------------------------------------------------------------------
@@ -82,6 +82,30 @@ def test_profitability_computes_labor_cost_and_margin(app, user, project):
     assert row["margin"] == pytest.approx(-75.0)
 
 
+def _add_payments_of_every_status(user, project):
+    invoice = Invoice(
+        invoice_number="INV-STATUS",
+        project_id=project.id,
+        client_name="Client",
+        client_id=project.client_id,
+        due_date=date.today(),
+        created_by=user.id,
+    )
+    db.session.add(invoice)
+    db.session.flush()
+    for status, amount in (("completed", 100), ("pending", 20), ("failed", 3), ("refunded", 4)):
+        db.session.add(Payment(invoice_id=invoice.id, amount=amount, payment_date=date.today(), status=status))
+    db.session.commit()
+
+
+def test_profitability_counts_completed_payments_only(app, user, project):
+    _add_payments_of_every_status(user, project)
+
+    rows = MetricsService().profitability_by_project(date.today() - timedelta(days=7), date.today(), is_admin=True)
+
+    assert next(r for r in rows if r["project_id"] == project.id)["revenue"] == pytest.approx(100.0)
+
+
 def test_org_utilization_forecast_ratio_and_shape(app, user, project):
     start = date.today() - timedelta(days=7)
     end = date.today()
@@ -107,6 +131,15 @@ def test_profitability_endpoint_returns_projects(authenticated_client):
     data = r.get_json()
     assert "projects" in data
     assert "start_date" in data and "end_date" in data
+
+
+def test_payments_over_time_counts_completed_payments_only(admin_authenticated_client, user, project):
+    _add_payments_of_every_status(user, project)
+
+    r = admin_authenticated_client.get("/api/analytics/payments-over-time?days=7")
+
+    assert r.status_code == 200
+    assert sum(r.get_json()["datasets"][0]["data"]) == pytest.approx(100.0)
 
 
 def test_profitability_endpoint_rejects_bad_params(authenticated_client):
